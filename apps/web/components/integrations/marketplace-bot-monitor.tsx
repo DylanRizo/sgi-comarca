@@ -27,7 +27,17 @@ import {
   getListingActionsEmptyLabel,
 } from '@/lib/integrations/marketplace-bot-listings';
 import {
+  computeQuotaPercent,
+  resolveQueueStatusTone,
+  resolveTrayTabForStage,
+  summarizeBotOverview,
+  type BotLeadsSubtab,
+  type BotStageTab,
+  type BotTrayTab,
+} from '@/lib/integrations/marketplace-bot-presentation';
+import {
   canMoveQueueItem,
+  describeSchedule,
   formatBotLocalTime,
   queueStatusLabels,
 } from '@/lib/integrations/marketplace-bot-schedule';
@@ -99,6 +109,28 @@ const listingActionLabels: Record<MarketplaceBotListingAction, string> = {
   renew: 'Renovar',
 };
 
+const listingViewOptions: readonly {
+  readonly id: ListingViewFilter;
+  readonly label: string;
+}[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'actionable', label: 'Necesitan acción' },
+  { id: 'in_stock', label: 'En stock' },
+  { id: 'out_of_stock', label: 'Agotados' },
+];
+
+const queueStatusFilterOptions: readonly {
+  readonly id: string;
+  readonly label: string;
+}[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'planned', label: 'Por aprobar' },
+  { id: 'queued', label: 'Programadas' },
+  { id: 'running', label: 'Publicando' },
+  { id: 'blocked', label: 'Bloqueadas' },
+  { id: 'failed', label: 'Fallidas' },
+];
+
 const dateFormatter = new Intl.DateTimeFormat('es-NI', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -116,6 +148,14 @@ function formatSafetyLevel(level: string): string {
     return safetyLabels[level];
   }
   return level || 'Equilibrado';
+}
+
+function formatListingStatus(status: string): string {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === 'in_stock' || normalized === 'active') return 'En stock';
+  if (normalized === 'out_of_stock') return 'Agotado';
+  if (normalized === 'unknown' || normalized === '') return 'desconocido';
+  return status;
 }
 
 export function MarketplaceBotMonitor() {
@@ -192,10 +232,10 @@ export function MarketplaceBotMonitor() {
     )
       return false;
     pendingSend.current = {
-      instanceId: instance.id,
       command,
-      requestId: crypto.randomUUID(),
+      instanceId: instance.id,
       message: successMessage,
+      requestId: crypto.randomUUID(),
     };
     return sendPendingCommand();
   }
@@ -278,17 +318,105 @@ export function MarketplaceBotMonitor() {
     null;
 
   return (
-    <div className="content-page">
-      <header className="page-heading">
-        <div>
+    <div className="content-page bot-workspace">
+      <header className="bot-header">
+        <div className="bot-title-block">
+          <div className="bot-meta-strip">
+            <span className="eyebrow">Integraciones</span>
+            {activeInstance ? (
+              <>
+                <span className="bot-instance-pill">
+                  {activeInstance.instanceName}
+                </span>
+                <span
+                  className="status-badge"
+                  data-tone={connectionTones[activeInstance.connection]}
+                >
+                  {connectionLabels[activeInstance.connection]}
+                </span>
+                <span
+                  className="status-badge"
+                  data-tone={
+                    activeInstance.snapshot.worker.enabled
+                      ? 'completed'
+                      : 'warning'
+                  }
+                >
+                  {activeInstance.snapshot.worker.enabled
+                    ? 'Encendido'
+                    : 'En pausa'}
+                </span>
+                {activeInstance.botVersion ? (
+                  <span className="bot-version-tag">
+                    v{activeInstance.botVersion}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+          </div>
           <h1>Bot Marketplace</h1>
-          <p>
-            Monitoreo en vivo de cuentas de Facebook Marketplace, interesados
-            sin responder, conversión de clics a chats, calendario de
-            publicaciones y acciones remotas.
-          </p>
+          {activeInstance ? (
+            <p className="bot-subtitle">
+              Último pulso: {formatDate(activeInstance.lastHeartbeatAt)} · Modo:{' '}
+              {activeInstance.snapshot.worker.mode} ·{' '}
+              {activeInstance.snapshot.worker.processRunning
+                ? 'Worker activo'
+                : activeInstance.snapshot.worker.status}
+            </p>
+          ) : (
+            <p className="bot-subtitle">
+              Monitoreo en vivo de Facebook Marketplace, leads, calendario y
+              control remoto.
+            </p>
+          )}
         </div>
-        <div className="page-heading-actions">
+
+        <div className="bot-header-actions">
+          {instances.length > 1 && activeInstance ? (
+            <label className="bot-instance-select">
+              <span className="visually-hidden">Instancia del bot</span>
+              <select
+                aria-label="Instancia del bot"
+                onChange={(event) => setSelectedInstanceId(event.target.value)}
+                value={activeInstance.id}
+              >
+                {instances.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.instanceName} — {connectionLabels[item.connection]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {canControl && activeInstance ? (
+            <button
+              className={
+                activeInstance.snapshot.worker.enabled
+                  ? 'danger-button'
+                  : 'primary-button'
+              }
+              disabled={busy !== '' || uncertain}
+              onClick={() =>
+                void sendCommand(
+                  activeInstance,
+                  {
+                    enabled: !activeInstance.snapshot.worker.enabled,
+                    type: 'SET_BOT_ENABLED',
+                  },
+                  activeInstance.snapshot.worker.enabled
+                    ? 'Se envió la orden para pausar el bot.'
+                    : 'Se envió la orden para encender el bot.',
+                )
+              }
+              type="button"
+            >
+              {activeInstance.snapshot.worker.enabled
+                ? 'Pausar bot'
+                : 'Encender bot'}
+            </button>
+          ) : null}
+
           <button
             className="secondary-button"
             onClick={() => setReload((value) => value + 1)}
@@ -296,6 +424,7 @@ export function MarketplaceBotMonitor() {
           >
             Actualizar ahora
           </button>
+
           {isManager ? (
             <Link className="secondary-link" href="/settings/integrations">
               Llaves de acceso
@@ -305,16 +434,21 @@ export function MarketplaceBotMonitor() {
       </header>
 
       {!canControl ? (
-        <section className="work-panel" role="status">
-          <h2>
-            {isManager
-              ? 'Control remoto deshabilitado'
-              : 'Vista de consulta para vendedores'}
-          </h2>
-          <p>
-            Puedes revisar los chats sin responder, el rendimiento por producto
-            y el calendario de anuncios.
-          </p>
+        <section className="bot-readonly-banner" role="status">
+          <div>
+            <h2>
+              {isManager
+                ? 'Control remoto deshabilitado'
+                : 'Vista de consulta para vendedores'}
+            </h2>
+            <p>
+              Puedes revisar los chats sin responder, el rendimiento por
+              producto, el calendario y los anuncios publicados.
+            </p>
+          </div>
+          <span className="status-badge" data-tone="transit">
+            Solo lectura
+          </span>
         </section>
       ) : null}
 
@@ -325,8 +459,8 @@ export function MarketplaceBotMonitor() {
       ) : null}
 
       {error ? (
-        <p role="alert">
-          {error}{' '}
+        <p className="form-feedback" data-tone="error" role="alert">
+          <span>{error}</span>
           <button
             className="secondary-button"
             onClick={() => setReload((value) => value + 1)}
@@ -338,13 +472,16 @@ export function MarketplaceBotMonitor() {
       ) : null}
 
       {uncertain ? (
-        <div role="alert">
-          No pudimos confirmar si la orden quedó encolada. Puedes recuperar el
-          resultado sin crear otra orden.{' '}
+        <div className="form-feedback" data-tone="error" role="alert">
+          <span>
+            No pudimos confirmar si la orden quedó encolada. Puedes recuperar el
+            resultado sin crear otra orden.
+          </span>
           <button
-            type="button"
+            className="secondary-button"
             disabled={busy !== ''}
             onClick={() => void sendPendingCommand()}
+            type="button"
           >
             Reintentar orden
           </button>
@@ -352,7 +489,9 @@ export function MarketplaceBotMonitor() {
       ) : null}
 
       {!data ? (
-        <p role="status">Cargando telemetría del bot…</p>
+        <p className="read-state" role="status">
+          Cargando telemetría del bot…
+        </p>
       ) : !activeInstance ? (
         <section className="work-panel">
           <h2>Todavía no hay instancias conectadas</h2>
@@ -363,36 +502,14 @@ export function MarketplaceBotMonitor() {
           </p>
         </section>
       ) : (
-        <>
-          {instances.length > 1 ? (
-            <section className="work-panel">
-              <label className="form-field">
-                <span>Instancia del bot</span>
-                <select
-                  onChange={(event) =>
-                    setSelectedInstanceId(event.target.value)
-                  }
-                  value={activeInstance.id}
-                >
-                  {instances.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.instanceName} — {connectionLabels[item.connection]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </section>
-          ) : null}
-
-          <InstanceMonitorBody
-            busy={uncertain ? 'uncertain' : busy}
-            canControl={canControl}
-            instance={activeInstance}
-            key={activeInstance.id}
-            onCancelCommand={cancelCommand}
-            onSendCommand={sendCommand}
-          />
-        </>
+        <InstanceMonitorBody
+          busy={uncertain ? 'uncertain' : busy}
+          canControl={canControl}
+          instance={activeInstance}
+          key={activeInstance.id}
+          onCancelCommand={cancelCommand}
+          onSendCommand={sendCommand}
+        />
       )}
     </div>
   );
@@ -415,6 +532,10 @@ function InstanceMonitorBody({
     successMessage: string,
   ) => Promise<boolean>;
 }) {
+  const [stageTab, setStageTab] = useState<BotStageTab>('worker');
+  const [trayTab, setTrayTab] = useState<BotTrayTab>('queue');
+  const [leadsSubtab, setLeadsSubtab] = useState<BotLeadsSubtab>('chats');
+
   const [queueAccount, setQueueAccount] = useState('');
   const [queueStatus, setQueueStatus] = useState('all');
   const [listingAccount, setListingAccount] = useState('');
@@ -424,12 +545,16 @@ function InstanceMonitorBody({
   const { snapshot } = instance;
   const { worker, accounts, leads, listings, queue, alerts } = snapshot;
   const schedule = snapshot.schedule ?? null;
+
   const send = (command: MarketplaceBotCommandPayload, message: string) =>
     onSendCommand(instance, command, message);
+
   const inFlight = collectInFlightBotTargets(instance.commands);
+  const overview = summarizeBotOverview(instance);
 
   const queueAccounts = collectAccountOptions(queue.upcoming);
   const listingAccounts = collectAccountOptions(listings.items);
+
   const filteredQueue = filterQueueItems(queue.upcoming, {
     account: queueAccount,
     status: queueStatus,
@@ -439,715 +564,809 @@ function InstanceMonitorBody({
     query: listingQuery,
     view: listingView,
   });
+
   const queueFilterActive = queueAccount !== '' || queueStatus !== 'all';
   const listingFilterActive =
     listingAccount !== '' ||
     listingView !== 'all' ||
     listingQuery.trim() !== '';
 
-  const plannedCount = queue.summary.planned ?? 0;
-  const approvedCount =
-    (queue.summary.approved ?? 0) + (queue.summary.queued ?? 0);
-  const publishedCount = queue.summary.published ?? 0;
-  const blockedOrFailedCount =
-    (queue.summary.blocked ?? 0) + (queue.summary.failed ?? 0);
-  const unapprovedQueueIds = queue.upcoming
-    .filter((item) => !item.approved && item.status === 'planned')
-    .map((item) => item.id);
+  const maxConversionRate = Math.max(
+    ...leads.products.map((product) => product.leadsPer100Clicks ?? 0),
+    1,
+  );
+
+  function selectStageTab(next: BotStageTab) {
+    setStageTab(next);
+    setTrayTab((current) =>
+      resolveTrayTabForStage(next, current, alerts.length),
+    );
+  }
+
+  function jumpToListingFilter(view: ListingViewFilter) {
+    setListingView(view);
+    setTrayTab('listings');
+  }
+
+  const metricTabs: readonly {
+    readonly id: BotStageTab;
+    readonly label: string;
+    readonly value: string;
+    readonly note: string;
+    readonly tone?: 'danger' | 'warning';
+  }[] = [
+    {
+      id: 'worker',
+      label: 'Worker y cuentas',
+      note: `Seguridad: ${formatSafetyLevel(worker.safetyLevel)}${
+        overview.dailyLimitTotal !== null
+          ? ` · ${String(overview.publishedTodayTotal)}/${String(overview.dailyLimitTotal)} hoy`
+          : ''
+      }`,
+      value:
+        overview.totalAccounts > 0
+          ? `${String(overview.activeAccounts)}/${String(overview.totalAccounts)} activas`
+          : worker.enabled
+            ? 'Encendido'
+            : 'En pausa',
+    },
+    {
+      id: 'leads',
+      label: 'Chats sin responder',
+      note: `${String(leads.unansweredRecent)} recientes (3d) · ${String(leads.total14d)} en 14d`,
+      ...(leads.unansweredRecent > 0
+        ? { tone: 'danger' as const }
+        : leads.awaitingReply > 0
+          ? { tone: 'warning' as const }
+          : {}),
+      value: String(leads.awaitingReply),
+    },
+    {
+      id: 'queue',
+      label: 'Cola de publicación',
+      note: `${String(overview.approvedCount)} en cola · ${String(overview.publishedCount)} publicadas`,
+      ...(overview.blockedOrFailedCount > 0
+        ? { tone: 'warning' as const }
+        : {}),
+      value: `${String(overview.plannedCount)} por aprobar`,
+    },
+    {
+      id: 'listings',
+      label: 'Anuncios activos',
+      note: `${String(overview.actionableListingsCount)} con acción recomendada`,
+      ...(overview.actionableListingsCount > 0
+        ? { tone: 'warning' as const }
+        : {}),
+      value: String(listings.totalActive),
+    },
+    {
+      id: 'alerts',
+      label: 'Alertas y órdenes',
+      note: `${String(overview.inFlightCommandsCount)} comando(s) en vuelo`,
+      ...(alerts.length > 0 ? { tone: 'warning' as const } : {}),
+      value: `${String(alerts.length)} alertas`,
+    },
+  ];
 
   return (
     <>
-      <section className="detail-section" aria-labelledby="bot-worker-heading">
-        <div className="section-heading">
-          <h2 id="bot-worker-heading">Estado del Worker y Cuentas</h2>
+      {worker.currentItem ? (
+        <p className="bot-live-banner" role="status">
+          <span className="bot-live-dot" aria-hidden="true" />
+          <span>
+            <strong>Publicando ahora:</strong> «{worker.currentItem}». Las
+            órdenes que envíes se ejecutarán apenas termine.
+          </span>
+        </p>
+      ) : null}
+
+      {/* Upper Card: Interactive KPI Tabs + Contextual Stage (Analytics Proposal B pattern) */}
+      <section
+        aria-label="Resumen operativo y control del bot"
+        className="bot-stage-card"
+      >
+        <div
+          aria-label="Indicadores del bot"
+          className="bot-metric-tabs"
+          role="tablist"
+        >
+          {metricTabs.map((tab) => {
+            const selected = stageTab === tab.id;
+            return (
+              <button
+                aria-selected={selected}
+                className="bot-metric-tab"
+                data-selected={selected ? 'true' : undefined}
+                key={tab.id}
+                onClick={() => selectStageTab(tab.id)}
+                role="tab"
+                type="button"
+              >
+                <span className="kpi-label">{tab.label}</span>
+                <strong className="bot-metric-value" data-tone={tab.tone}>
+                  {tab.value}
+                </strong>
+                <span className="kpi-note">{tab.note}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="kpi-grid">
-          <article className="kpi-card">
-            <span className="kpi-label">Conexión</span>
-            <strong className="kpi-value">
-              <span
-                className="status-badge"
-                data-tone={connectionTones[instance.connection]}
-              >
-                {connectionLabels[instance.connection]}
+        <div className="bot-stage-body">
+          {stageTab === 'worker' ? (
+            <div className="bot-worker-stage">
+              {canControl ? (
+                <div className="bot-control-bar">
+                  <div className="bot-control-actions">
+                    <button
+                      className="secondary-button"
+                      disabled={busy !== ''}
+                      onClick={() =>
+                        void send(
+                          { type: 'SYNC_SGI_CATALOG' },
+                          'Se solicitó sincronizar el catálogo del SGI en el bot.',
+                        )
+                      }
+                      type="button"
+                    >
+                      Sincronizar inventario SGI
+                    </button>
+                    <button
+                      className="secondary-button"
+                      disabled={busy !== ''}
+                      onClick={() =>
+                        void send(
+                          { account: null, type: 'REQUEST_SCAN' },
+                          'Se solicitó un escaneo inmediato de anuncios y leads.',
+                        )
+                      }
+                      type="button"
+                    >
+                      Escanear anuncios y leads ahora
+                    </button>
+                    <button
+                      className="secondary-button"
+                      disabled={busy !== ''}
+                      onClick={() =>
+                        void send(
+                          { replace: false, type: 'GENERATE_WEEK' },
+                          'Se solicitó generar el calendario semanal.',
+                        )
+                      }
+                      type="button"
+                    >
+                      Generar semana
+                    </button>
+                  </div>
+
+                  <div className="bot-safety-group">
+                    <span className="bot-control-label">Seguridad</span>
+                    <div
+                      aria-label="Nivel de seguridad"
+                      className="bot-segmented"
+                      role="group"
+                    >
+                      {(['conservative', 'balanced', 'active'] as const).map(
+                        (level) => {
+                          const active = worker.safetyLevel === level;
+                          return (
+                            <button
+                              aria-pressed={active}
+                              className="bot-segment-btn"
+                              data-accent="true"
+                              data-active={active ? 'true' : undefined}
+                              disabled={busy !== '' || active}
+                              key={level}
+                              onClick={() =>
+                                void send(
+                                  { level, type: 'SET_SAFETY_LEVEL' },
+                                  `Se solicitó cambiar el nivel de seguridad a ${safetyLabels[level]}.`,
+                                )
+                              }
+                              type="button"
+                            >
+                              {safetyLabels[level]}
+                            </button>
+                          );
+                        },
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="bot-worker-layout">
+                <div className="bot-accounts-column">
+                  {accounts.length === 0 ? (
+                    <section className="bot-subcard">
+                      <h3>Cuentas de Facebook</h3>
+                      <p className="bot-empty-copy">
+                        Esta instancia todavía no reporta cuentas configuradas.
+                      </p>
+                    </section>
+                  ) : (
+                    <div className="bot-accounts-grid">
+                      {accounts.map((account) => {
+                        const isPaused = Boolean(account.pausedUntil);
+                        const dayPct = computeQuotaPercent(
+                          account.publishedToday,
+                          account.dailyLimit,
+                        );
+                        const weekPct = computeQuotaPercent(
+                          account.publishedWeek,
+                          account.weeklyLimit,
+                        );
+                        return (
+                          <article
+                            className="bot-account-card"
+                            key={account.key}
+                          >
+                            <div className="bot-card-top">
+                              <div className="bot-card-heading">
+                                <span className="bot-code-pill">
+                                  {account.key}
+                                </span>
+                                <h3>{account.displayName}</h3>
+                              </div>
+                              <span
+                                className="status-badge"
+                                data-tone={isPaused ? 'warning' : 'completed'}
+                              >
+                                {isPaused ? 'En enfriamiento' : account.status}
+                              </span>
+                            </div>
+
+                            <div className="bot-quota-grid">
+                              <div className="bot-quota-item">
+                                <div className="bot-quota-row">
+                                  <span>Hoy</span>
+                                  <strong>
+                                    {account.publishedToday} /{' '}
+                                    {account.dailyLimit ?? '—'}
+                                  </strong>
+                                </div>
+                                {dayPct !== null ? (
+                                  <div
+                                    className="bot-inline-bar"
+                                    aria-hidden="true"
+                                  >
+                                    <span
+                                      data-tone={
+                                        dayPct >= 100 ? 'warning' : 'accent'
+                                      }
+                                      style={{ width: `${String(dayPct)}%` }}
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              <div className="bot-quota-item">
+                                <div className="bot-quota-row">
+                                  <span>7 días</span>
+                                  <strong>
+                                    {account.publishedWeek} /{' '}
+                                    {account.weeklyLimit ?? '—'}
+                                  </strong>
+                                </div>
+                                {weekPct !== null ? (
+                                  <div
+                                    className="bot-inline-bar"
+                                    aria-hidden="true"
+                                  >
+                                    <span
+                                      data-tone="secondary"
+                                      style={{ width: `${String(weekPct)}%` }}
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="bot-card-meta">
+                              <span>
+                                Último escaneo: {formatDate(account.lastScanAt)}
+                              </span>
+                              {isPaused ? (
+                                <span className="bot-pause-note">
+                                  Hasta {formatDate(account.pausedUntil)}
+                                  {account.pauseReason
+                                    ? ` · ${account.pauseReason}`
+                                    : ''}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {canControl ? (
+                              <div className="bot-card-actions">
+                                {isPaused ? (
+                                  <button
+                                    className="table-action"
+                                    disabled={busy !== ''}
+                                    onClick={() =>
+                                      void send(
+                                        {
+                                          account: account.key,
+                                          type: 'RESUME_ACCOUNT',
+                                        },
+                                        `Se solicitó reanudar la cuenta ${account.displayName}.`,
+                                      )
+                                    }
+                                    type="button"
+                                  >
+                                    Reanudar cuenta
+                                  </button>
+                                ) : (
+                                  <button
+                                    className="table-action"
+                                    disabled={busy !== ''}
+                                    onClick={() =>
+                                      void send(
+                                        {
+                                          account: account.key,
+                                          hours: 24,
+                                          type: 'PAUSE_ACCOUNT',
+                                        },
+                                        `Se solicitó pausar 24h la cuenta ${account.displayName}.`,
+                                      )
+                                    }
+                                    type="button"
+                                  >
+                                    Pausar 24h
+                                  </button>
+                                )}
+                                <button
+                                  className="table-action"
+                                  disabled={busy !== ''}
+                                  onClick={() =>
+                                    void send(
+                                      {
+                                        account: account.key,
+                                        type: 'REQUEST_SCAN',
+                                      },
+                                      `Se solicitó escanear la cuenta ${account.displayName}.`,
+                                    )
+                                  }
+                                  type="button"
+                                >
+                                  Escanear cuenta
+                                </button>
+                              </div>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <BotSchedulePanel
+                  busy={busy !== ''}
+                  canControl={canControl}
+                  onSend={send}
+                  pendingSchedule={inFlight.hasPendingSchedule}
+                  schedule={schedule}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {stageTab === 'leads' ? (
+            <div className="bot-stage-summary-grid">
+              <div className="bot-subcard">
+                <span className="kpi-label">Embudo 14 días</span>
+                <strong className="bot-stage-figure">
+                  {overview.totalClicks14d} clics → {leads.total14d} leads
+                </strong>
+                {overview.conversionPer100Clicks !== null ? (
+                  <>
+                    <div className="bot-inline-bar" aria-hidden="true">
+                      <span
+                        data-tone="accent"
+                        style={{
+                          width: `${String(Math.min(100, Math.round(overview.conversionPer100Clicks * 10)))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="kpi-note">
+                      Tasa global: {overview.conversionPer100Clicks} leads / 100
+                      clics
+                    </span>
+                  </>
+                ) : (
+                  <span className="kpi-note">
+                    Sin clics registrados todavía en los últimos 14 días
+                  </span>
+                )}
+              </div>
+
+              <div className="bot-subcard">
+                <span className="kpi-label">Prioridad comercial</span>
+                <strong
+                  className="bot-stage-figure"
+                  data-tone={leads.unansweredRecent > 0 ? 'danger' : undefined}
+                >
+                  {leads.unansweredRecent} recientes sin respuesta (3d)
+                </strong>
+                <span className="kpi-note">
+                  {leads.awaitingReply} conversaciones esperando atención del
+                  equipo
+                </span>
+              </div>
+
+              <div className="bot-subcard">
+                <span className="kpi-label">Familias con actividad</span>
+                <strong className="bot-stage-figure">
+                  {leads.products.length} productos ·{' '}
+                  {overview.focusProductsCount} en enfoque
+                </strong>
+                <span className="kpi-note">
+                  {overview.topProducts.length > 0
+                    ? overview.topProducts
+                        .map(
+                          (product) =>
+                            `${product.label} (${String(product.leads14d)})`,
+                        )
+                        .join(' · ')
+                    : 'Sin métricas de conversión por producto'}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          {stageTab === 'queue' ? (
+            <div className="bot-queue-stage">
+              <div className="bot-stage-row">
+                <div className="bot-pill-row">
+                  <span className="status-badge" data-tone="warning">
+                    {overview.plannedCount} por aprobar
+                  </span>
+                  <span className="status-badge" data-tone="completed">
+                    {overview.approvedCount} en cola / aprobadas
+                  </span>
+                  <span className="status-badge" data-tone="transit">
+                    {overview.publishedCount} publicadas
+                  </span>
+                  {overview.blockedOrFailedCount > 0 ? (
+                    <span className="status-badge" data-tone="cancelled">
+                      {overview.blockedOrFailedCount} bloqueadas / fallidas
+                    </span>
+                  ) : null}
+                </div>
+
+                {schedule ? (
+                  <span className="bot-schedule-chip">
+                    {describeSchedule(schedule)}
+                  </span>
+                ) : null}
+              </div>
+
+              {queue.upcoming.length > 0 ? (
+                <div
+                  className="bot-stacked-bar"
+                  aria-label="Proporción de estados en la cola"
+                >
+                  {overview.queueProgress.approvedPct > 0 ? (
+                    <span
+                      data-tone="accent"
+                      style={{
+                        width: `${String(overview.queueProgress.approvedPct)}%`,
+                      }}
+                    />
+                  ) : null}
+                  {overview.queueProgress.plannedPct > 0 ? (
+                    <span
+                      data-tone="warning"
+                      style={{
+                        width: `${String(overview.queueProgress.plannedPct)}%`,
+                      }}
+                    />
+                  ) : null}
+                  {overview.queueProgress.blockedPct > 0 ? (
+                    <span
+                      data-tone="danger"
+                      style={{
+                        width: `${String(overview.queueProgress.blockedPct)}%`,
+                      }}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {stageTab === 'listings' ? (
+            <div className="bot-stage-row">
+              <div className="bot-pill-row">
+                <button
+                  className="bot-filter-chip"
+                  data-tone="warning"
+                  onClick={() => jumpToListingFilter('actionable')}
+                  type="button"
+                >
+                  {overview.actionableListingsCount} necesitan acción
+                </button>
+                <button
+                  className="bot-filter-chip"
+                  data-tone="completed"
+                  onClick={() => jumpToListingFilter('in_stock')}
+                  type="button"
+                >
+                  {overview.inStockListingsCount} en stock
+                </button>
+                <button
+                  className="bot-filter-chip"
+                  data-tone="cancelled"
+                  onClick={() => jumpToListingFilter('out_of_stock')}
+                  type="button"
+                >
+                  {overview.outOfStockListingsCount} agotados
+                </button>
+                <button
+                  className="bot-filter-chip"
+                  onClick={() => jumpToListingFilter('all')}
+                  type="button"
+                >
+                  Ver todos ({listings.items.length})
+                </button>
+              </div>
+              <span className="kpi-note">
+                Pulsa una categoría para filtrar los anuncios abajo
               </span>
-            </strong>
-            <span className="kpi-note">
-              Último pulso: {formatDate(instance.lastHeartbeatAt)}
-            </span>
-          </article>
+            </div>
+          ) : null}
 
-          <article className="kpi-card">
-            <span className="kpi-label">Estado del bot</span>
-            <strong className="kpi-value">
-              {worker.enabled ? 'Encendido' : 'En pausa'}
-            </strong>
-            <span className="kpi-note">
-              Modo: {worker.mode} · Seguridad:{' '}
-              {formatSafetyLevel(worker.safetyLevel)}
-            </span>
-          </article>
-
-          <article className="kpi-card">
-            <span className="kpi-label">Instancia</span>
-            <strong className="kpi-value">{instance.instanceName}</strong>
-            <span className="kpi-note">
-              {worker.processRunning ? 'Worker activo' : worker.status}
-              {instance.botVersion ? ` · v${instance.botVersion}` : ''}
-              {worker.currentItem ? ` · ${worker.currentItem}` : ''}
-            </span>
-          </article>
-
-          <article className="kpi-card">
-            <span className="kpi-label">Alertas abiertas</span>
-            <strong
-              className="kpi-value"
-              data-tone={alerts.length > 0 ? 'warning' : undefined}
-            >
-              {alerts.length}
-            </strong>
-            <span className="kpi-note">
-              {alerts.length === 0
-                ? 'Sin alertas activas'
-                : 'Requieren revisión en el panel'}
-            </span>
-          </article>
-        </div>
-
-        {worker.currentItem ? (
-          <p className="form-feedback" data-tone="info" role="status">
-            El bot está publicando «{worker.currentItem}». Las órdenes que
-            envíes se ejecutan apenas termine.
-          </p>
-        ) : null}
-
-        {canControl ? (
-          <div className="work-panel">
-            <h3>Acciones rápidas sobre el bot</h3>
-            <div className="user-actions-buttons">
-              <button
-                className="primary-button"
-                disabled={busy !== ''}
-                onClick={() =>
-                  void onSendCommand(
-                    instance,
-                    {
-                      enabled: !worker.enabled,
-                      type: 'SET_BOT_ENABLED',
-                    },
-                    worker.enabled
-                      ? 'Se envió la orden para pausar el bot.'
-                      : 'Se envió la orden para encender el bot.',
-                  )
-                }
-                type="button"
-              >
-                {worker.enabled ? 'Pausar bot' : 'Encender bot'}
-              </button>
-
-              <button
-                className="secondary-button"
-                disabled={busy !== ''}
-                onClick={() =>
-                  void onSendCommand(
-                    instance,
-                    { type: 'SYNC_SGI_CATALOG' },
-                    'Se solicitó sincronizar el catálogo del SGI en el bot.',
-                  )
-                }
-                type="button"
-              >
-                Sincronizar inventario SGI
-              </button>
-
-              <button
-                className="secondary-button"
-                disabled={busy !== ''}
-                onClick={() =>
-                  void onSendCommand(
-                    instance,
-                    { account: null, type: 'REQUEST_SCAN' },
-                    'Se solicitó un escaneo inmediato de anuncios y leads.',
-                  )
-                }
-                type="button"
-              >
-                Escanear anuncios y leads ahora
-              </button>
-
-              <button
-                className="secondary-button"
-                disabled={busy !== ''}
-                onClick={() =>
-                  void onSendCommand(
-                    instance,
-                    { replace: false, type: 'GENERATE_WEEK' },
-                    'Se solicitó generar el calendario semanal.',
-                  )
-                }
-                type="button"
-              >
-                Generar semana
-              </button>
-
-              {(['conservative', 'balanced', 'active'] as const).map(
-                (level) => (
+          {stageTab === 'alerts' ? (
+            <div className="bot-stage-row">
+              <p className="bot-stage-copy">
+                <strong>{alerts.length} alerta(s) abierta(s)</strong> ·{' '}
+                {overview.inFlightCommandsCount} orden(es) remota(s) esperando
+                confirmación en el próximo pulso.
+              </p>
+              <div className="bot-card-actions">
+                {canControl && alerts.length > 0 ? (
                   <button
                     className="secondary-button"
-                    disabled={busy !== '' || worker.safetyLevel === level}
-                    key={level}
+                    disabled={busy !== ''}
                     onClick={() =>
-                      void onSendCommand(
-                        instance,
-                        { level, type: 'SET_SAFETY_LEVEL' },
-                        `Se solicitó cambiar el nivel de seguridad a ${safetyLabels[level]}.`,
+                      void send(
+                        { type: 'RESOLVE_ALL_ALERTS' },
+                        'Se solicitó resolver todas las alertas abiertas.',
                       )
                     }
                     type="button"
                   >
-                    Seguridad: {safetyLabels[level]}
+                    Resolver todas las alertas
                   </button>
-                ),
-              )}
+                ) : null}
+                <button
+                  className="secondary-button"
+                  onClick={() => setTrayTab('commands')}
+                  type="button"
+                >
+                  Ver historial de comandos ({instance.commands.length})
+                </button>
+              </div>
             </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Lower Card: Unified Zero-Scroll Operational Tray */}
+      <section
+        aria-label="Bandeja operativa del Bot Marketplace"
+        className="bot-tray-card"
+      >
+        <div className="bot-tray-header">
+          <div
+            aria-label="Secciones del bot"
+            className="bot-segmented"
+            role="tablist"
+          >
+            <button
+              aria-selected={trayTab === 'queue'}
+              className="bot-segment-btn"
+              data-active={trayTab === 'queue' ? 'true' : undefined}
+              onClick={() => setTrayTab('queue')}
+              role="tab"
+              type="button"
+            >
+              Cola y Calendario ({queue.upcoming.length})
+            </button>
+            <button
+              aria-selected={trayTab === 'listings'}
+              className="bot-segment-btn"
+              data-active={trayTab === 'listings' ? 'true' : undefined}
+              onClick={() => setTrayTab('listings')}
+              role="tab"
+              type="button"
+            >
+              Anuncios ({listings.items.length})
+            </button>
+            <button
+              aria-selected={trayTab === 'leads'}
+              className="bot-segment-btn"
+              data-active={trayTab === 'leads' ? 'true' : undefined}
+              onClick={() => setTrayTab('leads')}
+              role="tab"
+              type="button"
+            >
+              Leads y Chats ({leads.awaitingReply})
+            </button>
+            <button
+              aria-selected={trayTab === 'alerts'}
+              className="bot-segment-btn"
+              data-active={trayTab === 'alerts' ? 'true' : undefined}
+              onClick={() => setTrayTab('alerts')}
+              role="tab"
+              type="button"
+            >
+              Alertas ({alerts.length})
+            </button>
+            <button
+              aria-selected={trayTab === 'commands'}
+              className="bot-segment-btn"
+              data-active={trayTab === 'commands' ? 'true' : undefined}
+              onClick={() => setTrayTab('commands')}
+              role="tab"
+              type="button"
+            >
+              Comandos ({instance.commands.length})
+            </button>
           </div>
-        ) : null}
+        </div>
 
-        <BotSchedulePanel
-          busy={busy !== ''}
-          canControl={canControl}
-          onSend={send}
-          pendingSchedule={inFlight.hasPendingSchedule}
-          schedule={schedule}
-        />
-
-        {accounts.length > 0 ? (
-          <div className="balance-grid">
-            {accounts.map((account) => {
-              const isPaused = Boolean(account.pausedUntil);
-              return (
-                <article className="balance-card" key={account.key}>
-                  <header>
-                    <div>
-                      <p className="warehouse-code">{account.key}</p>
-                      <h3>{account.displayName}</h3>
-                    </div>
-                    <span
-                      className="status-badge"
-                      data-tone={isPaused ? 'warning' : 'completed'}
-                    >
-                      {isPaused ? 'En enfriamiento' : account.status}
-                    </span>
-                  </header>
-                  <dl>
-                    <div>
-                      <dt>Publicaciones hoy</dt>
-                      <dd>
-                        {account.publishedToday} / {account.dailyLimit ?? '—'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Publicaciones 7 días</dt>
-                      <dd>
-                        {account.publishedWeek} / {account.weeklyLimit ?? '—'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Enfriamiento hasta</dt>
-                      <dd>{formatDate(account.pausedUntil)}</dd>
-                    </div>
-                    <div>
-                      <dt>Último escaneo</dt>
-                      <dd>{formatDate(account.lastScanAt)}</dd>
-                    </div>
-                    {account.pauseReason ? (
-                      <div>
-                        <dt>Motivo de pausa</dt>
-                        <dd>{account.pauseReason}</dd>
+        {/* TRAY 1: QUEUE & CALENDAR */}
+        {trayTab === 'queue' ? (
+          <div className="bot-tray-panel" role="tabpanel">
+            {queue.upcoming.length === 0 ? (
+              <p className="bot-empty-copy">
+                No hay publicaciones próximas en la cola del calendario.
+              </p>
+            ) : (
+              <>
+                <div className="bot-tray-toolbar">
+                  <div className="bot-tray-filters">
+                    {queueAccounts.length > 1 ? (
+                      <div
+                        aria-label="Filtrar cola por cuenta"
+                        className="bot-segmented"
+                        role="group"
+                      >
+                        <button
+                          aria-pressed={queueAccount === ''}
+                          className="bot-segment-btn"
+                          data-accent="true"
+                          data-active={queueAccount === '' ? 'true' : undefined}
+                          onClick={() => setQueueAccount('')}
+                          type="button"
+                        >
+                          Todas
+                        </button>
+                        {queueAccounts.map((account) => (
+                          <button
+                            aria-pressed={queueAccount === account}
+                            className="bot-segment-btn"
+                            data-accent="true"
+                            data-active={
+                              queueAccount === account ? 'true' : undefined
+                            }
+                            key={account}
+                            onClick={() => setQueueAccount(account)}
+                            type="button"
+                          >
+                            {account}
+                          </button>
+                        ))}
                       </div>
                     ) : null}
-                  </dl>
-                  {canControl ? (
-                    <div className="user-actions-buttons">
-                      {isPaused ? (
+
+                    <div
+                      aria-label="Filtrar cola por estado"
+                      className="bot-segmented"
+                      role="group"
+                    >
+                      {queueStatusFilterOptions.map((option) => (
                         <button
-                          className="secondary-button"
-                          disabled={busy !== ''}
-                          onClick={() =>
-                            void onSendCommand(
-                              instance,
-                              {
-                                account: account.key,
-                                type: 'RESUME_ACCOUNT',
-                              },
-                              `Se solicitó reanudar la cuenta ${account.displayName}.`,
-                            )
+                          aria-pressed={queueStatus === option.id}
+                          className="bot-segment-btn"
+                          data-active={
+                            queueStatus === option.id ? 'true' : undefined
                           }
+                          key={option.id}
+                          onClick={() => setQueueStatus(option.id)}
                           type="button"
                         >
-                          Reanudar cuenta
+                          {option.label}
                         </button>
-                      ) : (
-                        <button
-                          className="secondary-button"
-                          disabled={busy !== ''}
-                          onClick={() =>
-                            void onSendCommand(
-                              instance,
-                              {
-                                account: account.key,
-                                hours: 24,
-                                type: 'PAUSE_ACCOUNT',
-                              },
-                              `Se solicitó pausar 24h la cuenta ${account.displayName}.`,
-                            )
-                          }
-                          type="button"
-                        >
-                          Pausar 24h
-                        </button>
-                      )}
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bot-tray-meta">
+                    <span>
+                      Mostrando {filteredQueue.length} de{' '}
+                      {queue.upcoming.length}
+                    </span>
+                    {queueFilterActive ? (
                       <button
                         className="secondary-button"
+                        onClick={() => {
+                          setQueueAccount('');
+                          setQueueStatus('all');
+                        }}
+                        type="button"
+                      >
+                        Limpiar filtros
+                      </button>
+                    ) : null}
+                    {canControl && overview.unapprovedQueueIds.length > 0 ? (
+                      <button
+                        className="primary-button"
                         disabled={busy !== ''}
                         onClick={() =>
-                          void onSendCommand(
-                            instance,
+                          void send(
                             {
-                              account: account.key,
-                              type: 'REQUEST_SCAN',
+                              ids: overview.unapprovedQueueIds,
+                              type: 'APPROVE_QUEUE_ITEMS',
                             },
-                            `Se solicitó escanear la cuenta ${account.displayName}.`,
+                            'Se solicitó aprobar las publicaciones propuestas en la cola.',
                           )
                         }
                         type="button"
                       >
-                        Escanear cuenta
+                        Aprobar propuestas ({overview.unapprovedQueueIds.length}
+                        )
                       </button>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        ) : null}
-      </section>
-
-      {alerts.length > 0 ? (
-        <section
-          className="detail-section"
-          aria-labelledby="bot-alerts-heading"
-        >
-          <div className="section-heading">
-            <h2 id="bot-alerts-heading">Alertas Abiertas ({alerts.length})</h2>
-          </div>
-
-          {canControl ? (
-            <div className="user-actions-buttons">
-              <button
-                className="secondary-button"
-                disabled={busy !== ''}
-                onClick={() =>
-                  void onSendCommand(
-                    instance,
-                    { type: 'RESOLVE_ALL_ALERTS' },
-                    'Se solicitó resolver todas las alertas abiertas.',
-                  )
-                }
-                type="button"
-              >
-                Resolver todas las alertas
-              </button>
-            </div>
-          ) : null}
-
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Severidad</th>
-                  <th scope="col">Mensaje</th>
-                  <th scope="col">Cuenta</th>
-                  <th scope="col">Fecha</th>
-                  {canControl ? <th scope="col">Acción</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {alerts.map((alert) => (
-                  <tr key={alert.id}>
-                    <td data-label="Severidad">
-                      <span
-                        className="status-badge"
-                        data-tone={
-                          alert.severity === 'critical' ||
-                          alert.severity === 'error'
-                            ? 'cancelled'
-                            : 'warning'
-                        }
-                      >
-                        {alert.severity}
-                      </span>
-                    </td>
-                    <td data-label="Mensaje">
-                      <strong>{alert.message}</strong>
-                      {alert.code ? <span>Código: {alert.code}</span> : null}
-                    </td>
-                    <td data-label="Cuenta">{alert.account || 'General'}</td>
-                    <td data-label="Fecha">{formatDate(alert.createdAt)}</td>
-                    {canControl ? (
-                      <td data-label="Acción">
-                        <button
-                          className="table-action"
-                          disabled={busy !== ''}
-                          onClick={() =>
-                            void onSendCommand(
-                              instance,
-                              {
-                                id: alert.id,
-                                type: 'RESOLVE_ALERT',
-                              },
-                              'Se solicitó resolver la alerta.',
-                            )
-                          }
-                          type="button"
-                        >
-                          Resolver
-                        </button>
-                      </td>
                     ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
+                  </div>
+                </div>
 
-      <section className="detail-section" aria-labelledby="bot-leads-heading">
-        <div className="section-heading">
-          <h2 id="bot-leads-heading">
-            Leads e Interesados de Marketplace (14 días)
-          </h2>
-        </div>
-
-        <div className="kpi-grid">
-          <article className="kpi-card">
-            <span className="kpi-label">Interesados (14d)</span>
-            <strong className="kpi-value">{leads.total14d}</strong>
-            <span className="kpi-note">
-              Conversaciones detectadas en 14 días
-            </span>
-          </article>
-
-          <article className="kpi-card">
-            <span className="kpi-label">Chats por responder</span>
-            <strong
-              className="kpi-value"
-              data-tone={leads.awaitingReply > 0 ? 'warning' : undefined}
-            >
-              {leads.awaitingReply}
-            </strong>
-            <span className="kpi-note">
-              Esperando respuesta del equipo comercial
-            </span>
-          </article>
-
-          <article className="kpi-card">
-            <span className="kpi-label">Recientes sin respuesta (3d)</span>
-            <strong
-              className="kpi-value"
-              data-tone={leads.unansweredRecent > 0 ? 'danger' : undefined}
-            >
-              {leads.unansweredRecent}
-            </strong>
-            <span className="kpi-note">
-              Prioridad alta de atención inmediata
-            </span>
-          </article>
-
-          <article className="kpi-card">
-            <span className="kpi-label">Productos con actividad</span>
-            <strong className="kpi-value">{leads.products.length}</strong>
-            <span className="kpi-note">
-              Con seguimiento de clics y conversión
-            </span>
-          </article>
-        </div>
-
-        <div className="work-panel">
-          <h3>Chats sin responder ({leads.unanswered.length})</h3>
-          {leads.unanswered.length === 0 ? (
-            <p>
-              No hay conversaciones pendientes de respuesta en este momento.
-            </p>
-          ) : (
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Conversación / Comprador</th>
-                    <th scope="col">Anuncio</th>
-                    <th scope="col">Cuenta</th>
-                    <th scope="col">Iniciado</th>
-                    <th scope="col">Última actividad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leads.unanswered.map((thread, idx) => (
-                    <tr
-                      key={`${thread.account}-${thread.title}-${String(idx)}`}
-                    >
-                      <td data-label="Conversación / Comprador">
-                        <strong>{thread.label || 'Comprador'}</strong>
-                        {thread.neverAnswered ? (
-                          <span>
-                            <span className="status-badge" data-tone="warning">
-                              Nunca respondido
-                            </span>
-                          </span>
-                        ) : null}
-                      </td>
-                      <td data-label="Anuncio">{thread.title || '—'}</td>
-                      <td data-label="Cuenta">{thread.account || '—'}</td>
-                      <td data-label="Iniciado">{thread.startedOn || '—'}</td>
-                      <td data-label="Última actividad">
-                        {thread.lastActivity || 'Reciente'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="work-panel">
-          <h3>Rendimiento y conversión por producto (14 días)</h3>
-          {leads.products.length === 0 ? (
-            <p>Todavía no hay métricas de conversión por producto.</p>
-          ) : (
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col">Activos</th>
-                    <th scope="col">Clics (14d)</th>
-                    <th scope="col">Leads (14d)</th>
-                    <th scope="col">Leads / 100 clics</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leads.products.map((row) => (
-                    <tr key={row.familyKey}>
-                      <td data-label="Producto">
-                        <strong>{row.label}</strong>
-                        {row.focus ? (
-                          <span>
-                            <span
-                              className="status-badge"
-                              data-tone="completed"
-                            >
-                              Enfoque
-                            </span>
-                          </span>
-                        ) : null}
-                      </td>
-                      <td data-label="Activos" data-numeric="true">
-                        {row.activeListings}
-                      </td>
-                      <td data-label="Clics (14d)" data-numeric="true">
-                        {row.clicks14d}
-                      </td>
-                      <td data-label="Leads (14d)" data-numeric="true">
-                        {row.leads14d}
-                      </td>
-                      <td data-label="Leads / 100 clics" data-numeric="true">
-                        {row.leadsPer100Clicks !== null
-                          ? `${row.leadsPer100Clicks}%`
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="detail-section" aria-labelledby="bot-queue-heading">
-        <div className="section-heading">
-          <h2 id="bot-queue-heading">Calendario y Cola de Publicación</h2>
-        </div>
-
-        <div className="kpi-grid">
-          <article className="kpi-card">
-            <span className="kpi-label">Propuestas (planned)</span>
-            <strong className="kpi-value">{plannedCount}</strong>
-            <span className="kpi-note">Esperando aprobación</span>
-          </article>
-          <article className="kpi-card">
-            <span className="kpi-label">En cola / Aprobadas</span>
-            <strong className="kpi-value">{approvedCount}</strong>
-            <span className="kpi-note">Listas para publicar en su ventana</span>
-          </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Publicadas</span>
-            <strong className="kpi-value">{publishedCount}</strong>
-            <span className="kpi-note">Completadas por el calendario</span>
-          </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Bloqueadas / Fallidas</span>
-            <strong
-              className="kpi-value"
-              data-tone={blockedOrFailedCount > 0 ? 'warning' : undefined}
-            >
-              {blockedOrFailedCount}
-            </strong>
-            <span className="kpi-note">
-              Bloqueadas: {queue.summary.blocked ?? 0} · Fallidas:{' '}
-              {queue.summary.failed ?? 0}
-            </span>
-          </article>
-        </div>
-
-        {canControl && unapprovedQueueIds.length > 0 ? (
-          <div className="user-actions-buttons">
-            <button
-              className="primary-button"
-              disabled={busy !== ''}
-              onClick={() =>
-                void onSendCommand(
-                  instance,
-                  {
-                    ids: unapprovedQueueIds,
-                    type: 'APPROVE_QUEUE_ITEMS',
-                  },
-                  'Se solicitó aprobar las publicaciones propuestas en la cola.',
-                )
-              }
-              type="button"
-            >
-              Aprobar propuestas ({unapprovedQueueIds.length})
-            </button>
-          </div>
-        ) : null}
-
-        {queue.upcoming.length === 0 ? (
-          <section className="work-panel">
-            <p>No hay publicaciones próximas en la cola del calendario.</p>
-          </section>
-        ) : (
-          <>
-            <div className="filter-bar bot-filters">
-              {queueAccounts.length > 1 ? (
-                <label className="filter-field">
-                  <span>Cuenta en cola</span>
-                  <select
-                    onChange={(event) => setQueueAccount(event.target.value)}
-                    value={queueAccount}
-                  >
-                    <option value="">Todas las cuentas</option>
-                    {queueAccounts.map((account) => (
-                      <option key={account} value={account}>
-                        {account}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <label className="filter-field">
-                <span>Estado en cola</span>
-                <select
-                  onChange={(event) => setQueueStatus(event.target.value)}
-                  value={queueStatus}
-                >
-                  <option value="all">Todos los estados</option>
-                  {Object.entries(queueStatusLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="bot-filters-meta">
-                <span>
-                  Mostrando {filteredQueue.length} de {queue.upcoming.length}
-                </span>
-                {queueFilterActive ? (
-                  <button
-                    className="secondary-button"
-                    onClick={() => {
-                      setQueueAccount('');
-                      setQueueStatus('all');
-                    }}
-                    type="button"
-                  >
-                    Limpiar filtros
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            {filteredQueue.length === 0 ? (
-              <section className="work-panel">
-                <p>Ninguna publicación coincide con los filtros de la cola.</p>
-              </section>
-            ) : (
-              <div className="data-table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Programado</th>
-                      <th scope="col">Producto / Título</th>
-                      <th scope="col">Cuenta</th>
-                      <th scope="col">Estado</th>
-                      {canControl ? <th scope="col">Acciones</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
+                {filteredQueue.length === 0 ? (
+                  <p className="bot-empty-copy">
+                    Ninguna publicación coincide con los filtros de la cola.
+                  </p>
+                ) : (
+                  <div className="bot-entity-grid">
                     {filteredQueue.map((item) => {
                       const rowPending = inFlight.queueItemIds.has(item.id);
                       return (
-                        <tr key={item.id}>
-                          <td data-label="Programado">
-                            {formatBotLocalTime(item.scheduledAt)}
-                          </td>
-                          <td data-label="Producto / Título">
-                            <strong>{item.name}</strong>
-                            {item.detail ? <span>{item.detail}</span> : null}
-                          </td>
-                          <td data-label="Cuenta">{item.account}</td>
-                          <td data-label="Estado">
+                        <article className="bot-entity-card" key={item.id}>
+                          <div className="bot-card-top">
+                            <div className="bot-card-heading">
+                              <span className="bot-code-pill">
+                                {formatBotLocalTime(item.scheduledAt)}
+                              </span>
+                              <strong>{item.name}</strong>
+                            </div>
                             <span
                               className="status-badge"
-                              data-tone={
-                                item.status === 'running'
-                                  ? 'transit'
-                                  : item.approved
-                                    ? 'completed'
-                                    : 'warning'
-                              }
+                              data-tone={resolveQueueStatusTone(item)}
                             >
                               {queueStatusLabels[item.status] ?? item.status}
                             </span>
-                          </td>
+                          </div>
+
+                          <div className="bot-card-meta">
+                            <span>{item.account}</span>
+                            {item.detail ? <span>· {item.detail}</span> : null}
+                          </div>
+
                           {canControl ? (
-                            <td data-label="Acciones">
+                            <div className="bot-card-footer">
                               {rowPending ? (
-                                'Orden en cola'
+                                <span className="bot-inflight-label">
+                                  Orden en cola
+                                </span>
                               ) : (
-                                <div className="user-actions-buttons">
+                                <div className="bot-card-actions">
                                   {!item.approved &&
                                   item.status === 'planned' ? (
                                     <button
                                       className="table-action"
+                                      data-emphasis="primary"
                                       disabled={busy !== ''}
                                       onClick={() =>
-                                        void onSendCommand(
-                                          instance,
+                                        void send(
                                           {
                                             action: 'approve',
                                             id: item.id,
@@ -1165,10 +1384,10 @@ function InstanceMonitorBody({
                                   item.status === 'blocked' ? (
                                     <button
                                       className="table-action"
+                                      data-emphasis="primary"
                                       disabled={busy !== ''}
                                       onClick={() =>
-                                        void onSendCommand(
-                                          instance,
+                                        void send(
                                           {
                                             action: 'retry',
                                             id: item.id,
@@ -1194,10 +1413,10 @@ function InstanceMonitorBody({
                                   item.status !== 'running' ? (
                                     <button
                                       className="table-action"
+                                      data-emphasis="danger"
                                       disabled={busy !== ''}
                                       onClick={() =>
-                                        void onSendCommand(
-                                          instance,
+                                        void send(
                                           {
                                             action: 'cancel',
                                             id: item.id,
@@ -1213,136 +1432,122 @@ function InstanceMonitorBody({
                                   ) : null}
                                 </div>
                               )}
-                            </td>
+                            </div>
                           ) : null}
-                        </tr>
+                        </article>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                )}
+              </>
             )}
-          </>
-        )}
-      </section>
+          </div>
+        ) : null}
 
-      <section
-        className="detail-section"
-        aria-labelledby="bot-listings-heading"
-      >
-        <div className="section-heading">
-          <h2 id="bot-listings-heading">
-            Anuncios Publicados y Recomendaciones
-          </h2>
-        </div>
-
-        <div className="kpi-grid">
-          <article className="kpi-card">
-            <span className="kpi-label">Anuncios activos</span>
-            <strong className="kpi-value">{listings.totalActive}</strong>
-            <span className="kpi-note">
-              En lista actual: {listings.items.length}
-            </span>
-          </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Con acción recomendada</span>
-            <strong
-              className="kpi-value"
-              data-tone={listings.actionable > 0 ? 'warning' : undefined}
-            >
-              {listings.actionable}
-            </strong>
-            <span className="kpi-note">
-              Renovar, republicar, retirar o actualizar stock
-            </span>
-          </article>
-        </div>
-
-        {listings.items.length === 0 ? (
-          <section className="work-panel">
-            <p>Todavía no hay anuncios rastreados en esta instancia.</p>
-          </section>
-        ) : (
-          <>
-            <div className="filter-bar bot-filters">
-              <label className="filter-field">
-                <span>Buscar anuncio</span>
-                <input
-                  onChange={(event) => setListingQuery(event.target.value)}
-                  placeholder="Título, cuenta o recomendación"
-                  type="search"
-                  value={listingQuery}
-                />
-              </label>
-              {listingAccounts.length > 1 ? (
-                <label className="filter-field">
-                  <span>Cuenta de anuncio</span>
-                  <select
-                    onChange={(event) => setListingAccount(event.target.value)}
-                    value={listingAccount}
-                  >
-                    <option value="">Todas las cuentas</option>
-                    {listingAccounts.map((account) => (
-                      <option key={account} value={account}>
-                        {account}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <label className="filter-field">
-                <span>Mostrar anuncios</span>
-                <select
-                  onChange={(event) =>
-                    setListingView(event.target.value as ListingViewFilter)
-                  }
-                  value={listingView}
-                >
-                  <option value="all">Todos</option>
-                  <option value="actionable">Necesitan acción</option>
-                  <option value="in_stock">En stock</option>
-                  <option value="out_of_stock">Agotados</option>
-                </select>
-              </label>
-              <div className="bot-filters-meta">
-                <span>
-                  Mostrando {filteredListings.length} de {listings.items.length}
-                </span>
-                {listingFilterActive ? (
-                  <button
-                    className="secondary-button"
-                    onClick={() => {
-                      setListingAccount('');
-                      setListingQuery('');
-                      setListingView('all');
-                    }}
-                    type="button"
-                  >
-                    Limpiar filtros
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            {filteredListings.length === 0 ? (
-              <section className="work-panel">
-                <p>Ningún anuncio coincide con los filtros seleccionados.</p>
-              </section>
+        {/* TRAY 2: LISTINGS & RECOMMENDATIONS */}
+        {trayTab === 'listings' ? (
+          <div className="bot-tray-panel" role="tabpanel">
+            {listings.items.length === 0 ? (
+              <p className="bot-empty-copy">
+                Todavía no hay anuncios rastreados en esta instancia.
+              </p>
             ) : (
-              <div className="data-table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Anuncio</th>
-                      <th scope="col">Cuenta</th>
-                      <th scope="col">Días</th>
-                      <th scope="col">Clics (14d)</th>
-                      <th scope="col">Leads (14d)</th>
-                      <th scope="col">Recomendación</th>
-                      {canControl ? <th scope="col">Acciones</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
+              <>
+                <div className="bot-tray-toolbar">
+                  <div className="bot-tray-filters">
+                    <input
+                      aria-label="Buscar anuncio"
+                      className="bot-search-input"
+                      onChange={(event) => setListingQuery(event.target.value)}
+                      placeholder="Buscar anuncio, cuenta o recomendación…"
+                      type="search"
+                      value={listingQuery}
+                    />
+
+                    <div
+                      aria-label="Filtrar anuncios por estado"
+                      className="bot-segmented"
+                      role="group"
+                    >
+                      {listingViewOptions.map((option) => (
+                        <button
+                          aria-pressed={listingView === option.id}
+                          className="bot-segment-btn"
+                          data-accent="true"
+                          data-active={
+                            listingView === option.id ? 'true' : undefined
+                          }
+                          key={option.id}
+                          onClick={() => setListingView(option.id)}
+                          type="button"
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {listingAccounts.length > 1 ? (
+                      <div
+                        aria-label="Filtrar anuncios por cuenta"
+                        className="bot-segmented"
+                        role="group"
+                      >
+                        <button
+                          aria-pressed={listingAccount === ''}
+                          className="bot-segment-btn"
+                          data-active={
+                            listingAccount === '' ? 'true' : undefined
+                          }
+                          onClick={() => setListingAccount('')}
+                          type="button"
+                        >
+                          Todas
+                        </button>
+                        {listingAccounts.map((account) => (
+                          <button
+                            aria-pressed={listingAccount === account}
+                            className="bot-segment-btn"
+                            data-active={
+                              listingAccount === account ? 'true' : undefined
+                            }
+                            key={account}
+                            onClick={() => setListingAccount(account)}
+                            type="button"
+                          >
+                            {account}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="bot-tray-meta">
+                    <span>
+                      Mostrando {filteredListings.length} de{' '}
+                      {listings.items.length}
+                    </span>
+                    {listingFilterActive ? (
+                      <button
+                        className="secondary-button"
+                        onClick={() => {
+                          setListingAccount('');
+                          setListingQuery('');
+                          setListingView('all');
+                        }}
+                        type="button"
+                      >
+                        Limpiar filtros
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {filteredListings.length === 0 ? (
+                  <p className="bot-empty-copy">
+                    Ningún anuncio coincide con los filtros seleccionados.
+                  </p>
+                ) : (
+                  <div className="bot-entity-grid">
                     {filteredListings.map((listing) => {
                       const availableActions =
                         getAvailableListingActions(listing);
@@ -1351,29 +1556,24 @@ function InstanceMonitorBody({
                       const cancelQueued =
                         pendingActionId !== null &&
                         inFlight.cancelListingActionIds.has(pendingActionId);
+                      const emptyLabel = getListingActionsEmptyLabel(listing);
+
                       return (
-                        <tr key={listing.key}>
-                          <td data-label="Anuncio">
-                            <strong>{listing.title}</strong>
-                            <span>
-                              Estado:{' '}
-                              {listing.status === 'unknown'
-                                ? 'desconocido'
-                                : listing.status}
-                              {listing.listedOn ? ` · ${listing.listedOn}` : ''}
-                            </span>
-                          </td>
-                          <td data-label="Cuenta">{listing.account}</td>
-                          <td data-label="Días" data-numeric="true">
-                            {listing.ageDays ?? '—'}
-                          </td>
-                          <td data-label="Clics (14d)" data-numeric="true">
-                            {listing.clicks14d ?? 0}
-                          </td>
-                          <td data-label="Leads (14d)" data-numeric="true">
-                            {listing.leads14d ?? 0}
-                          </td>
-                          <td data-label="Recomendación">
+                        <article className="bot-entity-card" key={listing.key}>
+                          <div className="bot-card-top">
+                            <div className="bot-card-heading">
+                              <strong>{listing.title}</strong>
+                              <span className="bot-card-submeta">
+                                {listing.account} · Estado:{' '}
+                                {formatListingStatus(listing.status)}
+                                {listing.ageDays !== null
+                                  ? ` · ${String(listing.ageDays)}d`
+                                  : ''}
+                                {listing.listedOn
+                                  ? ` · ${listing.listedOn}`
+                                  : ''}
+                              </span>
+                            </div>
                             <span
                               className="status-badge"
                               data-tone={
@@ -1385,31 +1585,45 @@ function InstanceMonitorBody({
                               {listing.recommendationLabel ||
                                 listing.recommendation}
                             </span>
-                            {listing.recommendationReason ? (
-                              <span>{listing.recommendationReason}</span>
-                            ) : null}
-                            {listing.pendingAction ? (
-                              <span>
-                                Acción en cola:{' '}
-                                <strong>{listing.pendingAction}</strong>
-                              </span>
-                            ) : null}
-                          </td>
+                          </div>
+
+                          <div className="bot-listing-stats">
+                            <span className="bot-card-meta">
+                              {listing.recommendationReason ||
+                                'Sin observaciones'}
+                            </span>
+                            <div className="bot-listing-numbers">
+                              <span>{listing.clicks14d ?? 0} clics</span>
+                              <strong>{listing.leads14d ?? 0} leads</strong>
+                            </div>
+                          </div>
+
+                          {listing.pendingAction ? (
+                            <p className="bot-inflight-label">
+                              Acción en cola:{' '}
+                              <strong>{listing.pendingAction}</strong>
+                            </p>
+                          ) : null}
+
                           {canControl ? (
-                            <td data-label="Acciones">
+                            <div className="bot-card-footer">
                               {rowPending ? (
-                                'Orden en cola'
+                                <span className="bot-inflight-label">
+                                  Orden en cola
+                                </span>
                               ) : listing.pendingAction &&
                                 pendingActionId !== null ? (
                                 cancelQueued ? (
-                                  'Cancelación en cola'
+                                  <span className="bot-inflight-label">
+                                    Cancelación en cola
+                                  </span>
                                 ) : (
                                   <button
                                     className="table-action"
+                                    data-emphasis="danger"
                                     disabled={busy !== ''}
                                     onClick={() =>
-                                      void onSendCommand(
-                                        instance,
+                                      void send(
                                         {
                                           id: pendingActionId,
                                           type: 'CANCEL_LISTING_ACTION',
@@ -1423,17 +1637,26 @@ function InstanceMonitorBody({
                                   </button>
                                 )
                               ) : availableActions.length === 0 ? (
-                                getListingActionsEmptyLabel(listing)
+                                <span className="bot-empty-action">
+                                  {emptyLabel}
+                                </span>
                               ) : (
-                                <div className="user-actions-buttons">
-                                  {availableActions.map((action) => (
+                                <div className="bot-card-actions">
+                                  {availableActions.map((action, index) => (
                                     <button
                                       className="table-action"
+                                      data-emphasis={
+                                        index === 0 &&
+                                        listing.recommendation !== 'keep'
+                                          ? 'primary'
+                                          : action === 'delete'
+                                            ? 'danger'
+                                            : undefined
+                                      }
                                       disabled={busy !== ''}
                                       key={action}
                                       onClick={() =>
-                                        void onSendCommand(
-                                          instance,
+                                        void send(
                                           {
                                             action,
                                             key: listing.key,
@@ -1449,92 +1672,284 @@ function InstanceMonitorBody({
                                   ))}
                                 </div>
                               )}
-                            </td>
+                            </div>
                           ) : null}
-                        </tr>
+                        </article>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {/* TRAY 3: LEADS & PRODUCT CONVERSION */}
+        {trayTab === 'leads' ? (
+          <div className="bot-tray-panel" role="tabpanel">
+            <div className="bot-tray-toolbar">
+              <div
+                aria-label="Subsecciones de leads"
+                className="bot-segmented"
+                role="tablist"
+              >
+                <button
+                  aria-selected={leadsSubtab === 'chats'}
+                  className="bot-segment-btn"
+                  data-active={leadsSubtab === 'chats' ? 'true' : undefined}
+                  onClick={() => setLeadsSubtab('chats')}
+                  role="tab"
+                  type="button"
+                >
+                  Chats sin responder ({leads.unanswered.length})
+                </button>
+                <button
+                  aria-selected={leadsSubtab === 'conversion'}
+                  className="bot-segment-btn"
+                  data-active={
+                    leadsSubtab === 'conversion' ? 'true' : undefined
+                  }
+                  onClick={() => setLeadsSubtab('conversion')}
+                  role="tab"
+                  type="button"
+                >
+                  Conversión por producto ({leads.products.length})
+                </button>
+              </div>
+
+              <div className="bot-tray-meta">
+                <span>
+                  14 días: <strong>{leads.total14d}</strong> interesados ·{' '}
+                  <strong>{leads.unansweredRecent}</strong> urgentes (3d)
+                </span>
+              </div>
+            </div>
+
+            {leadsSubtab === 'chats' ? (
+              leads.unanswered.length === 0 ? (
+                <p className="bot-empty-copy">
+                  No hay conversaciones pendientes de respuesta en este momento.
+                </p>
+              ) : (
+                <div className="bot-entity-grid">
+                  {leads.unanswered.map((thread, index) => (
+                    <article
+                      className="bot-entity-card"
+                      key={`${thread.account}-${thread.title}-${String(index)}`}
+                    >
+                      <div className="bot-card-top">
+                        <strong>{thread.label || 'Comprador'}</strong>
+                        <span
+                          className="status-badge"
+                          data-tone={
+                            thread.neverAnswered ? 'cancelled' : 'warning'
+                          }
+                        >
+                          {thread.neverAnswered
+                            ? 'Nunca respondido'
+                            : 'Por responder'}
+                        </span>
+                      </div>
+                      <p className="bot-lead-title">{thread.title || '—'}</p>
+                      <div className="bot-card-meta">
+                        <span>{thread.account || '—'}</span>
+                        <span>· Inicio: {thread.startedOn || '—'}</span>
+                        <span>
+                          · Última actividad:{' '}
+                          {thread.lastActivity || 'Reciente'}
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : leads.products.length === 0 ? (
+              <p className="bot-empty-copy">
+                Todavía no hay métricas de conversión por producto.
+              </p>
+            ) : (
+              <div className="bot-entity-grid">
+                {leads.products.map((product) => {
+                  const rate = product.leadsPer100Clicks;
+                  const ratioPct =
+                    rate !== null
+                      ? Math.max(
+                          6,
+                          Math.round((rate / maxConversionRate) * 100),
+                        )
+                      : 0;
+                  return (
+                    <article
+                      className="bot-entity-card"
+                      key={product.familyKey}
+                    >
+                      <div className="bot-card-top">
+                        <div className="bot-card-heading">
+                          <strong>{product.label}</strong>
+                          {product.focus ? (
+                            <span
+                              className="status-badge"
+                              data-tone="completed"
+                            >
+                              Enfoque
+                            </span>
+                          ) : null}
+                        </div>
+                        <strong className="bot-conversion-figure">
+                          {rate !== null ? `${String(rate)} %` : '—'}
+                        </strong>
+                      </div>
+
+                      {rate !== null ? (
+                        <div className="bot-inline-bar" aria-hidden="true">
+                          <span
+                            data-tone={product.focus ? 'accent' : 'secondary'}
+                            style={{ width: `${String(ratioPct)}%` }}
+                          />
+                        </div>
+                      ) : null}
+
+                      <div className="bot-card-meta">
+                        <span>{product.activeListings} activos</span>
+                        <span>· {product.clicks14d} clics (14d)</span>
+                        <span>· {product.leads14d} leads (14d)</span>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
-          </>
-        )}
-      </section>
-
-      <section
-        className="detail-section"
-        aria-labelledby="bot-commands-heading"
-      >
-        <div className="section-heading">
-          <h2 id="bot-commands-heading">Historial de Comandos Remotos</h2>
-        </div>
-
-        {instance.commands.length === 0 ? (
-          <section className="work-panel">
-            <p>Todavía no se han enviado comandos remotos a esta instancia.</p>
-          </section>
-        ) : (
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Comando</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Solicitado por</th>
-                  <th scope="col">Enviado</th>
-                  <th scope="col">Resultado</th>
-                  {canControl ? <th scope="col">Acción</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {instance.commands.map((cmd) => (
-                  <tr key={cmd.id}>
-                    <td data-label="Comando">
-                      <strong>{commandLabels[cmd.type]}</strong>
-                    </td>
-                    <td data-label="Estado">
-                      <span
-                        className="status-badge"
-                        data-tone={commandStatusTones[cmd.status]}
-                      >
-                        {commandStatusLabels[cmd.status]}
-                      </span>
-                    </td>
-                    <td data-label="Solicitado por">
-                      {cmd.createdByName || '—'}
-                    </td>
-                    <td data-label="Enviado">{formatDate(cmd.createdAt)}</td>
-                    <td data-label="Resultado">
-                      {cmd.resultDetail ??
-                        (cmd.status === 'PENDING'
-                          ? 'Se ejecutará en el próximo pulso del bot'
-                          : cmd.status === 'DISPATCHED'
-                            ? 'Entregado al bot · esperando confirmación'
-                            : '—')}
-                    </td>
-                    {canControl ? (
-                      <td data-label="Acción">
-                        {cmd.status === 'PENDING' ? (
-                          <button
-                            className="table-action"
-                            disabled={busy !== ''}
-                            onClick={() => void onCancelCommand(cmd.id)}
-                            type="button"
-                          >
-                            Cancelar
-                          </button>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-        )}
+        ) : null}
+
+        {/* TRAY 4: OPEN ALERTS */}
+        {trayTab === 'alerts' ? (
+          <div className="bot-tray-panel" role="tabpanel">
+            {alerts.length === 0 ? (
+              <p className="bot-empty-copy">
+                Sin alertas abiertas en esta instancia.
+              </p>
+            ) : (
+              <>
+                {canControl ? (
+                  <div className="bot-tray-toolbar">
+                    <span className="bot-tray-meta">
+                      {alerts.length} alerta(s) requieren revisión
+                    </span>
+                    <button
+                      className="secondary-button"
+                      disabled={busy !== ''}
+                      onClick={() =>
+                        void send(
+                          { type: 'RESOLVE_ALL_ALERTS' },
+                          'Se solicitó resolver todas las alertas abiertas.',
+                        )
+                      }
+                      type="button"
+                    >
+                      Resolver todas las alertas
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className="bot-list-stack">
+                  {alerts.map((alert) => (
+                    <article className="bot-list-card" key={alert.id}>
+                      <div className="bot-list-body">
+                        <div className="bot-card-heading">
+                          <span
+                            className="status-badge"
+                            data-tone={
+                              alert.severity === 'critical' ||
+                              alert.severity === 'error'
+                                ? 'cancelled'
+                                : 'warning'
+                            }
+                          >
+                            {alert.severity}
+                          </span>
+                          {alert.code ? (
+                            <span className="bot-code-pill">{alert.code}</span>
+                          ) : null}
+                          <span className="bot-card-submeta">
+                            {alert.account || 'General'} ·{' '}
+                            {formatDate(alert.createdAt)}
+                          </span>
+                        </div>
+                        <strong>{alert.message}</strong>
+                      </div>
+                      {canControl ? (
+                        <button
+                          className="table-action"
+                          disabled={busy !== ''}
+                          onClick={() =>
+                            void send(
+                              { id: alert.id, type: 'RESOLVE_ALERT' },
+                              'Se solicitó resolver la alerta.',
+                            )
+                          }
+                          type="button"
+                        >
+                          Resolver
+                        </button>
+                      ) : null}
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {/* TRAY 5: REMOTE COMMAND HISTORY */}
+        {trayTab === 'commands' ? (
+          <div className="bot-tray-panel" role="tabpanel">
+            {instance.commands.length === 0 ? (
+              <p className="bot-empty-copy">
+                Todavía no se han enviado comandos remotos a esta instancia.
+              </p>
+            ) : (
+              <div className="bot-list-stack">
+                {instance.commands.map((cmd) => (
+                  <article className="bot-list-card" key={cmd.id}>
+                    <div className="bot-list-body">
+                      <div className="bot-card-heading">
+                        <strong>{commandLabels[cmd.type]}</strong>
+                        <span
+                          className="status-badge"
+                          data-tone={commandStatusTones[cmd.status]}
+                        >
+                          {commandStatusLabels[cmd.status]}
+                        </span>
+                      </div>
+                      <span className="bot-card-meta">
+                        {cmd.resultDetail ??
+                          (cmd.status === 'PENDING'
+                            ? 'Se ejecutará en el próximo pulso del bot'
+                            : cmd.status === 'DISPATCHED'
+                              ? 'Entregado al bot · esperando confirmación'
+                              : '—')}{' '}
+                        · {cmd.createdByName || '—'} (
+                        {formatDate(cmd.createdAt)})
+                      </span>
+                    </div>
+                    {canControl && cmd.status === 'PENDING' ? (
+                      <button
+                        className="table-action"
+                        data-emphasis="danger"
+                        disabled={busy !== ''}
+                        onClick={() => void onCancelCommand(cmd.id)}
+                        type="button"
+                      >
+                        Cancelar
+                      </button>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
       </section>
     </>
   );

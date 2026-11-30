@@ -167,30 +167,6 @@ test.describe('Integration keys', () => {
       page.getByText('Instalación de prueba', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('En línea', { exact: true })).toBeVisible();
-    const twin = page.getByRole('row').filter({ hasText: 'Producto gemelo' });
-    const unknown = page
-      .getByRole('row')
-      .filter({ hasText: 'Producto sin estado' });
-    const legacy = page
-      .getByRole('row')
-      .filter({ hasText: 'Producto sin verificar' });
-    const available = page
-      .getByRole('row')
-      .filter({ hasText: 'Producto disponible' });
-    const queuedAction = page
-      .getByRole('row')
-      .filter({ hasText: 'Producto con acción en cola' });
-    for (const row of [twin, unknown, legacy]) {
-      await expect(row).toBeVisible();
-      await expect(row.getByRole('button')).toHaveCount(0);
-    }
-    await expect(unknown).toContainText('Estado: desconocido');
-    await expect(queuedAction).toBeVisible();
-    await page.getByLabel('Buscar anuncio').fill('disponible');
-    await expect(available).toBeVisible();
-    await expect(twin).toHaveCount(0);
-    await page.getByRole('button', { name: 'Limpiar filtros' }).click();
-    await expect(twin).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Horario de publicación' }),
     ).toBeVisible();
@@ -198,7 +174,7 @@ test.describe('Integration keys', () => {
       page.getByText('Lun, Mar, Mié, Jue, Vie · 09:00 a 18:00'),
     ).toBeVisible();
     const queued = page
-      .getByRole('row')
+      .getByRole('article')
       .filter({ hasText: 'Calcetas de compresión' });
     await expect(queued).toContainText('Por aprobar');
     if (process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true') {
@@ -213,6 +189,47 @@ test.describe('Integration keys', () => {
       await expect(
         queued.getByRole('button', { name: 'Guardar' }),
       ).toBeDisabled();
+    } else {
+      await expect(
+        page.getByRole('button', { name: 'Cambiar horario' }),
+      ).toHaveCount(0);
+      await expect(queued.getByRole('button')).toHaveCount(0);
+      await expect(
+        page.getByRole('heading', { name: 'Control remoto deshabilitado' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /pausar bot/i }),
+      ).toHaveCount(0);
+    }
+
+    await page.getByRole('tab', { name: /^Anuncios\b/u }).click();
+    const twin = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto gemelo' });
+    const unknown = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto sin estado' });
+    const legacy = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto sin verificar' });
+    const available = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto disponible' });
+    const queuedAction = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto con acción en cola' });
+    for (const card of [twin, unknown, legacy]) {
+      await expect(card).toBeVisible();
+      await expect(card.getByRole('button')).toHaveCount(0);
+    }
+    await expect(unknown).toContainText('Estado: desconocido');
+    await expect(queuedAction).toBeVisible();
+    await page.getByLabel('Buscar anuncio').fill('disponible');
+    await expect(available).toBeVisible();
+    await expect(twin).toHaveCount(0);
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(twin).toBeVisible();
+    if (process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true') {
       await expect(twin).toContainText('Solo en Facebook');
       await expect(legacy).toContainText('Pendiente de verificar');
       await expect(
@@ -222,17 +239,7 @@ test.describe('Integration keys', () => {
         queuedAction.getByRole('button', { name: 'Cancelar acción' }),
       ).toBeVisible();
     } else {
-      await expect(
-        page.getByRole('button', { name: 'Cambiar horario' }),
-      ).toHaveCount(0);
-      await expect(queued.getByRole('button')).toHaveCount(0);
       await expect(queuedAction.getByRole('button')).toHaveCount(0);
-      await expect(
-        page.getByRole('heading', { name: 'Control remoto deshabilitado' }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /pausar bot/i }),
-      ).toHaveCount(0);
       await expect(available.getByRole('button')).toHaveCount(0);
     }
   });
