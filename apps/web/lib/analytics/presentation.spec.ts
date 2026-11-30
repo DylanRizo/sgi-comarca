@@ -57,12 +57,23 @@ const sampleProducts: readonly TopProductPoint[] = [
 ];
 
 describe('analytics presentation helpers', () => {
-  it('resolves preset dates and detects matching ranges', () => {
-    const fixed = new Date('2026-11-24T12:00:00Z');
-    const range30 = resolvePresetDates('30d', fixed);
-    expect(range30).toEqual({ from: '2026-10-25', to: '2026-11-24' });
-    expect(detectMatchingPreset(range30.from, range30.to, fixed)).toBe('30d');
-    expect(detectMatchingPreset('2026-10-01', '2026-11-24', fixed)).toBe(
+  it.each([
+    ['7d', '2026-11-24'],
+    ['30d', '2026-11-01'],
+    ['90d', '2026-09-02'],
+  ] as const)('includes today in exactly %s of sales dates', (preset, from) => {
+    const fixed = new Date('2026-11-30T12:00:00Z');
+    const range = resolvePresetDates(preset, fixed);
+    expect(range).toEqual({ from, to: '2026-11-30' });
+    expect(detectMatchingPreset(range.from, range.to, fixed)).toBe(preset);
+  });
+
+  it('uses the business date in Managua around UTC midnight', () => {
+    const fixed = new Date('2026-12-01T01:00:00Z');
+    const range = resolvePresetDates('7d', fixed);
+    expect(range).toEqual({ from: '2026-11-24', to: '2026-11-30' });
+    expect(detectMatchingPreset(range.from, range.to, fixed)).toBe('7d');
+    expect(detectMatchingPreset('2026-11-23', '2026-11-30', fixed)).toBe(
       'custom',
     );
   });
@@ -79,7 +90,7 @@ describe('analytics presentation helpers', () => {
     const revSeries = buildPeriodSeries(samplePeriods, 'revenue', true);
     expect(revSeries.bars).toEqual([4500, 0, 7800]);
     expect(revSeries.line).toEqual([12, 0, 21]);
-    expect(revSeries.totalUnits).toBe(33);
+    expect(revSeries.totalUnits).toBe('33');
 
     const ticketSeries = buildPeriodSeries(
       samplePeriods,
@@ -92,6 +103,23 @@ describe('analytics presentation helpers', () => {
     const unitSeries = buildPeriodSeries(samplePeriods, 'units', false);
     expect(unitSeries.barKind).toBe('units');
     expect(unitSeries.bars).toEqual([12, 0, 21]);
+  });
+
+  it('keeps fractional unit totals exact up to four decimal places', () => {
+    const periods = [
+      { period: '2026-11-29', saleCount: 1, unitsSold: '0.1', revenue: null },
+      { period: '2026-11-30', saleCount: 1, unitsSold: '0.2', revenue: null },
+    ];
+    expect(buildPeriodSeries(periods, 'units', false).totalUnits).toBe('0.3');
+    const highQuantity = {
+      period: '2026-11-28',
+      saleCount: 1,
+      unitsSold: '12345678901234.0001',
+      revenue: null,
+    };
+    expect(
+      buildPeriodSeries([...periods, highQuantity], 'units', false).totalUnits,
+    ).toBe('12345678901234.3001');
   });
 
   it('filters sellers accent-insensitively and sorts by selected field', () => {

@@ -18,11 +18,9 @@ import {
   detectMatchingPreset,
   filterAndSortProducts,
   filterAndSortSellers,
-  isoDaysAgo,
   periodAverageTicket,
   resolveActiveMetricTab,
   resolvePresetDates,
-  sumPeriodUnits,
   type AnalyticsBreakdownTab,
   type AnalyticsMetricTab,
   type AnalyticsRangePreset,
@@ -74,8 +72,9 @@ function formatPercent(ratio: string | null): string {
 
 export default function AnalyticsPage() {
   const { state } = useAuth();
-  const [from, setFrom] = useState(() => isoDaysAgo(30));
-  const [to, setTo] = useState(() => isoDaysAgo(0));
+  const [{ from, to }, setDraftRange] = useState(() =>
+    resolvePresetDates('30d'),
+  );
   const [granularity, setGranularity] = useState<'day' | 'month' | 'week'>(
     'day',
   );
@@ -136,8 +135,7 @@ export default function AnalyticsPage() {
   function selectPreset(preset: Exclude<AnalyticsRangePreset, 'custom'>) {
     const next = resolvePresetDates(preset);
     setCustomDatesOpen(false);
-    setFrom(next.from);
-    setTo(next.to);
+    setDraftRange(next);
     setResult({ kind: 'loading' });
     setApplied({ from: next.from, granularity, to: next.to });
     setReload((current) => current + 1);
@@ -150,10 +148,10 @@ export default function AnalyticsPage() {
     setReload((current) => current + 1);
   }
 
-  const totalUnits = data ? sumPeriodUnits(data.periods) : 0;
   const series = data
     ? buildPeriodSeries(data.periods, activeMetricTab, showsMoney)
     : null;
+  const totalUnits = series?.totalUnits ?? '0';
 
   const sellers = data
     ? filterAndSortSellers(data.bySeller, searchQuery, sellerSort, showsMoney)
@@ -201,7 +199,7 @@ export default function AnalyticsPage() {
           {
             id: 'revenue',
             label: 'Ingresos',
-            note: `${String(data.saleCount)} ventas · ${String(totalUnits)} u`,
+            note: `${String(data.saleCount)} ventas · ${totalUnits} u`,
             sparkColor: 'var(--chart-1)',
             sparkValues: data.periods.map((point) =>
               Number(point.revenue ?? 0),
@@ -220,7 +218,7 @@ export default function AnalyticsPage() {
           {
             id: 'saleCount',
             label: 'Ventas completadas',
-            note: `${String(totalUnits)} unidades vendidas`,
+            note: `${totalUnits} unidades vendidas`,
             sparkColor: 'var(--chart-2)',
             sparkValues: data.periods.map((point) => point.saleCount),
             value: String(data.saleCount),
@@ -260,7 +258,7 @@ export default function AnalyticsPage() {
             note: `${String(data.periods.length)} periodo(s) evaluados`,
             sparkColor: 'var(--chart-2)',
             sparkValues: data.periods.map((point) => Number(point.unitsSold)),
-            value: `${String(totalUnits)} u`,
+            value: `${totalUnits} u`,
           },
         ]
     : [];
@@ -360,7 +358,9 @@ export default function AnalyticsPage() {
           <label className="filter-field">
             <span>Desde</span>
             <input
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) =>
+                setDraftRange({ from: event.target.value, to })
+              }
               type="date"
               value={from}
             />
@@ -368,7 +368,9 @@ export default function AnalyticsPage() {
           <label className="filter-field">
             <span>Hasta</span>
             <input
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) =>
+                setDraftRange({ from, to: event.target.value })
+              }
               type="date"
               value={to}
             />

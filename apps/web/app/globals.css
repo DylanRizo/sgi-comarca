@@ -2399,6 +2399,7 @@ a {
 
 .analytics-metric-value-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.5rem;
@@ -2407,6 +2408,8 @@ a {
 }
 
 .analytics-metric-value {
+  flex: none;
+  max-width: 100%;
   font-size: clamp(1.15rem, 13cqi, 1.55rem);
   font-weight: 760;
   font-variant-numeric: tabular-nums;
@@ -2417,6 +2420,12 @@ a {
 
 .analytics-sparkline {
   flex: none;
+}
+
+@container (width < 10rem) {
+  .analytics-sparkline {
+    display: none;
+  }
 }
 
 .analytics-stage-body {

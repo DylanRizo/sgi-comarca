@@ -20,6 +20,16 @@ export type SellerSortField = 'revenue' | 'saleCount' | 'averageTicket';
 
 export type ProductMetricField = 'units' | 'revenue';
 
+const RANGE_DAYS = { '7d': 7, '30d': 30, '90d': 90 } as const;
+type QuickRangePreset = keyof typeof RANGE_DAYS;
+
+const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'America/Managua',
+  year: 'numeric',
+});
+
 const MONETARY_TABS: ReadonlySet<AnalyticsMetricTab> = new Set([
   'revenue',
   'grossProfit',
@@ -27,20 +37,21 @@ const MONETARY_TABS: ReadonlySet<AnalyticsMetricTab> = new Set([
   'margin',
 ]);
 
-export function isoDaysAgo(days: number, now: Date = new Date()): string {
-  const value = new Date(now.getTime());
+function isoDaysAgo(today: string, days: number): string {
+  const value = new Date(`${today}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() - days);
   return value.toISOString().slice(0, 10);
 }
 
 export function resolvePresetDates(
-  preset: Exclude<AnalyticsRangePreset, 'custom'>,
+  preset: QuickRangePreset,
   now: Date = new Date(),
 ): { from: string; to: string } {
-  const days = preset === '7d' ? 7 : preset === '30d' ? 30 : 90;
+  const today = businessDateFormatter.format(now);
   return {
-    from: isoDaysAgo(days, now),
-    to: isoDaysAgo(0, now),
+    // The API includes both endpoints of the civil date range.
+    from: isoDaysAgo(today, RANGE_DAYS[preset] - 1),
+    to: today,
   };
 }
 
@@ -49,12 +60,13 @@ export function detectMatchingPreset(
   to: string,
   now: Date = new Date(),
 ): AnalyticsRangePreset {
-  const today = isoDaysAgo(0, now);
+  const today = businessDateFormatter.format(now);
   if (to !== today) return 'custom';
-  if (from === isoDaysAgo(7, now)) return '7d';
-  if (from === isoDaysAgo(30, now)) return '30d';
-  if (from === isoDaysAgo(90, now)) return '90d';
-  return 'custom';
+  return (
+    (Object.keys(RANGE_DAYS) as QuickRangePreset[]).find(
+      (preset) => from === isoDaysAgo(today, RANGE_DAYS[preset] - 1),
+    ) ?? 'custom'
+  );
 }
 
 /**
@@ -88,11 +100,23 @@ export interface PeriodSeriesData {
   line?: readonly number[];
   lineKind?: 'units';
   lineLabel?: string;
-  totalUnits: number;
+  totalUnits: string;
 }
 
-export function sumPeriodUnits(periods: readonly SalesPeriodPoint[]): number {
-  return periods.reduce((sum, point) => sum + Number(point.unitsSold), 0);
+function sumPeriodUnits(periods: readonly SalesPeriodPoint[]): string {
+  // The API sends quantities with up to four decimal places.
+  const scale = 4;
+  const total = periods.reduce((sum, { unitsSold }) => {
+    const [whole = '0', fraction = ''] = unitsSold.split('.');
+    return sum + BigInt(`${whole}${fraction.padEnd(scale, '0')}`);
+  }, 0n);
+  const sign = total < 0n ? '-' : '';
+  const digits = (total < 0n ? -total : total)
+    .toString()
+    .padStart(scale + 1, '0');
+  const whole = digits.slice(0, -scale);
+  const fraction = digits.slice(-scale).replace(/0+$/u, '');
+  return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
 export function periodAverageTicket(point: SalesPeriodPoint): number {
