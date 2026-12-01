@@ -2235,6 +2235,542 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
+/* Analytics workspace — Metric-tab stage and zero-scroll breakdown (Proposal B) */
+
+.analytics-workspace {
+  gap: 1rem;
+}
+
+.analytics-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.analytics-title-block {
+  min-width: 0;
+}
+
+.analytics-title-block h1 {
+  margin: 0;
+}
+
+.analytics-subtitle {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.analytics-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  max-width: 100%;
+}
+
+.analytics-segment-btn {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.7rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.analytics-segment-btn:hover {
+  color: var(--text);
+}
+
+.analytics-segment-btn[data-active='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.analytics-segment-btn[data-accent='true'][data-active='true'] {
+  background: var(--accent);
+  color: var(--ink-on-fill);
+}
+
+.analytics-custom-range {
+  padding: 0.85rem 1rem;
+}
+
+.analytics-stage-card,
+.analytics-breakdown-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.analytics-metric-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+@media (min-width: 56rem) {
+  .analytics-metric-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .analytics-metric-tabs[data-compact='true'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.analytics-metric-tab {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.84;
+  transition:
+    background var(--fast) var(--ease),
+    opacity var(--fast) var(--ease);
+}
+
+@media (min-width: 56rem) {
+  .analytics-metric-tab {
+    border-bottom: 0;
+  }
+
+  .analytics-metric-tab:last-child {
+    border-right: 0;
+  }
+}
+
+.analytics-metric-tab:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.analytics-metric-tab[data-selected='true'] {
+  opacity: 1;
+  background: var(--surface);
+}
+
+.analytics-metric-tab[data-selected='true']::before {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--accent);
+  content: '';
+}
+
+.analytics-metric-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.analytics-metric-value {
+  flex: none;
+  max-width: 100%;
+  font-size: clamp(1.15rem, 13cqi, 1.55rem);
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.analytics-sparkline {
+  flex: none;
+}
+
+@container (width < 10rem) {
+  .analytics-sparkline {
+    display: none;
+  }
+}
+
+.analytics-stage-body {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem 1.15rem;
+  min-width: 0;
+}
+
+.analytics-chart-stage {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.analytics-chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.82rem;
+}
+
+.analytics-chart-readout-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.analytics-period-pill {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-chart-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.analytics-chart-readout-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-bar-group .chart-bar {
+  opacity: 0.72;
+  transition: opacity var(--fast) var(--ease);
+}
+
+.chart-bar-group:hover .chart-bar,
+.chart-bar-group:focus-visible .chart-bar,
+.chart-bar[data-active='true'] {
+  opacity: 1;
+  fill: var(--accent);
+}
+
+.chart-axis-text[data-active='true'] {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+.analytics-profit-stage {
+  display: grid;
+  gap: 1rem;
+}
+
+.analytics-profit-summary {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+}
+
+.analytics-profit-summary > div {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-profit-summary strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1.15rem;
+}
+
+.analytics-profit-bar-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.analytics-profit-bar {
+  display: flex;
+  height: 0.9rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.analytics-profit-segment-cost {
+  display: block;
+  height: 100%;
+  background: var(--chart-4);
+}
+
+.analytics-profit-segment-gain {
+  display: block;
+  height: 100%;
+  background: var(--chart-1);
+}
+
+.analytics-profit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-profit-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.analytics-swatch-cost {
+  display: inline-block;
+  background: var(--chart-4);
+}
+
+.analytics-swatch-gain {
+  display: inline-block;
+  background: var(--chart-1);
+}
+
+.analytics-profit-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.analytics-breakdown-card {
+  padding: 1rem 1.15rem 1.15rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.analytics-breakdown-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.analytics-breakdown-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.analytics-search-input {
+  width: min(14rem, 100%);
+  min-height: 2.2rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.analytics-breakdown-body {
+  min-width: 0;
+}
+
+.analytics-entity-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 48rem) {
+  .analytics-entity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.analytics-entity-card {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-entity-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.analytics-entity-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.analytics-entity-figure {
+  flex: none;
+  font-size: 0.95rem;
+}
+
+.analytics-entity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.analytics-inline-bar {
+  height: 0.38rem;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.analytics-inline-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.analytics-product-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.analytics-sku-pill {
+  flex: none;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.analytics-product-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.analytics-product-link:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.analytics-channels-layout {
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 52rem) {
+  .analytics-channels-layout {
+    grid-template-columns: 11rem 1fr;
+  }
+}
+
+.analytics-donut-svg {
+  width: 100%;
+  max-width: 10.5rem;
+  height: auto;
+  justify-self: center;
+}
+
+.analytics-donut-total {
+  fill: var(--text);
+  font-size: 1.2rem;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-donut-caption {
+  fill: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.analytics-channel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 @media (width < 40rem) {
   .chart-donut {
     grid-template-columns: 1fr;

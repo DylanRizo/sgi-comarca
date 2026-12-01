@@ -1,13 +1,13 @@
 'use client';
 
+import type { Route } from 'next';
+import Link from 'next/link';
+import { useState } from 'react';
+
 /**
- * Inline SVG charts. The approved scope forbids a new interface dependency, so
- * these are drawn by hand: they follow the theme tokens, scale with the
- * container and stay readable in light and dark.
- *
- * Every chart is announced as a single image with a written summary, and each
- * datum carries a `<title>` so a pointer reveals the exact value. A chart never
- * carries information that is not also written as text nearby.
+ * Inline SVG charts. Drawn directly against theme tokens so they scale cleanly,
+ * stay readable in light and dark themes, and expose interactive pointer/focus
+ * readouts alongside written accessible summaries.
  */
 
 type Formatter = (value: number) => string;
@@ -31,154 +31,253 @@ export function ChartEmpty({ message }: Readonly<{ message: string }>) {
   return <p className="chart-empty">{message}</p>;
 }
 
+/** Compact trend line inside KPI metric tabs. Decorative; tab text holds the value. */
+export function Sparkline({
+  color = 'var(--chart-1)',
+  values,
+}: Readonly<{
+  color?: string | undefined;
+  values: readonly number[];
+}>) {
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const width = 64;
+  const height = 22;
+  const points = values
+    .map((value, index) => {
+      const x = (index / Math.max(values.length - 1, 1)) * width;
+      const y = height - 3 - ((value - min) / span) * (height - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="analytics-sparkline"
+      height={height}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      width={width}
+    >
+      <polyline
+        fill="none"
+        points={points}
+        stroke={color}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /**
  * Vertical bars for a period series, with an optional second series drawn as a
- * line on its own right-hand axis. Both axes are labelled, because two scales
- * in one frame are only honest when the reader can see which is which.
+ * line on its own right-hand axis and an interactive hover/focus readout strip.
  */
 export function PeriodChart({
   bars,
   barLabel,
   formatBar,
+  formatBarDetail,
   formatLine,
   labels,
   line,
   lineLabel,
+  periods,
   summary,
 }: Readonly<{
   bars: readonly number[];
   barLabel: string;
   formatBar: Formatter;
-  formatLine?: Formatter;
+  formatBarDetail?: Formatter | undefined;
+  formatLine?: Formatter | undefined;
   labels: readonly string[];
-  line?: readonly number[];
-  lineLabel?: string;
+  line?: readonly number[] | undefined;
+  lineLabel?: string | undefined;
+  periods?: readonly string[] | undefined;
   summary: string;
 }>) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const width = 720,
-    height = 260,
+    height = 236,
     left = 62,
-    right = line ? 54 : 14,
+    right = line ? 54 : 16,
     top = 14,
-    bottom = 34;
+    bottom = 30;
   const plotWidth = width - left - right,
     plotHeight = height - top - bottom;
   const barMax = Math.max(...bars, 0);
   const ticks = axisTicks(barMax);
   const scaleMax = ticks[ticks.length - 1] || 1;
   const slot = plotWidth / Math.max(bars.length, 1);
-  const barWidth = Math.max(2, Math.min(38, slot * 0.62));
+  const barWidth = Math.max(4, Math.min(40, slot * 0.58));
   const lineMax = line ? Math.max(...line, 0) || 1 : 1;
   const x = (index: number) => left + slot * index + slot / 2;
   const y = (value: number) =>
     top + plotHeight - (value / scaleMax) * plotHeight;
-  // Labels crowd together beyond a couple of dozen periods, so only every
-  // nth is drawn; the tooltip still names each one.
   const labelStep = Math.ceil(bars.length / 12);
 
+  const resolvedIndex =
+    activeIndex !== null && activeIndex < bars.length
+      ? activeIndex
+      : bars.length - 1;
+  const activeValue = bars[resolvedIndex] ?? 0;
+  const activeLineValue = line?.[resolvedIndex];
+  const activePeriodLabel =
+    periods?.[resolvedIndex] ?? labels[resolvedIndex] ?? '';
+  const detailFormatter = formatBarDetail ?? formatBar;
+
   return (
-    <svg
-      className="chart-figure"
-      role="img"
-      aria-label={summary}
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-    >
-      {ticks.map((tick) => (
-        <g key={tick}>
-          <line
-            className="chart-gridline"
-            x1={left}
-            x2={left + plotWidth}
-            y1={y(tick)}
-            y2={y(tick)}
+    <div className="analytics-chart-stage">
+      {bars.length > 0 ? (
+        <div className="analytics-chart-readout" aria-live="polite">
+          <div className="analytics-chart-readout-period">
+            <span className="analytics-period-pill">{activePeriodLabel}</span>
+            <span className="analytics-chart-hint">
+              Pasa el cursor por cada barra para inspeccionar el periodo
+            </span>
+          </div>
+          <div className="analytics-chart-readout-metrics">
+            <span>
+              {barLabel}: <strong>{detailFormatter(activeValue)}</strong>
+            </span>
+            {activeLineValue !== undefined && lineLabel ? (
+              <span>
+                {lineLabel}:{' '}
+                <strong>{(formatLine ?? String)(activeLineValue)}</strong>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <svg
+        className="chart-figure"
+        role="img"
+        aria-label={summary}
+        viewBox={`0 0 ${String(width)} ${String(height)}`}
+        onMouseLeave={() => setActiveIndex(null)}
+      >
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line
+              className="chart-gridline"
+              x1={left}
+              x2={left + plotWidth}
+              y1={y(tick)}
+              y2={y(tick)}
+            />
+            <text
+              className="chart-axis-text"
+              x={left - 8}
+              y={y(tick) + 4}
+              textAnchor="end"
+            >
+              {formatBar(tick)}
+            </text>
+          </g>
+        ))}
+        {bars.map((value, index) => {
+          const isSelected = resolvedIndex === index;
+          return (
+            <g
+              className="chart-bar-group"
+              key={index}
+              onFocus={() => setActiveIndex(index)}
+              onMouseEnter={() => setActiveIndex(index)}
+              tabIndex={0}
+              aria-label={`${periods?.[index] ?? labels[index] ?? ''}: ${barLabel} ${detailFormatter(value)}`}
+            >
+              <rect
+                fill="transparent"
+                height={plotHeight}
+                width={slot}
+                x={left + slot * index}
+                y={top}
+              />
+              <rect
+                className="chart-bar"
+                data-active={isSelected ? 'true' : undefined}
+                x={x(index) - barWidth / 2}
+                y={y(value)}
+                width={barWidth}
+                height={Math.max(2, top + plotHeight - y(value))}
+                rx="4"
+              >
+                <title>{`${periods?.[index] ?? labels[index] ?? ''} · ${barLabel}: ${detailFormatter(value)}`}</title>
+              </rect>
+            </g>
+          );
+        })}
+        {line && line.length > 1 ? (
+          <polyline
+            className="chart-line"
+            points={line
+              .map(
+                (value, index) =>
+                  `${String(x(index))},${String(top + plotHeight - (value / lineMax) * plotHeight)}`,
+              )
+              .join(' ')}
           />
+        ) : null}
+        {line?.map((value, index) => (
+          <circle
+            className="chart-dot"
+            key={index}
+            cx={x(index)}
+            cy={top + plotHeight - (value / lineMax) * plotHeight}
+            r={resolvedIndex === index ? '4.2' : '3'}
+          >
+            <title>{`${periods?.[index] ?? labels[index] ?? ''} · ${lineLabel ?? ''}: ${(formatLine ?? String)(value)}`}</title>
+          </circle>
+        ))}
+        {line ? (
           <text
             className="chart-axis-text"
-            x={left - 8}
-            y={y(tick) + 4}
-            textAnchor="end"
+            x={left + plotWidth + 8}
+            y={top + 4}
+            textAnchor="start"
           >
-            {formatBar(tick)}
+            {(formatLine ?? String)(lineMax)}
           </text>
-        </g>
-      ))}
-      {bars.map((value, index) => (
-        <rect
-          className="chart-bar"
-          key={index}
-          x={x(index) - barWidth / 2}
-          y={y(value)}
-          width={barWidth}
-          height={Math.max(0, top + plotHeight - y(value))}
-          rx="2"
-        >
-          <title>{`${labels[index] ?? ''} · ${barLabel}: ${formatBar(value)}`}</title>
-        </rect>
-      ))}
-      {line && line.length > 1 ? (
-        <polyline
-          className="chart-line"
-          points={line
-            .map(
-              (value, index) =>
-                `${String(x(index))},${String(top + plotHeight - (value / lineMax) * plotHeight)}`,
-            )
-            .join(' ')}
+        ) : null}
+        <line
+          className="chart-axis-line"
+          x1={left}
+          x2={left + plotWidth}
+          y1={top + plotHeight}
+          y2={top + plotHeight}
         />
-      ) : null}
-      {line?.map((value, index) => (
-        <circle
-          className="chart-dot"
-          key={index}
-          cx={x(index)}
-          cy={top + plotHeight - (value / lineMax) * plotHeight}
-          r="3"
-        >
-          <title>{`${labels[index] ?? ''} · ${lineLabel ?? ''}: ${(formatLine ?? String)(value)}`}</title>
-        </circle>
-      ))}
-      {line ? (
-        <text
-          className="chart-axis-text"
-          x={left + plotWidth + 8}
-          y={top + 4}
-          textAnchor="start"
-        >
-          {(formatLine ?? String)(lineMax)}
-        </text>
-      ) : null}
-      <line
-        className="chart-axis-line"
-        x1={left}
-        x2={left + plotWidth}
-        y1={top + plotHeight}
-        y2={top + plotHeight}
-      />
-      {labels.map((label, index) =>
-        index % labelStep === 0 ? (
-          <text
-            className="chart-axis-text"
-            key={label + String(index)}
-            x={x(index)}
-            y={height - 12}
-            textAnchor="middle"
-          >
-            {label}
-          </text>
-        ) : null,
-      )}
-    </svg>
+        {labels.map((label, index) =>
+          index % labelStep === 0 ? (
+            <text
+              className="chart-axis-text"
+              data-active={resolvedIndex === index ? 'true' : undefined}
+              key={label + String(index)}
+              x={x(index)}
+              y={height - 10}
+              textAnchor="middle"
+            >
+              {label}
+            </text>
+          ) : null,
+        )}
+      </svg>
+    </div>
   );
 }
 
-/** A ranked comparison: the shape people read fastest for "who sold most". */
+/** A ranked comparison: retained for compact horizontal bar summaries. */
 export function RankedBars({
   format,
   items,
   summary,
 }: Readonly<{
   format: Formatter;
-  items: readonly { label: string; note?: string; value: number }[];
+  items: readonly { label: string; note?: string | undefined; value: number }[];
   summary: string;
 }>) {
   const rowHeight = 34,
@@ -232,19 +331,25 @@ export function RankedBars({
 
 /** Composition of a whole: which channels the orders arrived through. */
 export function ShareDonut({
+  formatSecondary,
   items,
   summary,
 }: Readonly<{
-  items: readonly { label: string; share: number; value: number }[];
+  formatSecondary?: ((value: string | null) => string) | undefined;
+  items: readonly {
+    label: string;
+    revenue?: string | null | undefined;
+    share: number;
+    value: number;
+  }[];
   summary: string;
 }>) {
-  const size = 190,
-    radius = 74,
-    thickness = 26,
+  const size = 168,
+    radius = 62,
+    thickness = 22,
     centre = size / 2;
   const circumference = 2 * Math.PI * radius;
-  // Offsets are derived before drawing rather than accumulated inside the map:
-  // mutating during render is what makes a second pass disagree with the first.
+  const totalCount = items.reduce((sum, item) => sum + item.value, 0);
   const segments = items.reduce<
     readonly { item: (typeof items)[number]; length: number; offset: number }[]
   >((placed, item) => {
@@ -258,9 +363,11 @@ export function ShareDonut({
       },
     ];
   }, []);
+
   return (
-    <div className="chart-donut">
+    <div className="analytics-channels-layout">
       <svg
+        className="analytics-donut-svg"
         role="img"
         aria-label={summary}
         viewBox={`0 0 ${String(size)} ${String(size)}`}
@@ -282,20 +389,53 @@ export function ShareDonut({
             </circle>
           ))}
         </g>
+        <text
+          className="analytics-donut-total"
+          textAnchor="middle"
+          x={centre}
+          y={centre - 2}
+        >
+          {totalCount}
+        </text>
+        <text
+          className="analytics-donut-caption"
+          textAnchor="middle"
+          x={centre}
+          y={centre + 14}
+        >
+          VENTAS
+        </text>
       </svg>
-      <ul className="chart-legend">
+
+      <div className="analytics-entity-grid">
         {items.map((item, index) => (
-          <li key={item.label}>
-            <span
-              aria-hidden="true"
-              className="chart-swatch"
-              style={{ background: `var(--chart-${String((index % 5) + 1)})` }}
-            />
-            <span>{item.label}</span>
-            <strong>{(item.share * 100).toFixed(1)} %</strong>
-          </li>
+          <article className="analytics-entity-card" key={item.label}>
+            <div className="analytics-entity-row">
+              <span className="analytics-channel-name">
+                <span
+                  aria-hidden="true"
+                  className="chart-swatch"
+                  style={{
+                    background: `var(--chart-${String((index % 5) + 1)})`,
+                  }}
+                />
+                <strong>{item.label}</strong>
+              </span>
+              <strong className="analytics-entity-figure">
+                {(item.share * 100).toFixed(1)} %
+              </strong>
+            </div>
+            <div className="analytics-entity-meta">
+              <span>{item.value} órdenes completadas</span>
+              {formatSecondary &&
+              item.revenue !== null &&
+              item.revenue !== undefined ? (
+                <span>{formatSecondary(item.revenue)}</span>
+              ) : null}
+            </div>
+          </article>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }
@@ -326,6 +466,123 @@ export function CoverageMeter({
           ? `${String(excluded)} sin costo confiable quedan fuera del cálculo.`
           : 'Todas las líneas tienen costo confiable.'}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Displayed in the main chart stage when the user selects Utilidad bruta or
+ * Margen, keeping DEC-015 honest: profit and margin are range aggregates over
+ * covered lines rather than fabricated daily estimates.
+ */
+export function ProfitabilityStage({
+  canManageValuations,
+  cost,
+  coveredLines,
+  excludedLines,
+  formatMoney,
+  formatPercent,
+  grossProfit,
+  marginRatio,
+  totalLines,
+  totalRevenue,
+}: Readonly<{
+  canManageValuations: boolean;
+  cost: string | null;
+  coveredLines: number;
+  excludedLines: number;
+  formatMoney: (value: string | null) => string;
+  formatPercent: (value: string | null) => string;
+  grossProfit: string | null;
+  marginRatio: string | null;
+  totalLines: number;
+  totalRevenue: string | null;
+}>) {
+  const revNum = Number(totalRevenue ?? 0);
+  const costNum = Number(cost ?? 0);
+  const profitNum = Math.max(0, Number(grossProfit ?? 0));
+  const denom = Math.max(revNum, costNum + profitNum, 1);
+  const costShare = Math.min(100, Math.max(0, (costNum / denom) * 100));
+  const profitShare = Math.min(
+    100 - costShare,
+    Math.max(0, (profitNum / denom) * 100),
+  );
+
+  return (
+    <div className="analytics-profit-stage">
+      <div className="analytics-profit-summary">
+        <div>
+          <span className="detail-label">Ingresos del rango</span>
+          <strong>{formatMoney(totalRevenue)}</strong>
+        </div>
+        <div>
+          <span className="detail-label">Costo verificado</span>
+          <strong>{formatMoney(cost)}</strong>
+        </div>
+        <div>
+          <span className="detail-label">Utilidad bruta</span>
+          <strong>{formatMoney(grossProfit)}</strong>
+        </div>
+        <div>
+          <span className="detail-label">Margen sobre líneas cubiertas</span>
+          <strong>{formatPercent(marginRatio)}</strong>
+        </div>
+      </div>
+
+      {revNum > 0 && grossProfit !== null ? (
+        <div className="analytics-profit-bar-wrap">
+          <div
+            aria-label="Composición de ingresos entre costo verificado y utilidad bruta"
+            className="analytics-profit-bar"
+            role="img"
+          >
+            <span
+              className="analytics-profit-segment-cost"
+              style={{ width: `${costShare.toFixed(1)}%` }}
+              title={`Costo verificado: ${formatMoney(cost)}`}
+            />
+            <span
+              className="analytics-profit-segment-gain"
+              style={{ width: `${profitShare.toFixed(1)}%` }}
+              title={`Utilidad bruta: ${formatMoney(grossProfit)}`}
+            />
+          </div>
+          <div className="analytics-profit-legend">
+            <span>
+              <i
+                className="chart-swatch analytics-swatch-cost"
+                aria-hidden="true"
+              />
+              Costo verificado ({formatMoney(cost)})
+            </span>
+            <span>
+              <i
+                className="chart-swatch analytics-swatch-gain"
+                aria-hidden="true"
+              />
+              Utilidad bruta ({formatMoney(grossProfit)})
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {totalLines > 0 ? (
+        <div className="analytics-profit-coverage">
+          <CoverageMeter
+            covered={coveredLines}
+            excluded={excludedLines}
+            label="Cobertura del margen"
+          />
+          {excludedLines > 0 && canManageValuations ? (
+            <Link
+              className="secondary-link"
+              href={'/inventory/valuations' as Route}
+            >
+              Completar valoraciones pendientes
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
