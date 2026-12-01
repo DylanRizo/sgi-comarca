@@ -1,16 +1,33 @@
 'use client';
 
 import type { SalesAnalytics } from '@sgi/contracts';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { analyticsApi } from '@/lib/http/analytics-api';
 import {
   ChartEmpty,
   CoverageMeter,
   PeriodChart,
-  RankedBars,
+  ProfitabilityStage,
   ShareDonut,
+  Sparkline,
 } from '@/components/analytics/charts';
+import {
+  buildPeriodSeries,
+  detectMatchingPreset,
+  filterAndSortProducts,
+  filterAndSortSellers,
+  periodAverageTicket,
+  resolveActiveMetricTab,
+  resolvePresetDates,
+  type AnalyticsBreakdownTab,
+  type AnalyticsMetricTab,
+  type AnalyticsRangePreset,
+  type ProductMetricField,
+  type SellerSortField,
+} from '@/lib/analytics/presentation';
+import { analyticsApi } from '@/lib/http/analytics-api';
 import { useAuth } from '@/providers/auth-provider';
 
 type LoadState =
@@ -24,6 +41,13 @@ function formatMoney(value: string | null): string {
     currency: 'NIO',
     style: 'currency',
   }).format(Number(value));
+}
+
+function formatNumberMoney(value: number): string {
+  return new Intl.NumberFormat('es-NI', {
+    currency: 'NIO',
+    style: 'currency',
+  }).format(value);
 }
 
 /** A `0`–`1` ratio the API already rounded, rendered for reading. */
@@ -46,22 +70,24 @@ function formatPercent(ratio: string | null): string {
   return `${(Number(ratio) * 100).toFixed(1)} %`;
 }
 
-function isoDaysAgo(days: number): string {
-  const value = new Date();
-  value.setUTCDate(value.getUTCDate() - days);
-  return value.toISOString().slice(0, 10);
-}
-
 export default function AnalyticsPage() {
   const { state } = useAuth();
-  const [from, setFrom] = useState(isoDaysAgo(30));
-  const [to, setTo] = useState(isoDaysAgo(0));
+  const [{ from, to }, setDraftRange] = useState(() =>
+    resolvePresetDates('30d'),
+  );
   const [granularity, setGranularity] = useState<'day' | 'month' | 'week'>(
     'day',
   );
+  const [customDatesOpen, setCustomDatesOpen] = useState(false);
+  const [metricTab, setMetricTab] = useState<AnalyticsMetricTab>('revenue');
+  const [breakdownTab, setBreakdownTab] =
+    useState<AnalyticsBreakdownTab>('sellers');
+  const [sellerSort, setSellerSort] = useState<SellerSortField>('revenue');
+  const [productMetric, setProductMetric] =
+    useState<ProductMetricField>('units');
+  const [searchQuery, setSearchQuery] = useState('');
+
   const [result, setResult] = useState<LoadState>({ kind: 'loading' });
-  // A counter rather than a callback: the filters submit by asking for a
-  // reload, which keeps the effect the single place that fetches.
   const [reload, setReload] = useState(0);
   const [applied, setApplied] = useState({ from, granularity, to });
 
@@ -88,67 +114,272 @@ export default function AnalyticsPage() {
 
   if (state.kind !== 'authenticated') return null;
 
+  const permissions = state.session.permissions;
+  const canReadInventory = permissions.includes('inventory.read');
+  const canManageValuations = permissions.includes(
+    'inventory.valuation.manage',
+  );
+
   const data = result.kind === 'ready' ? result.data : null;
-  // Money is null for an actor without `finances.read`, so the charts show the
-  // operational series instead of drawing an axis of dashes.
+  // Money is null for an actor without `finances.read`, so the tabs and charts
+  // switch cleanly to operational series instead of showing empty cells.
   const showsMoney =
     data?.totalRevenue !== null && data?.totalRevenue !== undefined;
 
+  const activePreset: AnalyticsRangePreset = customDatesOpen
+    ? 'custom'
+    : detectMatchingPreset(applied.from, applied.to);
+
+  const activeMetricTab = resolveActiveMetricTab(metricTab, showsMoney);
+
+  function selectPreset(preset: Exclude<AnalyticsRangePreset, 'custom'>) {
+    const next = resolvePresetDates(preset);
+    setCustomDatesOpen(false);
+    setDraftRange(next);
+    setResult({ kind: 'loading' });
+    setApplied({ from: next.from, granularity, to: next.to });
+    setReload((current) => current + 1);
+  }
+
+  function selectGranularity(nextGranularity: 'day' | 'month' | 'week') {
+    setGranularity(nextGranularity);
+    setResult({ kind: 'loading' });
+    setApplied((current) => ({ ...current, granularity: nextGranularity }));
+    setReload((current) => current + 1);
+  }
+
+  const series = data
+    ? buildPeriodSeries(data.periods, activeMetricTab, showsMoney)
+    : null;
+  const totalUnits = series?.totalUnits ?? '0';
+
+  const sellers = data
+    ? filterAndSortSellers(data.bySeller, searchQuery, sellerSort, showsMoney)
+    : [];
+  const maxSellerValue = Math.max(
+    ...sellers.map((seller) =>
+      showsMoney && sellerSort !== 'saleCount'
+        ? sellerSort === 'averageTicket'
+          ? Number(seller.averageTicket ?? 0)
+          : Number(seller.revenue ?? 0)
+        : seller.saleCount,
+    ),
+    1,
+  );
+
+  const products = data
+    ? filterAndSortProducts(
+        data.topProducts,
+        searchQuery,
+        productMetric,
+        showsMoney,
+      )
+    : [];
+  const useProductRevenue = showsMoney && productMetric === 'revenue';
+  const maxProductValue = Math.max(
+    ...products.map((product) =>
+      useProductRevenue
+        ? Number(product.revenue ?? 0)
+        : Number(product.unitsSold),
+    ),
+    1,
+  );
+
+  const metricTabs: readonly {
+    id: AnalyticsMetricTab;
+    label: string;
+    note: string;
+    sparkColor?: string;
+    sparkValues?: readonly number[];
+    tone?: 'complete' | 'warning';
+    value: string;
+  }[] = data
+    ? showsMoney
+      ? [
+          {
+            id: 'revenue',
+            label: 'Ingresos',
+            note: `${String(data.saleCount)} ventas · ${totalUnits} u`,
+            sparkColor: 'var(--chart-1)',
+            sparkValues: data.periods.map((point) =>
+              Number(point.revenue ?? 0),
+            ),
+            value: formatMoney(data.totalRevenue),
+          },
+          {
+            id: 'grossProfit',
+            label: 'Utilidad bruta',
+            note:
+              data.grossProfit === null
+                ? 'Ningún costo confiable en el periodo'
+                : `Costo ${formatMoney(data.cost)}`,
+            value: formatMoney(data.grossProfit),
+          },
+          {
+            id: 'saleCount',
+            label: 'Ventas completadas',
+            note: `${totalUnits} unidades vendidas`,
+            sparkColor: 'var(--chart-2)',
+            sparkValues: data.periods.map((point) => point.saleCount),
+            value: String(data.saleCount),
+          },
+          {
+            id: 'averageTicket',
+            label: 'Ticket promedio',
+            note: `${String(data.saleCount)} venta(s) en el periodo`,
+            sparkColor: 'var(--chart-4)',
+            sparkValues: data.periods.map(periodAverageTicket),
+            value: formatMoney(data.averageTicket),
+          },
+          {
+            id: 'margin',
+            label: 'Margen',
+            note:
+              data.marginCoverage.totalLines === 0
+                ? 'Sin líneas en el periodo'
+                : `Cubre ${String(data.marginCoverage.coveredLines)} de ${String(data.marginCoverage.totalLines)} líneas`,
+            tone:
+              data.marginCoverage.excludedLines === 0 ? 'complete' : 'warning',
+            value: formatPercent(data.marginRatio),
+          },
+        ]
+      : [
+          {
+            id: 'saleCount',
+            label: 'Ventas completadas',
+            note: 'Órdenes cerradas en el rango',
+            sparkColor: 'var(--chart-1)',
+            sparkValues: data.periods.map((point) => point.saleCount),
+            value: String(data.saleCount),
+          },
+          {
+            id: 'units',
+            label: 'Unidades vendidas',
+            note: `${String(data.periods.length)} periodo(s) evaluados`,
+            sparkColor: 'var(--chart-2)',
+            sparkValues: data.periods.map((point) => Number(point.unitsSold)),
+            value: `${totalUnits} u`,
+          },
+        ]
+    : [];
+
+  const isProfitStage =
+    showsMoney &&
+    (activeMetricTab === 'grossProfit' || activeMetricTab === 'margin');
+
   return (
-    <main className="content-page" id="main-content">
-      <section className="page-heading">
-        <div>
+    <main className="content-page analytics-workspace" id="main-content">
+      <section className="analytics-header">
+        <div className="analytics-title-block">
           <p className="eyebrow">Analytics</p>
           <h1>Ventas y margen</h1>
-          <p>
-            Volumen, ingresos y utilidad del periodo. Las cifras monetarias solo
-            aparecen si tu cuenta puede leer finanzas.
+          <p className="analytics-subtitle">
+            {applied.from} → {applied.to}
+            {!showsMoney && data
+              ? ' · Vista operativa de unidades y órdenes'
+              : ''}
           </p>
+        </div>
+
+        <div className="analytics-toolbar">
+          <div
+            aria-label="Rango rápido"
+            className="analytics-segmented"
+            role="group"
+          >
+            {(
+              [
+                ['7d', '7 días'],
+                ['30d', '30 días'],
+                ['90d', '90 días'],
+              ] as const
+            ).map(([preset, label]) => (
+              <button
+                aria-pressed={activePreset === preset}
+                className="analytics-segment-btn"
+                data-active={activePreset === preset ? 'true' : undefined}
+                key={preset}
+                onClick={() => selectPreset(preset)}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              aria-expanded={customDatesOpen}
+              aria-pressed={activePreset === 'custom'}
+              className="analytics-segment-btn"
+              data-active={activePreset === 'custom' ? 'true' : undefined}
+              onClick={() => setCustomDatesOpen((open) => !open)}
+              type="button"
+            >
+              Fechas
+            </button>
+          </div>
+
+          <div
+            aria-label="Agrupar por"
+            className="analytics-segmented"
+            role="group"
+          >
+            {(
+              [
+                ['day', 'Día'],
+                ['week', 'Semana'],
+                ['month', 'Mes'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                aria-pressed={granularity === value}
+                className="analytics-segment-btn"
+                data-accent="true"
+                data-active={granularity === value ? 'true' : undefined}
+                key={value}
+                onClick={() => selectGranularity(value)}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
-      <form
-        className="filter-bar"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setResult({ kind: 'loading' });
-          setApplied({ from, granularity, to });
-          setReload((current) => current + 1);
-        }}
-      >
-        <label className="filter-field">
-          <span>Desde</span>
-          <input
-            onChange={(event) => setFrom(event.target.value)}
-            type="date"
-            value={from}
-          />
-        </label>
-        <label className="filter-field">
-          <span>Hasta</span>
-          <input
-            onChange={(event) => setTo(event.target.value)}
-            type="date"
-            value={to}
-          />
-        </label>
-        <label className="filter-field">
-          <span>Agrupar por</span>
-          <select
-            onChange={(event) =>
-              setGranularity(event.target.value as 'day' | 'month' | 'week')
-            }
-            value={granularity}
-          >
-            <option value="day">Día</option>
-            <option value="week">Semana</option>
-            <option value="month">Mes</option>
-          </select>
-        </label>
-        <button className="primary-button" type="submit">
-          Actualizar
-        </button>
-      </form>
+      {customDatesOpen ? (
+        <form
+          className="filter-bar analytics-custom-range"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setResult({ kind: 'loading' });
+            setApplied({ from, granularity, to });
+            setReload((current) => current + 1);
+          }}
+        >
+          <label className="filter-field">
+            <span>Desde</span>
+            <input
+              onChange={(event) =>
+                setDraftRange({ from: event.target.value, to })
+              }
+              type="date"
+              value={from}
+            />
+          </label>
+          <label className="filter-field">
+            <span>Hasta</span>
+            <input
+              onChange={(event) =>
+                setDraftRange({ from, to: event.target.value })
+              }
+              type="date"
+              value={to}
+            />
+          </label>
+          <button className="primary-button" type="submit">
+            Actualizar
+          </button>
+        </form>
+      ) : null}
 
       {result.kind === 'loading' ? (
         <p className="read-state">Calculando…</p>
@@ -160,193 +391,398 @@ export default function AnalyticsPage() {
         </p>
       ) : null}
 
-      {data ? (
+      {data && series ? (
         <>
-          <div className="kpi-grid">
-            <article className="kpi-card">
-              <span className="kpi-label">Ventas completadas</span>
-              <span className="kpi-value">{data.saleCount}</span>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Ingresos</span>
-              <span className="kpi-value">
-                {formatMoney(data.totalRevenue)}
-              </span>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Utilidad bruta</span>
-              <span className="kpi-value">{formatMoney(data.grossProfit)}</span>
-              <span className="kpi-note">
-                {data.grossProfit === null && data.totalRevenue !== null
-                  ? 'Ningún costo confiable en el periodo'
-                  : `Costo ${formatMoney(data.cost)}`}
-              </span>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Ticket promedio</span>
-              <span className="kpi-value">
-                {formatMoney(data.averageTicket)}
-              </span>
-              <span className="kpi-note">
-                {data.saleCount} venta(s) en el periodo
-              </span>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Margen</span>
-              <span className="kpi-value">
-                {formatPercent(data.marginRatio)}
-              </span>
-              {/*
-                Coverage travels with the margin instead of sitting in a
-                footnote: a figure computed over half the lines must not be read
-                as if it covered all of them.
-              */}
-              <span
-                className="coverage-note"
-                data-complete={
-                  data.marginCoverage.excludedLines === 0 ? 'true' : undefined
-                }
-              >
-                {data.marginCoverage.totalLines === 0
-                  ? 'Sin líneas en el periodo'
-                  : `Cubre ${data.marginCoverage.coveredLines} de ${data.marginCoverage.totalLines} líneas`}
-              </span>
-            </article>
-          </div>
-
-          <section aria-labelledby="periods-title" className="detail-section">
-            <div className="section-heading">
-              <h2 id="periods-title">
-                {showsMoney
-                  ? 'Ingresos y unidades por periodo'
-                  : 'Unidades vendidas por periodo'}
-              </h2>
+          <section
+            aria-label="Evolución de métricas principales"
+            className="analytics-stage-card"
+          >
+            <div
+              aria-label="Métricas del periodo"
+              className="analytics-metric-tabs"
+              data-compact={!showsMoney ? 'true' : undefined}
+              role="tablist"
+            >
+              {metricTabs.map((tab) => {
+                const selected = activeMetricTab === tab.id;
+                return (
+                  <button
+                    aria-selected={selected}
+                    className="analytics-metric-tab"
+                    data-selected={selected ? 'true' : undefined}
+                    id={`metric-tab-${tab.id}`}
+                    key={tab.id}
+                    onClick={() => setMetricTab(tab.id)}
+                    role="tab"
+                    type="button"
+                  >
+                    <span className="kpi-label">{tab.label}</span>
+                    <span className="analytics-metric-value-row">
+                      <span className="analytics-metric-value">
+                        {tab.value}
+                      </span>
+                      {tab.sparkValues ? (
+                        <Sparkline
+                          color={tab.sparkColor}
+                          values={tab.sparkValues}
+                        />
+                      ) : null}
+                    </span>
+                    {tab.tone ? (
+                      <span
+                        className="coverage-note"
+                        data-complete={
+                          tab.tone === 'complete' ? 'true' : undefined
+                        }
+                      >
+                        {tab.note}
+                      </span>
+                    ) : (
+                      <span className="kpi-note">{tab.note}</span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            {data.periods.length === 0 ? (
-              <ChartEmpty message="Sin ventas completadas en el rango." />
-            ) : showsMoney ? (
-              <PeriodChart
-                bars={data.periods.map((point) => Number(point.revenue))}
-                barLabel="Ingresos"
-                formatBar={compactMoney}
-                formatLine={(value) => `${String(value)} u`}
-                labels={data.periods.map((point) => point.period.slice(5))}
-                line={data.periods.map((point) => Number(point.unitsSold))}
-                lineLabel="Unidades"
-                summary={`Ingresos por periodo, con la línea de unidades vendidas. ${String(data.periods.length)} periodos.`}
-              />
-            ) : (
-              <PeriodChart
-                bars={data.periods.map((point) => Number(point.unitsSold))}
-                barLabel="Unidades"
-                formatBar={(value) => String(value)}
-                labels={data.periods.map((point) => point.period.slice(5))}
-                summary={`Unidades vendidas por periodo. ${String(data.periods.length)} periodos.`}
-              />
-            )}
-            {data.marginCoverage.totalLines > 0 && showsMoney ? (
-              <CoverageMeter
-                covered={data.marginCoverage.coveredLines}
-                excluded={data.marginCoverage.excludedLines}
-                label="Cobertura del margen"
-              />
-            ) : null}
-          </section>
 
-          <section aria-labelledby="sellers-title" className="detail-section">
-            <div className="section-heading">
-              <h2 id="sellers-title">Vendedores</h2>
-            </div>
-            {data.bySeller.length === 0 ? (
-              <ChartEmpty message="Sin ventas completadas en el rango." />
-            ) : (
-              <>
-                <RankedBars
-                  format={
-                    showsMoney
-                      ? compactMoney
-                      : (value) => `${String(value)} ventas`
-                  }
-                  items={data.bySeller.map((seller) => ({
-                    label: seller.sellerName,
-                    note: `${String(seller.saleCount)} ventas`,
-                    value: showsMoney
-                      ? Number(seller.revenue)
-                      : seller.saleCount,
-                  }))}
-                  summary={
-                    showsMoney
-                      ? 'Facturación acumulada por vendedor.'
-                      : 'Ventas por vendedor.'
-                  }
+            <div
+              aria-labelledby={`metric-tab-${activeMetricTab}`}
+              className="analytics-stage-body"
+              role="tabpanel"
+            >
+              {isProfitStage ? (
+                <ProfitabilityStage
+                  canManageValuations={canManageValuations}
+                  cost={data.cost}
+                  coveredLines={data.marginCoverage.coveredLines}
+                  excludedLines={data.marginCoverage.excludedLines}
+                  formatMoney={formatMoney}
+                  formatPercent={formatPercent}
+                  grossProfit={data.grossProfit}
+                  marginRatio={data.marginRatio}
+                  totalLines={data.marginCoverage.totalLines}
+                  totalRevenue={data.totalRevenue}
                 />
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Vendedor</th>
-                        <th scope="col">Ventas</th>
-                        <th scope="col">Facturado</th>
-                        <th scope="col">Ticket promedio</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.bySeller.map((seller) => (
-                        <tr key={seller.sellerUserId ?? 'sin-vendedor'}>
-                          <td data-label="Vendedor">{seller.sellerName}</td>
-                          <td data-label="Ventas" data-numeric="true">
-                            {seller.saleCount}
-                          </td>
-                          <td data-label="Facturado" data-numeric="true">
-                            {formatMoney(seller.revenue)}
-                          </td>
-                          <td data-label="Ticket promedio" data-numeric="true">
-                            {formatMoney(seller.averageTicket)}
-                          </td>
-                        </tr>
+              ) : data.periods.length === 0 ? (
+                <ChartEmpty message="Sin ventas completadas en el rango." />
+              ) : (
+                <>
+                  <PeriodChart
+                    bars={series.bars}
+                    barLabel={series.barLabel}
+                    formatBar={
+                      series.barKind === 'money'
+                        ? compactMoney
+                        : series.barKind === 'units'
+                          ? (value) => `${String(value)} u`
+                          : (value) => String(value)
+                    }
+                    formatBarDetail={
+                      series.barKind === 'money'
+                        ? formatNumberMoney
+                        : series.barKind === 'units'
+                          ? (value) => `${String(value)} u`
+                          : (value) => `${String(value)} ventas`
+                    }
+                    formatLine={
+                      series.line ? (value) => `${String(value)} u` : undefined
+                    }
+                    labels={series.labels}
+                    line={series.line}
+                    lineLabel={series.lineLabel}
+                    periods={series.periods}
+                    summary={`${series.barLabel} por periodo. ${String(data.periods.length)} periodos.`}
+                  />
+                  {data.marginCoverage.totalLines > 0 && showsMoney ? (
+                    <CoverageMeter
+                      covered={data.marginCoverage.coveredLines}
+                      excluded={data.marginCoverage.excludedLines}
+                      label="Cobertura del margen"
+                    />
+                  ) : null}
+                </>
+              )}
+            </div>
+          </section>
+
+          <section
+            aria-label="Desglose comercial del periodo"
+            className="analytics-breakdown-card"
+          >
+            <div className="analytics-breakdown-header">
+              <div
+                aria-label="Categorías de desglose"
+                className="analytics-segmented"
+                role="tablist"
+              >
+                <button
+                  aria-selected={breakdownTab === 'sellers'}
+                  className="analytics-segment-btn"
+                  data-active={breakdownTab === 'sellers' ? 'true' : undefined}
+                  id="breakdown-tab-sellers"
+                  onClick={() => setBreakdownTab('sellers')}
+                  role="tab"
+                  type="button"
+                >
+                  Vendedores ({data.bySeller.length})
+                </button>
+                <button
+                  aria-selected={breakdownTab === 'products'}
+                  className="analytics-segment-btn"
+                  data-active={breakdownTab === 'products' ? 'true' : undefined}
+                  id="breakdown-tab-products"
+                  onClick={() => setBreakdownTab('products')}
+                  role="tab"
+                  type="button"
+                >
+                  Productos más vendidos ({data.topProducts.length})
+                </button>
+                <button
+                  aria-selected={breakdownTab === 'channels'}
+                  className="analytics-segment-btn"
+                  data-active={breakdownTab === 'channels' ? 'true' : undefined}
+                  id="breakdown-tab-channels"
+                  onClick={() => setBreakdownTab('channels')}
+                  role="tab"
+                  type="button"
+                >
+                  Canales de venta ({data.byChannel.length})
+                </button>
+              </div>
+
+              {breakdownTab !== 'channels' ? (
+                <div className="analytics-breakdown-controls">
+                  <input
+                    aria-label={
+                      breakdownTab === 'sellers'
+                        ? 'Filtrar vendedor'
+                        : 'Filtrar producto o SKU'
+                    }
+                    className="analytics-search-input"
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder={
+                      breakdownTab === 'sellers'
+                        ? 'Filtrar vendedor…'
+                        : 'Filtrar SKU o nombre…'
+                    }
+                    type="search"
+                    value={searchQuery}
+                  />
+
+                  {breakdownTab === 'sellers' && showsMoney ? (
+                    <div
+                      aria-label="Ordenar vendedores"
+                      className="analytics-segmented"
+                      role="group"
+                    >
+                      {(
+                        [
+                          ['revenue', 'Facturado'],
+                          ['saleCount', 'Ventas'],
+                          ['averageTicket', 'Ticket'],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <button
+                          aria-pressed={sellerSort === field}
+                          className="analytics-segment-btn"
+                          data-active={
+                            sellerSort === field ? 'true' : undefined
+                          }
+                          key={field}
+                          onClick={() => setSellerSort(field)}
+                          type="button"
+                        >
+                          {label}
+                        </button>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                  ) : null}
+
+                  {breakdownTab === 'products' && showsMoney ? (
+                    <div
+                      aria-label="Métrica de productos"
+                      className="analytics-segmented"
+                      role="group"
+                    >
+                      {(
+                        [
+                          ['units', 'Unidades'],
+                          ['revenue', 'Facturado'],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <button
+                          aria-pressed={productMetric === field}
+                          className="analytics-segment-btn"
+                          data-active={
+                            productMetric === field ? 'true' : undefined
+                          }
+                          key={field}
+                          onClick={() => setProductMetric(field)}
+                          type="button"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              </>
-            )}
-          </section>
-
-          <section aria-labelledby="channels-title" className="detail-section">
-            <div className="section-heading">
-              <h2 id="channels-title">Canales de venta</h2>
+              ) : null}
             </div>
-            {data.byChannel.length === 0 ? (
-              <ChartEmpty message="Sin ventas completadas en el rango." />
-            ) : (
-              <ShareDonut
-                items={data.byChannel.map((point) => ({
-                  label: point.channel,
-                  share: Number(point.share),
-                  value: point.saleCount,
-                }))}
-                summary="Reparto de las ventas por canal de origen."
-              />
-            )}
-          </section>
 
-          <section aria-labelledby="top-title" className="detail-section">
-            <div className="section-heading">
-              <h2 id="top-title">Productos más vendidos</h2>
+            <div
+              aria-labelledby={`breakdown-tab-${breakdownTab}`}
+              className="analytics-breakdown-body"
+              role="tabpanel"
+            >
+              {breakdownTab === 'sellers' ? (
+                data.bySeller.length === 0 ? (
+                  <ChartEmpty message="Sin ventas completadas en el rango." />
+                ) : sellers.length === 0 ? (
+                  <ChartEmpty message="Ningún vendedor coincide con el filtro." />
+                ) : (
+                  <div className="analytics-entity-grid">
+                    {sellers.map((seller, index) => {
+                      const rawMetric =
+                        showsMoney && sellerSort !== 'saleCount'
+                          ? sellerSort === 'averageTicket'
+                            ? Number(seller.averageTicket ?? 0)
+                            : Number(seller.revenue ?? 0)
+                          : seller.saleCount;
+                      const barWidth = Math.max(
+                        4,
+                        (rawMetric / maxSellerValue) * 100,
+                      );
+                      return (
+                        <article
+                          className="analytics-entity-card"
+                          key={seller.sellerUserId ?? `seller-${String(index)}`}
+                        >
+                          <div className="analytics-entity-row">
+                            <strong className="analytics-entity-title">
+                              {seller.sellerName}
+                            </strong>
+                            <strong className="analytics-entity-figure">
+                              {showsMoney
+                                ? formatMoney(seller.revenue)
+                                : `${String(seller.saleCount)} ventas`}
+                            </strong>
+                          </div>
+                          <div className="analytics-entity-meta">
+                            <span>{seller.saleCount} ventas cerradas</span>
+                            {showsMoney ? (
+                              <span>
+                                Ticket {formatMoney(seller.averageTicket)}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            className="analytics-inline-bar"
+                          >
+                            <span
+                              style={{
+                                background: `var(--chart-${String((index % 5) + 1)})`,
+                                width: `${barWidth.toFixed(1)}%`,
+                              }}
+                            />
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )
+              ) : null}
+
+              {breakdownTab === 'products' ? (
+                data.topProducts.length === 0 ? (
+                  <ChartEmpty message="Sin productos vendidos en el rango." />
+                ) : products.length === 0 ? (
+                  <ChartEmpty message="Ningún producto coincide con el filtro." />
+                ) : (
+                  <div className="analytics-entity-grid">
+                    {products.map((product) => {
+                      const rawValue = useProductRevenue
+                        ? Number(product.revenue ?? 0)
+                        : Number(product.unitsSold);
+                      const barWidth = Math.max(
+                        4,
+                        (rawValue / maxProductValue) * 100,
+                      );
+                      return (
+                        <article
+                          className="analytics-entity-card"
+                          key={product.productId}
+                        >
+                          <div className="analytics-entity-row">
+                            <div className="analytics-product-heading">
+                              <span className="analytics-sku-pill">
+                                {product.productCode}
+                              </span>
+                              {canReadInventory ? (
+                                <Link
+                                  className="analytics-product-link"
+                                  href={
+                                    `/products/${product.productId}` as Route
+                                  }
+                                >
+                                  {product.productName}
+                                </Link>
+                              ) : (
+                                <strong className="analytics-entity-title">
+                                  {product.productName}
+                                </strong>
+                              )}
+                            </div>
+                            <strong className="analytics-entity-figure">
+                              {useProductRevenue
+                                ? formatMoney(product.revenue)
+                                : `${product.unitsSold} u`}
+                            </strong>
+                          </div>
+                          <div className="analytics-entity-meta">
+                            <span>
+                              {product.unitsSold} u (
+                              {percent(product.unitsShare)})
+                            </span>
+                            {showsMoney && !useProductRevenue ? (
+                              <span>{formatMoney(product.revenue)}</span>
+                            ) : null}
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            className="analytics-inline-bar"
+                          >
+                            <span
+                              style={{
+                                background: 'var(--accent)',
+                                width: `${barWidth.toFixed(1)}%`,
+                              }}
+                            />
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )
+              ) : null}
+
+              {breakdownTab === 'channels' ? (
+                data.byChannel.length === 0 ? (
+                  <ChartEmpty message="Sin ventas completadas en el rango." />
+                ) : (
+                  <ShareDonut
+                    formatSecondary={showsMoney ? formatMoney : undefined}
+                    items={data.byChannel.map((point) => ({
+                      label: point.channel,
+                      revenue: point.revenue,
+                      share: Number(point.share),
+                      value: point.saleCount,
+                    }))}
+                    summary="Reparto de las ventas por canal de origen."
+                  />
+                )
+              ) : null}
             </div>
-            {data.topProducts.length === 0 ? (
-              <ChartEmpty message="Sin productos vendidos en el rango." />
-            ) : (
-              <RankedBars
-                format={(value) => `${String(value)} u`}
-                items={data.topProducts.map((point) => ({
-                  label: `${point.productCode} · ${point.productName}`,
-                  note: percent(point.unitsShare),
-                  value: Number(point.unitsSold),
-                }))}
-                summary="Productos con más unidades vendidas en el periodo."
-              />
-            )}
           </section>
         </>
       ) : null}
