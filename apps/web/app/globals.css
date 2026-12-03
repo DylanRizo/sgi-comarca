@@ -3486,6 +3486,15 @@ a {
   gap: 1rem;
 }
 
+.bot-workspace .form-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+}
+
 .bot-header {
   display: flex;
   flex-wrap: wrap;
@@ -3770,6 +3779,11 @@ a {
   cursor: default;
 }
 
+.bot-segment-btn:disabled:not([data-active='true']) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .bot-console-grid {
   display: grid;
   gap: 1rem;
@@ -3800,15 +3814,18 @@ a {
   gap: 0.75rem;
 }
 
-.bot-rail-header {
+.bot-rail-header,
+.bot-schedule-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  min-width: 0;
 }
 
-.bot-rail-header h2 {
+.bot-rail-header h2,
+.bot-schedule-header h2 {
   margin: 0;
   color: var(--muted);
   font-size: 0.78rem;
@@ -3877,7 +3894,6 @@ a {
   overflow-wrap: anywhere;
 }
 
-.bot-schedule-header,
 .bot-card-top {
   display: flex;
   flex-wrap: wrap;
@@ -3887,7 +3903,6 @@ a {
   min-width: 0;
 }
 
-.bot-schedule-header h3,
 .bot-account-card h3 {
   margin: 0;
   font-size: 0.92rem;
@@ -3914,6 +3929,7 @@ a {
 
 .bot-card-heading {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
@@ -4003,16 +4019,33 @@ a {
   gap: 0.4rem;
 }
 
-.bot-card-actions .table-action[data-emphasis='primary'] {
+.bot-workspace .table-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bot-workspace .table-action[data-emphasis='primary'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--ink-on-fill);
 }
 
-.bot-card-actions .table-action[data-emphasis='danger'] {
+.bot-workspace .table-action[data-emphasis='primary']:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--ink-on-fill);
+}
+
+.bot-workspace .table-action[data-emphasis='danger'] {
   border-color: var(--danger);
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+.bot-workspace .table-action[data-emphasis='danger']:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--ink-on-fill);
 }
 
 .bot-day-strip {
@@ -4110,6 +4143,7 @@ a {
 
 .bot-schedule-inputs {
   display: grid;
+  align-items: end;
   gap: 0.6rem;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
 }

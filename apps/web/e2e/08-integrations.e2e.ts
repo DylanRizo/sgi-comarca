@@ -97,6 +97,16 @@ test.describe('Integration keys', () => {
           instanceKey: 'e2e-monitor',
           instanceName: 'Instalación de prueba',
           snapshot: {
+            alerts: [
+              {
+                account: 'Dylan Steven',
+                code: 'COOLDOWN_ACTIVE',
+                createdAt: '2026-11-18T09:10:00Z',
+                id: 'alert-e2e',
+                message: 'Cuenta en enfriamiento temporal',
+                severity: 'warning',
+              },
+            ],
             leads: { awaitingReply: 3 },
             listings: {
               items: [
@@ -123,6 +133,15 @@ test.describe('Integration keys', () => {
                   isExactTwin: false,
                 },
                 {
+                  key: 'delete-rec',
+                  title: 'Producto sugerido para eliminar',
+                  status: 'in_stock',
+                  isExactTwin: false,
+                  executable: true,
+                  recommendation: 'delete',
+                  recommendationLabel: 'Eliminar',
+                },
+                {
                   key: 'queued-action',
                   title: 'Producto con acción en cola',
                   status: 'in_stock',
@@ -141,6 +160,22 @@ test.describe('Integration keys', () => {
                   name: 'Calcetas de compresión',
                   scheduledAt: '2099-11-20T15:30:00',
                   status: 'planned',
+                },
+                {
+                  account: 'Dylan Steven',
+                  approved: true,
+                  id: 'queue-retry',
+                  name: 'Guantes de gimnasio',
+                  scheduledAt: '2099-11-20T17:30:00',
+                  status: 'retry',
+                },
+                {
+                  account: 'Dylan Steven',
+                  approved: true,
+                  id: 'queue-running',
+                  name: 'Camisa en curso',
+                  scheduledAt: '2099-11-20T11:30:00',
+                  status: 'running',
                 },
               ],
             },
@@ -173,10 +208,38 @@ test.describe('Integration keys', () => {
     await expect(
       page.getByText('Lun, Mar, Mié, Jue, Vie · 09:00 a 18:00'),
     ).toBeVisible();
+
     const queued = page
       .getByRole('article')
       .filter({ hasText: 'Calcetas de compresión' });
+    const retrying = page
+      .getByRole('article')
+      .filter({ hasText: 'Guantes de gimnasio' });
+    const running = page
+      .getByRole('article')
+      .filter({ hasText: 'Camisa en curso' });
     await expect(queued).toContainText('Por aprobar');
+    await expect(
+      retrying.locator('.status-badge', { hasText: 'Reintento' }),
+    ).toHaveAttribute('data-tone', 'warning');
+    await expect(running.locator('.bot-card-footer')).toHaveCount(0);
+
+    await page
+      .getByRole('group', { name: 'Filtrar cola por estado' })
+      .getByRole('button', { name: 'Reintento' })
+      .click();
+    await expect(retrying).toBeVisible();
+    await expect(queued).toHaveCount(0);
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(queued).toBeVisible();
+
+    // Clicking "Alertas abiertas" focuses the persistent alerts rail without switching tabs.
+    await page.getByRole('button', { name: /Alertas abiertas/u }).click();
+    await expect(page.locator('#bot-alerts-rail')).toBeFocused();
+    await expect(
+      page.getByRole('tab', { name: /^Cola y Calendario\b/u }),
+    ).toHaveAttribute('aria-selected', 'true');
+
     if (process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true') {
       const sideRail = page.getByRole('complementary', {
         name: 'Cuentas, horario y alertas del bot',
@@ -194,6 +257,9 @@ test.describe('Integration keys', () => {
       await expect(
         queued.getByRole('button', { name: 'Guardar' }),
       ).toBeDisabled();
+      await expect(
+        queued.getByRole('button', { name: 'Cerrar' }),
+      ).toBeVisible();
     } else {
       await expect(
         page.getByRole('button', { name: 'Cambiar horario' }),
@@ -220,6 +286,9 @@ test.describe('Integration keys', () => {
     const available = page
       .getByRole('article')
       .filter({ hasText: 'Producto disponible' });
+    const deleteRecommended = page
+      .getByRole('article')
+      .filter({ hasText: 'Producto sugerido para eliminar' });
     const queuedAction = page
       .getByRole('article')
       .filter({ hasText: 'Producto con acción en cola' });
@@ -237,19 +306,35 @@ test.describe('Integration keys', () => {
     if (process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true') {
       await expect(twin).toContainText('Solo en Facebook');
       await expect(legacy).toContainText('Pendiente de verificar');
-      await expect(
-        available.getByRole('button', { name: 'Marcar agotado' }),
-      ).toBeVisible();
-      await expect(
-        queuedAction.getByRole('button', { name: 'Cancelar acción' }),
-      ).toBeVisible();
+      const markOut = available.getByRole('button', { name: 'Marcar agotado' });
+      await expect(markOut).toBeVisible();
+      await expect(markOut).not.toHaveAttribute('data-emphasis', 'primary');
+      const deleteBtn = deleteRecommended.getByRole('button', {
+        name: 'Eliminar',
+      });
+      await expect(deleteBtn).toHaveAttribute('data-emphasis', 'danger');
+      const cancelActionBtn = queuedAction.getByRole('button', {
+        name: 'Cancelar acción',
+      });
+      await expect(cancelActionBtn).toBeVisible();
+      await expect(cancelActionBtn).toHaveAttribute('data-emphasis', 'danger');
     } else {
       await expect(queuedAction.getByRole('button')).toHaveCount(0);
       await expect(available.getByRole('button')).toHaveCount(0);
     }
+
+    // Mobile 390px check: no horizontal overflow on the split console.
+    await page.setViewportSize({ height: 844, width: 390 });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
   });
 
-  test('hides integrations from an account without the permission', async ({
+  test('hides integrations and admin bot commands from a seller without integrations.manage', async ({
     page,
     request,
   }) => {
@@ -262,5 +347,16 @@ test.describe('Integration keys', () => {
     await expect(
       page.getByText('requiere el permiso de administración de integraciones'),
     ).toBeVisible();
+
+    await page.goto('/settings/marketplace-bot');
+    await expect(
+      page.getByRole('heading', { name: 'Vista de consulta para vendedores' }),
+    ).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Comandos\b/u })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByText(/órdenes en vuelo|orden en vuelo/u),
+    ).toHaveCount(0);
   });
 });

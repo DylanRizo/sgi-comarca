@@ -1,11 +1,13 @@
 import type {
   MarketplaceBotInstanceView,
+  MarketplaceBotListing,
   MarketplaceBotQueueItem,
 } from '@sgi/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
   computeQuotaPercent,
+  resolveListingActionEmphasis,
   resolveQueueStatusTone,
   summarizeBotOverview,
 } from './marketplace-bot-presentation.js';
@@ -225,9 +227,56 @@ describe('marketplace bot presentation helpers', () => {
       'cancelled',
     );
     expect(
+      resolveQueueStatusTone({ ...base, approved: true, status: 'cancelled' }),
+    ).toBe('cancelled');
+    expect(
+      resolveQueueStatusTone({ ...base, approved: true, status: 'retry' }),
+    ).toBe('warning');
+    expect(
       resolveQueueStatusTone({ ...base, approved: true, status: 'queued' }),
     ).toBe('completed');
     expect(resolveQueueStatusTone(base)).toBe('warning');
+  });
+
+  it('keeps delete destructive and only highlights executable recommendations as primary', () => {
+    const base: MarketplaceBotListing = {
+      account: 'Dylan Steven',
+      ageDays: 14,
+      clicks14d: 20,
+      executable: true,
+      isExactTwin: false,
+      key: 'lst-1',
+      leads14d: 0,
+      listedOn: '2026-11-16',
+      pendingAction: null,
+      pendingActionId: null,
+      recommendation: 'delete',
+      recommendationLabel: 'Eliminar',
+      recommendationReason: 'Sin rendimiento',
+      status: 'in_stock',
+      title: 'Producto',
+    };
+
+    expect(resolveListingActionEmphasis(base, 'delete')).toBe('danger');
+    expect(resolveListingActionEmphasis(base, 'renew')).toBeUndefined();
+    expect(
+      resolveListingActionEmphasis(
+        { ...base, executable: true, recommendation: 'renew' },
+        'renew',
+      ),
+    ).toBe('primary');
+    expect(
+      resolveListingActionEmphasis(
+        { ...base, executable: false, recommendation: 'none' },
+        'mark_out_of_stock',
+      ),
+    ).toBeUndefined();
+    expect(
+      resolveListingActionEmphasis(
+        { ...base, executable: false, recommendation: 'renew' },
+        'renew',
+      ),
+    ).toBeUndefined();
   });
 
   it('derives overview metrics, funnel conversion, and daily account quotas', () => {
@@ -242,6 +291,7 @@ describe('marketplace bot presentation helpers', () => {
     expect(metrics.blockedOrFailedCount).toBe(1);
     expect(metrics.unapprovedQueueIds).toEqual(['q-2']);
     expect(metrics.actionableListingsCount).toBe(2);
+    expect(metrics.listedActionableCount).toBe(2);
     expect(metrics.inStockListingsCount).toBe(1);
     expect(metrics.outOfStockListingsCount).toBe(1);
     expect(metrics.totalClicks14d).toBe(400);
@@ -252,5 +302,9 @@ describe('marketplace bot presentation helpers', () => {
       'calcetas',
     ]);
     expect(metrics.inFlightCommandsCount).toBe(1);
+
+    const partialSummary = makeInstance();
+    partialSummary.snapshot.queue.summary = { planned: 0 };
+    expect(summarizeBotOverview(partialSummary).plannedCount).toBe(1);
   });
 });

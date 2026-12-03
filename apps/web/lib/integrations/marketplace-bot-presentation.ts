@@ -2,6 +2,8 @@ import type {
   MarketplaceBotAccountSnapshot,
   MarketplaceBotInstanceView,
   MarketplaceBotLeadProduct,
+  MarketplaceBotListing,
+  MarketplaceBotListingAction,
   MarketplaceBotQueueItem,
 } from '@sgi/contracts';
 
@@ -10,6 +12,8 @@ export type BotConsoleTab = 'commands' | 'leads' | 'listings' | 'queue';
 export type BotLeadsSubtab = 'chats' | 'conversion';
 
 export type BotBadgeTone = 'cancelled' | 'completed' | 'transit' | 'warning';
+
+export type BotActionEmphasis = 'danger' | 'primary' | undefined;
 
 export interface BotOverviewMetrics {
   activeAccounts: number;
@@ -22,6 +26,7 @@ export interface BotOverviewMetrics {
   blockedOrFailedCount: number;
   unapprovedQueueIds: readonly string[];
   actionableListingsCount: number;
+  listedActionableCount: number;
   inStockListingsCount: number;
   outOfStockListingsCount: number;
   totalClicks14d: number;
@@ -45,9 +50,35 @@ export function resolveQueueStatusTone(
   item: MarketplaceBotQueueItem,
 ): BotBadgeTone {
   if (item.status === 'running') return 'transit';
-  if (item.status === 'blocked' || item.status === 'failed') return 'cancelled';
+  if (
+    item.status === 'blocked' ||
+    item.status === 'failed' ||
+    item.status === 'cancelled'
+  ) {
+    return 'cancelled';
+  }
+  if (item.status === 'retry') return 'warning';
   if (item.approved || item.status === 'published') return 'completed';
   return 'warning';
+}
+
+/**
+ * Determines visual emphasis for a listing action button: `delete` always keeps
+ * destructive emphasis, while non-destructive actions are promoted to primary
+ * only when they match the bot's executable recommendation.
+ */
+export function resolveListingActionEmphasis(
+  listing: MarketplaceBotListing,
+  action: MarketplaceBotListingAction,
+): BotActionEmphasis {
+  if (action === 'delete') return 'danger';
+  if (
+    listing.executable &&
+    listing.recommendation.trim().toLowerCase() === action
+  ) {
+    return 'primary';
+  }
+  return undefined;
 }
 
 function sumOptionalDailyLimits(
@@ -82,25 +113,27 @@ export function summarizeBotOverview(
   );
   const dailyLimitTotal = sumOptionalDailyLimits(accounts);
 
-  const plannedCount = queue.summary.planned ?? 0;
+  const unapprovedQueueIds = queue.upcoming
+    .filter((item) => !item.approved && item.status === 'planned')
+    .map((item) => item.id);
+  const plannedCount = Math.max(
+    queue.summary.planned ?? 0,
+    unapprovedQueueIds.length,
+  );
   const approvedCount =
     (queue.summary.approved ?? 0) + (queue.summary.queued ?? 0);
   const publishedCount = queue.summary.published ?? 0;
   const blockedOrFailedCount =
     (queue.summary.blocked ?? 0) + (queue.summary.failed ?? 0);
 
-  const unapprovedQueueIds = queue.upcoming
-    .filter((item) => !item.approved && item.status === 'planned')
-    .map((item) => item.id);
-
   let inStockListingsCount = 0;
   let outOfStockListingsCount = 0;
-  let actionableListingsCount = 0;
+  let listedActionableCount = 0;
   for (const item of listings.items) {
     const status = item.status.trim().toLowerCase();
     if (status === 'in_stock' || status === 'active') inStockListingsCount += 1;
     else if (status === 'out_of_stock') outOfStockListingsCount += 1;
-    if (item.executable || item.pendingAction) actionableListingsCount += 1;
+    if (item.executable || item.pendingAction) listedActionableCount += 1;
   }
 
   const totalClicks14d = leads.products.reduce(
@@ -132,7 +165,7 @@ export function summarizeBotOverview(
   return {
     actionableListingsCount: Math.max(
       listings.actionable,
-      actionableListingsCount,
+      listedActionableCount,
     ),
     activeAccounts,
     approvedCount,
@@ -142,6 +175,7 @@ export function summarizeBotOverview(
     focusProductsCount,
     inFlightCommandsCount,
     inStockListingsCount,
+    listedActionableCount,
     outOfStockListingsCount,
     plannedCount,
     publishedCount,

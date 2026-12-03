@@ -28,6 +28,7 @@ import {
 } from '@/lib/integrations/marketplace-bot-listings';
 import {
   computeQuotaPercent,
+  resolveListingActionEmphasis,
   resolveQueueStatusTone,
   summarizeBotOverview,
   type BotConsoleTab,
@@ -124,8 +125,10 @@ const queueStatusFilterOptions: readonly {
   { id: 'planned', label: 'Por aprobar' },
   { id: 'queued', label: 'Programadas' },
   { id: 'running', label: 'Publicando' },
+  { id: 'retry', label: 'Reintento' },
   { id: 'blocked', label: 'Bloqueadas' },
   { id: 'failed', label: 'Fallidas' },
+  { id: 'published', label: 'Publicadas' },
 ];
 
 const dateFormatter = new Intl.DateTimeFormat('es-NI', {
@@ -151,6 +154,8 @@ function formatListingStatus(status: string): string {
   const normalized = status.trim().toLowerCase();
   if (normalized === 'in_stock' || normalized === 'active') return 'En stock';
   if (normalized === 'out_of_stock') return 'Agotado';
+  if (normalized === 'sold') return 'Vendido';
+  if (normalized === 'pending') return 'Pendiente';
   if (normalized === 'unknown' || normalized === '') return 'desconocido';
   return status;
 }
@@ -504,6 +509,7 @@ export function MarketplaceBotMonitor() {
           busy={uncertain ? 'uncertain' : busy}
           canControl={canControl}
           instance={activeInstance}
+          isManager={isManager}
           key={activeInstance.id}
           onCancelCommand={cancelCommand}
           onSendCommand={sendCommand}
@@ -517,12 +523,14 @@ function InstanceMonitorBody({
   busy,
   canControl,
   instance,
+  isManager,
   onCancelCommand,
   onSendCommand,
 }: {
   busy: string;
   canControl: boolean;
   instance: MarketplaceBotInstanceView;
+  isManager: boolean;
   onCancelCommand: (commandId: string) => Promise<void>;
   onSendCommand: (
     instance: MarketplaceBotInstanceView,
@@ -542,9 +550,24 @@ function InstanceMonitorBody({
   const { snapshot } = instance;
   const { worker, accounts, leads, listings, queue, alerts } = snapshot;
   const schedule = snapshot.schedule ?? null;
+  const activeConsoleTab: BotConsoleTab =
+    !isManager && consoleTab === 'commands' ? 'queue' : consoleTab;
 
   const send = (command: MarketplaceBotCommandPayload, message: string) =>
     onSendCommand(instance, command, message);
+
+  function focusAlertsRail() {
+    const rail = document.getElementById('bot-alerts-rail');
+    if (!rail) return;
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    rail.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    rail.focus({ preventScroll: true });
+  }
 
   const inFlight = collectInFlightBotTargets(instance.commands);
   const overview = summarizeBotOverview(instance);
@@ -606,14 +629,20 @@ function InstanceMonitorBody({
             >
               {leads.unansweredRecent}{' '}
               <span className="bot-ribbon-sub">
-                de {leads.awaitingReply} abiertos
+                {leads.awaitingReply} por responder
               </span>
             </strong>
           </button>
 
           <button
             className="bot-ribbon-metric"
-            onClick={() => setConsoleTab('queue')}
+            onClick={() => {
+              setConsoleTab('queue');
+              setQueueAccount('');
+              setQueueStatus(
+                overview.unapprovedQueueIds.length > 0 ? 'planned' : 'all',
+              );
+            }}
             type="button"
           >
             <span className="kpi-label">Cola por aprobar</span>
@@ -623,7 +652,7 @@ function InstanceMonitorBody({
             >
               {overview.plannedCount}{' '}
               <span className="bot-ribbon-sub">
-                de {queue.upcoming.length} próximas · {overview.publishedCount}{' '}
+                {queue.upcoming.length} próximas · {overview.publishedCount}{' '}
                 pub.
               </span>
             </strong>
@@ -633,9 +662,11 @@ function InstanceMonitorBody({
             className="bot-ribbon-metric"
             onClick={() => {
               setConsoleTab('listings');
-              if (overview.actionableListingsCount > 0) {
-                setListingView('actionable');
-              }
+              setListingAccount('');
+              setListingQuery('');
+              setListingView(
+                overview.listedActionableCount > 0 ? 'actionable' : 'all',
+              );
             }}
             type="button"
           >
@@ -648,14 +679,14 @@ function InstanceMonitorBody({
             >
               {overview.actionableListingsCount}{' '}
               <span className="bot-ribbon-sub">
-                de {listings.totalActive} activos
+                {listings.totalActive} activos
               </span>
             </strong>
           </button>
 
           <button
             className="bot-ribbon-metric"
-            onClick={() => setConsoleTab('commands')}
+            onClick={focusAlertsRail}
             type="button"
           >
             <span className="kpi-label">Alertas abiertas</span>
@@ -665,7 +696,13 @@ function InstanceMonitorBody({
             >
               {alerts.length}{' '}
               <span className="bot-ribbon-sub">
-                {overview.inFlightCommandsCount} orden(es) en vuelo
+                {isManager
+                  ? overview.inFlightCommandsCount === 1
+                    ? '1 orden en vuelo'
+                    : `${String(overview.inFlightCommandsCount)} órdenes en vuelo`
+                  : alerts.length === 0
+                    ? 'Sin alertas activas'
+                    : 'Requieren revisión'}
               </span>
             </strong>
           </button>
@@ -766,9 +803,11 @@ function InstanceMonitorBody({
               role="tablist"
             >
               <button
-                aria-selected={consoleTab === 'queue'}
+                aria-controls="bot-panel-queue"
+                aria-selected={activeConsoleTab === 'queue'}
                 className="bot-segment-btn"
-                data-active={consoleTab === 'queue' ? 'true' : undefined}
+                data-active={activeConsoleTab === 'queue' ? 'true' : undefined}
+                id="bot-tab-queue"
                 onClick={() => setConsoleTab('queue')}
                 role="tab"
                 type="button"
@@ -776,9 +815,13 @@ function InstanceMonitorBody({
                 Cola y Calendario ({queue.upcoming.length})
               </button>
               <button
-                aria-selected={consoleTab === 'listings'}
+                aria-controls="bot-panel-listings"
+                aria-selected={activeConsoleTab === 'listings'}
                 className="bot-segment-btn"
-                data-active={consoleTab === 'listings' ? 'true' : undefined}
+                data-active={
+                  activeConsoleTab === 'listings' ? 'true' : undefined
+                }
+                id="bot-tab-listings"
                 onClick={() => setConsoleTab('listings')}
                 role="tab"
                 type="button"
@@ -786,31 +829,44 @@ function InstanceMonitorBody({
                 Anuncios ({listings.items.length})
               </button>
               <button
-                aria-selected={consoleTab === 'leads'}
+                aria-controls="bot-panel-leads"
+                aria-selected={activeConsoleTab === 'leads'}
                 className="bot-segment-btn"
-                data-active={consoleTab === 'leads' ? 'true' : undefined}
+                data-active={activeConsoleTab === 'leads' ? 'true' : undefined}
+                id="bot-tab-leads"
                 onClick={() => setConsoleTab('leads')}
                 role="tab"
                 type="button"
               >
                 Leads y Chats ({leads.awaitingReply})
               </button>
-              <button
-                aria-selected={consoleTab === 'commands'}
-                className="bot-segment-btn"
-                data-active={consoleTab === 'commands' ? 'true' : undefined}
-                onClick={() => setConsoleTab('commands')}
-                role="tab"
-                type="button"
-              >
-                Comandos ({instance.commands.length})
-              </button>
+              {isManager ? (
+                <button
+                  aria-controls="bot-panel-commands"
+                  aria-selected={activeConsoleTab === 'commands'}
+                  className="bot-segment-btn"
+                  data-active={
+                    activeConsoleTab === 'commands' ? 'true' : undefined
+                  }
+                  id="bot-tab-commands"
+                  onClick={() => setConsoleTab('commands')}
+                  role="tab"
+                  type="button"
+                >
+                  Comandos ({instance.commands.length})
+                </button>
+              ) : null}
             </div>
           </div>
 
           {/* TAB 1: QUEUE & CALENDAR */}
-          {consoleTab === 'queue' ? (
-            <div className="bot-tray-panel" role="tabpanel">
+          {activeConsoleTab === 'queue' ? (
+            <div
+              aria-labelledby="bot-tab-queue"
+              className="bot-tray-panel"
+              id="bot-panel-queue"
+              role="tabpanel"
+            >
               {queue.upcoming.length === 0 ? (
                 <p className="bot-empty-copy">
                   No hay publicaciones próximas en la cola del calendario.
@@ -924,6 +980,21 @@ function InstanceMonitorBody({
                     <div className="bot-entity-grid">
                       {filteredQueue.map((item) => {
                         const rowPending = inFlight.queueItemIds.has(item.id);
+                        const canApprove =
+                          !item.approved && item.status === 'planned';
+                        const canRetry =
+                          item.status === 'failed' || item.status === 'blocked';
+                        const canMove = canMoveQueueItem(item);
+                        const canCancel =
+                          item.status !== 'published' &&
+                          item.status !== 'cancelled' &&
+                          item.status !== 'running';
+                        const hasActions =
+                          rowPending ||
+                          canApprove ||
+                          canRetry ||
+                          canMove ||
+                          canCancel;
                         return (
                           <article className="bot-entity-card" key={item.id}>
                             <div className="bot-card-top">
@@ -948,7 +1019,7 @@ function InstanceMonitorBody({
                               ) : null}
                             </div>
 
-                            {canControl ? (
+                            {canControl && hasActions ? (
                               <div className="bot-card-footer">
                                 {rowPending ? (
                                   <span className="bot-inflight-label">
@@ -956,8 +1027,7 @@ function InstanceMonitorBody({
                                   </span>
                                 ) : (
                                   <div className="bot-card-actions">
-                                    {!item.approved &&
-                                    item.status === 'planned' ? (
+                                    {canApprove ? (
                                       <button
                                         className="table-action"
                                         data-emphasis="primary"
@@ -977,8 +1047,7 @@ function InstanceMonitorBody({
                                         Aprobar
                                       </button>
                                     ) : null}
-                                    {item.status === 'failed' ||
-                                    item.status === 'blocked' ? (
+                                    {canRetry ? (
                                       <button
                                         className="table-action"
                                         data-emphasis="primary"
@@ -998,16 +1067,14 @@ function InstanceMonitorBody({
                                         Reintentar
                                       </button>
                                     ) : null}
-                                    {canMoveQueueItem(item) ? (
+                                    {canMove ? (
                                       <QueueItemTimeControls
                                         busy={busy !== ''}
                                         item={item}
                                         onSend={send}
                                       />
                                     ) : null}
-                                    {item.status !== 'published' &&
-                                    item.status !== 'cancelled' &&
-                                    item.status !== 'running' ? (
+                                    {canCancel ? (
                                       <button
                                         className="table-action"
                                         data-emphasis="danger"
@@ -1042,8 +1109,13 @@ function InstanceMonitorBody({
           ) : null}
 
           {/* TAB 2: LISTINGS & RECOMMENDATIONS */}
-          {consoleTab === 'listings' ? (
-            <div className="bot-tray-panel" role="tabpanel">
+          {activeConsoleTab === 'listings' ? (
+            <div
+              aria-labelledby="bot-tab-listings"
+              className="bot-tray-panel"
+              id="bot-panel-listings"
+              role="tabpanel"
+            >
               {listings.items.length === 0 ? (
                 <p className="bot-empty-copy">
                   Todavía no hay anuncios rastreados en esta instancia.
@@ -1246,17 +1318,13 @@ function InstanceMonitorBody({
                                   </span>
                                 ) : (
                                   <div className="bot-card-actions">
-                                    {availableActions.map((action, index) => (
+                                    {availableActions.map((action) => (
                                       <button
                                         className="table-action"
-                                        data-emphasis={
-                                          index === 0 &&
-                                          listing.recommendation !== 'keep'
-                                            ? 'primary'
-                                            : action === 'delete'
-                                              ? 'danger'
-                                              : undefined
-                                        }
+                                        data-emphasis={resolveListingActionEmphasis(
+                                          listing,
+                                          action,
+                                        )}
                                         disabled={busy !== ''}
                                         key={action}
                                         onClick={() =>
@@ -1289,8 +1357,13 @@ function InstanceMonitorBody({
           ) : null}
 
           {/* TAB 3: LEADS & PRODUCT CONVERSION */}
-          {consoleTab === 'leads' ? (
-            <div className="bot-tray-panel" role="tabpanel">
+          {activeConsoleTab === 'leads' ? (
+            <div
+              aria-labelledby="bot-tab-leads"
+              className="bot-tray-panel"
+              id="bot-panel-leads"
+              role="tabpanel"
+            >
               <div className="bot-tray-toolbar">
                 <div
                   aria-label="Subsecciones de leads"
@@ -1298,9 +1371,11 @@ function InstanceMonitorBody({
                   role="tablist"
                 >
                   <button
+                    aria-controls="bot-leads-panel-chats"
                     aria-selected={leadsSubtab === 'chats'}
                     className="bot-segment-btn"
                     data-active={leadsSubtab === 'chats' ? 'true' : undefined}
+                    id="bot-leads-tab-chats"
                     onClick={() => setLeadsSubtab('chats')}
                     role="tab"
                     type="button"
@@ -1308,11 +1383,13 @@ function InstanceMonitorBody({
                     Chats sin responder ({leads.unanswered.length})
                   </button>
                   <button
+                    aria-controls="bot-leads-panel-conversion"
                     aria-selected={leadsSubtab === 'conversion'}
                     className="bot-segment-btn"
                     data-active={
                       leadsSubtab === 'conversion' ? 'true' : undefined
                     }
+                    id="bot-leads-tab-conversion"
                     onClick={() => setLeadsSubtab('conversion')}
                     role="tab"
                     type="button"
@@ -1333,106 +1410,132 @@ function InstanceMonitorBody({
               </div>
 
               {leadsSubtab === 'chats' ? (
-                leads.unanswered.length === 0 ? (
-                  <p className="bot-empty-copy">
-                    No hay conversaciones pendientes de respuesta en este
-                    momento.
-                  </p>
-                ) : (
-                  <div className="bot-entity-grid">
-                    {leads.unanswered.map((thread, index) => (
-                      <article
-                        className="bot-entity-card"
-                        key={`${thread.account}-${thread.title}-${String(index)}`}
-                      >
-                        <div className="bot-card-top">
-                          <strong>{thread.label || 'Comprador'}</strong>
-                          <span
-                            className="status-badge"
-                            data-tone={
-                              thread.neverAnswered ? 'cancelled' : 'warning'
-                            }
-                          >
-                            {thread.neverAnswered
-                              ? 'Nunca respondido'
-                              : 'Por responder'}
-                          </span>
-                        </div>
-                        <p className="bot-lead-title">{thread.title || '—'}</p>
-                        <div className="bot-card-meta">
-                          <span>{thread.account || '—'}</span>
-                          <span>· Inicio: {thread.startedOn || '—'}</span>
-                          <span>
-                            · Última actividad:{' '}
-                            {thread.lastActivity || 'Reciente'}
-                          </span>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )
-              ) : leads.products.length === 0 ? (
-                <p className="bot-empty-copy">
-                  Todavía no hay métricas de conversión por producto.
-                </p>
-              ) : (
-                <div className="bot-entity-grid">
-                  {leads.products.map((product) => {
-                    const rate = product.leadsPer100Clicks;
-                    const ratioPct =
-                      rate !== null
-                        ? Math.max(
-                            6,
-                            Math.round((rate / maxConversionRate) * 100),
-                          )
-                        : 0;
-                    return (
-                      <article
-                        className="bot-entity-card"
-                        key={product.familyKey}
-                      >
-                        <div className="bot-card-top">
-                          <div className="bot-card-heading">
-                            <strong>{product.label}</strong>
-                            {product.focus ? (
-                              <span
-                                className="status-badge"
-                                data-tone="completed"
-                              >
-                                Enfoque
-                              </span>
-                            ) : null}
-                          </div>
-                          <strong className="bot-conversion-figure">
-                            {rate !== null ? `${String(rate)} %` : '—'}
-                          </strong>
-                        </div>
-
-                        {rate !== null ? (
-                          <div className="bot-inline-bar" aria-hidden="true">
+                <div
+                  aria-labelledby="bot-leads-tab-chats"
+                  id="bot-leads-panel-chats"
+                  role="tabpanel"
+                >
+                  {leads.unanswered.length === 0 ? (
+                    <p className="bot-empty-copy">
+                      No hay conversaciones pendientes de respuesta en este
+                      momento.
+                    </p>
+                  ) : (
+                    <div className="bot-entity-grid">
+                      {leads.unanswered.map((thread, index) => (
+                        <article
+                          className="bot-entity-card"
+                          key={`${thread.account}-${thread.title}-${String(index)}`}
+                        >
+                          <div className="bot-card-top">
+                            <strong>{thread.label || 'Comprador'}</strong>
                             <span
-                              data-tone={product.focus ? 'accent' : 'secondary'}
-                              style={{ width: `${String(ratioPct)}%` }}
-                            />
+                              className="status-badge"
+                              data-tone={
+                                thread.neverAnswered ? 'cancelled' : 'warning'
+                              }
+                            >
+                              {thread.neverAnswered
+                                ? 'Nunca respondido'
+                                : 'Por responder'}
+                            </span>
                           </div>
-                        ) : null}
+                          <p className="bot-lead-title">
+                            {thread.title || '—'}
+                          </p>
+                          <div className="bot-card-meta">
+                            <span>{thread.account || '—'}</span>
+                            <span>· Inicio: {thread.startedOn || '—'}</span>
+                            <span>
+                              · Última actividad:{' '}
+                              {thread.lastActivity || 'Reciente'}
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div
+                  aria-labelledby="bot-leads-tab-conversion"
+                  id="bot-leads-panel-conversion"
+                  role="tabpanel"
+                >
+                  {leads.products.length === 0 ? (
+                    <p className="bot-empty-copy">
+                      Todavía no hay métricas de conversión por producto.
+                    </p>
+                  ) : (
+                    <div className="bot-entity-grid">
+                      {leads.products.map((product) => {
+                        const rate = product.leadsPer100Clicks;
+                        const ratioPct =
+                          rate !== null
+                            ? Math.max(
+                                6,
+                                Math.round((rate / maxConversionRate) * 100),
+                              )
+                            : 0;
+                        return (
+                          <article
+                            className="bot-entity-card"
+                            key={product.familyKey}
+                          >
+                            <div className="bot-card-top">
+                              <div className="bot-card-heading">
+                                <strong>{product.label}</strong>
+                                {product.focus ? (
+                                  <span
+                                    className="status-badge"
+                                    data-tone="completed"
+                                  >
+                                    Enfoque
+                                  </span>
+                                ) : null}
+                              </div>
+                              <strong className="bot-conversion-figure">
+                                {rate !== null ? `${String(rate)} %` : '—'}
+                              </strong>
+                            </div>
 
-                        <div className="bot-card-meta">
-                          <span>{product.activeListings} activos</span>
-                          <span>· {product.clicks14d} clics (14d)</span>
-                          <span>· {product.leads14d} leads (14d)</span>
-                        </div>
-                      </article>
-                    );
-                  })}
+                            {rate !== null ? (
+                              <div
+                                className="bot-inline-bar"
+                                aria-hidden="true"
+                              >
+                                <span
+                                  data-tone={
+                                    product.focus ? 'accent' : 'secondary'
+                                  }
+                                  style={{ width: `${String(ratioPct)}%` }}
+                                />
+                              </div>
+                            ) : null}
+
+                            <div className="bot-card-meta">
+                              <span>{product.activeListings} activos</span>
+                              <span>· {product.clicks14d} clics (14d)</span>
+                              <span>· {product.leads14d} leads (14d)</span>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           ) : null}
 
           {/* TAB 4: REMOTE COMMAND HISTORY */}
-          {consoleTab === 'commands' ? (
-            <div className="bot-tray-panel" role="tabpanel">
+          {isManager && activeConsoleTab === 'commands' ? (
+            <div
+              aria-labelledby="bot-tab-commands"
+              className="bot-tray-panel"
+              id="bot-panel-commands"
+              role="tabpanel"
+            >
               {instance.commands.length === 0 ? (
                 <p className="bot-empty-copy">
                   Todavía no se han enviado comandos remotos a esta instancia.
@@ -1655,7 +1758,7 @@ function InstanceMonitorBody({
           </div>
 
           {/* Rail Card 3: Persistent Open Alerts */}
-          <section className="bot-rail-card" id="bot-alerts-rail">
+          <section className="bot-rail-card" id="bot-alerts-rail" tabIndex={-1}>
             <div className="bot-rail-header">
               <h2>Alertas ({alerts.length})</h2>
               {canControl && alerts.length > 0 ? (

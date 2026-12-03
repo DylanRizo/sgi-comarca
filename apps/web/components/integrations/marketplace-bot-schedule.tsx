@@ -63,7 +63,7 @@ export function BotSchedulePanel({
     return (
       <section className="bot-schedule-card">
         <div className="bot-schedule-header">
-          <h3>Horario de publicación</h3>
+          <h2>Horario de publicación</h2>
         </div>
         <p className="bot-empty-copy">
           Esta versión del bot todavía no informa su horario. Se mostrará aquí
@@ -122,7 +122,7 @@ export function BotSchedulePanel({
   return (
     <section className="bot-schedule-card">
       <div className="bot-schedule-header">
-        <h3>Horario de publicación</h3>
+        <h2>Horario de publicación</h2>
         {canControl && !editing ? (
           <button
             className="bot-inline-action"
@@ -392,7 +392,7 @@ export function QueueItemTimeControls({
         onClick={() => setOpen(false)}
         type="button"
       >
-        Cancelar
+        Cerrar
       </button>
     </span>
   );
