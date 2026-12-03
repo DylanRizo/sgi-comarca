@@ -18,6 +18,8 @@ import {
   type ScheduleDraft,
 } from '@/lib/integrations/marketplace-bot-schedule';
 
+const dayChipLetters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
+
 type Send = (
   command: MarketplaceBotCommandPayload,
   successMessage: string,
@@ -59,13 +61,15 @@ export function BotSchedulePanel({
 
   if (!schedule) {
     return (
-      <div className="work-panel">
-        <h3>Horario de publicación</h3>
-        <p>
+      <section className="bot-schedule-card">
+        <div className="bot-schedule-header">
+          <h2>Horario de publicación</h2>
+        </div>
+        <p className="bot-empty-copy">
           Esta versión del bot todavía no informa su horario. Se mostrará aquí
           cuando el bot se actualice.
         </p>
-      </div>
+      </section>
     );
   }
 
@@ -116,12 +120,12 @@ export function BotSchedulePanel({
   }
 
   return (
-    <div className="work-panel">
-      <div className="section-heading">
-        <h3>Horario de publicación</h3>
+    <section className="bot-schedule-card">
+      <div className="bot-schedule-header">
+        <h2>Horario de publicación</h2>
         {canControl && !editing ? (
           <button
-            className="secondary-button"
+            className="bot-inline-action"
             disabled={busy || pendingSchedule}
             onClick={() => setDraft(draftFrom(schedule))}
             type="button"
@@ -139,48 +143,70 @@ export function BotSchedulePanel({
       ) : null}
 
       {!draft ? (
-        <dl className="schedule-summary">
-          <div>
-            <dt>Publica</dt>
-            <dd>{describeSchedule(schedule)}</dd>
+        <div className="bot-schedule-read">
+          <div className="bot-day-strip" aria-hidden="true">
+            {dayChipLetters.map((letter, day) => (
+              <span
+                className="bot-day-chip"
+                data-active={
+                  schedule.activeDays.includes(day) ? 'true' : undefined
+                }
+                key={botDayLabels[day]}
+              >
+                {letter}
+              </span>
+            ))}
           </div>
-          <div>
-            <dt>Máximo por día</dt>
-            <dd>{schedule.maxPerDay} publicaciones</dd>
-          </div>
-          <div>
-            <dt>Separación mínima</dt>
-            <dd>{schedule.intervalMinutes} minutos</dd>
-          </div>
-          <div>
-            <dt>Hora en la computadora del bot</dt>
-            <dd>
-              {schedule.botTime ? formatBotLocalTime(schedule.botTime) : '—'}
-            </dd>
-          </div>
-        </dl>
+
+          <p className="bot-schedule-window">{describeSchedule(schedule)}</p>
+
+          <dl className="bot-schedule-meta">
+            <div>
+              <dt>Máximo por día</dt>
+              <dd>{schedule.maxPerDay} publicaciones</dd>
+            </div>
+            <div>
+              <dt>Separación mínima</dt>
+              <dd>{schedule.intervalMinutes} minutos</dd>
+            </div>
+            <div>
+              <dt>Reloj del bot</dt>
+              <dd>
+                {schedule.botTime ? formatBotLocalTime(schedule.botTime) : '—'}
+              </dd>
+            </div>
+          </dl>
+        </div>
       ) : (
         <form
+          className="bot-schedule-form"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
-          <fieldset className="schedule-days">
+          <fieldset className="schedule-days bot-schedule-days">
             <legend>Días en que publica</legend>
-            {botDayLabels.map((label, day) => (
-              <label className="checkbox-field" key={label}>
-                <input
-                  checked={draft.activeDays.includes(day)}
-                  onChange={() => toggleDay(day)}
-                  type="checkbox"
-                />
-                {label}
-              </label>
-            ))}
+            {botDayLabels.map((label, day) => {
+              const checked = draft.activeDays.includes(day);
+              return (
+                <label
+                  className="bot-day-toggle"
+                  data-active={checked ? 'true' : undefined}
+                  key={label}
+                >
+                  <input
+                    checked={checked}
+                    onChange={() => toggleDay(day)}
+                    type="checkbox"
+                  />
+                  <span>{label.slice(0, 3)}</span>
+                </label>
+              );
+            })}
           </fieldset>
 
-          <div className="form-grid">
+          <div className="bot-schedule-inputs">
             <label className="form-field">
               <span>Desde (hora de Nicaragua)</span>
               <input
@@ -235,13 +261,13 @@ export function BotSchedulePanel({
           </div>
 
           {fits !== null ? (
-            <p className="schedule-hint">
+            <p className="bot-schedule-hint">
               Con este horario caben hasta {fits}{' '}
               {fits === 1 ? 'publicación' : 'publicaciones'} por día.
             </p>
           ) : null}
 
-          <label className="checkbox-field">
+          <label className="checkbox-field bot-schedule-regen">
             <input
               checked={draft.regenerate}
               onChange={(event) =>
@@ -255,7 +281,7 @@ export function BotSchedulePanel({
 
           {formError ? <p role="alert">{formError}</p> : null}
 
-          <div className="user-actions-buttons">
+          <div className="bot-card-actions">
             <button className="primary-button" disabled={busy} type="submit">
               Guardar horario
             </button>
@@ -273,7 +299,7 @@ export function BotSchedulePanel({
           </div>
         </form>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -366,7 +392,7 @@ export function QueueItemTimeControls({
         onClick={() => setOpen(false)}
         type="button"
       >
-        Cancelar
+        Cerrar
       </button>
     </span>
   );
