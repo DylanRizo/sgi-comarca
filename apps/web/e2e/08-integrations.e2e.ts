@@ -178,13 +178,18 @@ test.describe('Integration keys', () => {
       .filter({ hasText: 'Calcetas de compresión' });
     await expect(queued).toContainText('Por aprobar');
     if (process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true') {
-      await page.getByRole('button', { name: 'Cambiar horario' }).click();
-      await page.getByLabel('Hasta').fill('08:00');
-      await page.getByRole('button', { name: 'Guardar horario' }).click();
+      const sideRail = page.getByRole('complementary', {
+        name: 'Cuentas, horario y alertas del bot',
+      });
+      await sideRail.getByRole('button', { name: 'Cambiar horario' }).click();
+      await sideRail.getByLabel('Hasta').fill('08:00');
+      await sideRail.getByRole('button', { name: 'Guardar horario' }).click();
       await expect(
-        page.getByText('La hora final debe ser posterior a la hora inicial.'),
+        sideRail.getByText(
+          'La hora final debe ser posterior a la hora inicial.',
+        ),
       ).toBeVisible();
-      await page.getByRole('button', { name: 'Cancelar' }).first().click();
+      await sideRail.getByRole('button', { name: 'Cancelar' }).click();
       await queued.getByRole('button', { name: 'Mover' }).click();
       await expect(
         queued.getByRole('button', { name: 'Guardar' }),

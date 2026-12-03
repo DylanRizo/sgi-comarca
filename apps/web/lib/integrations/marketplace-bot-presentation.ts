@@ -5,19 +5,11 @@ import type {
   MarketplaceBotQueueItem,
 } from '@sgi/contracts';
 
-export type BotStageTab = 'alerts' | 'leads' | 'listings' | 'queue' | 'worker';
-
-export type BotTrayTab = 'alerts' | 'commands' | 'leads' | 'listings' | 'queue';
+export type BotConsoleTab = 'commands' | 'leads' | 'listings' | 'queue';
 
 export type BotLeadsSubtab = 'chats' | 'conversion';
 
 export type BotBadgeTone = 'cancelled' | 'completed' | 'transit' | 'warning';
-
-export interface BotQueueProgress {
-  approvedPct: number;
-  blockedPct: number;
-  plannedPct: number;
-}
 
 export interface BotOverviewMetrics {
   activeAccounts: number;
@@ -37,23 +29,6 @@ export interface BotOverviewMetrics {
   focusProductsCount: number;
   topProducts: readonly MarketplaceBotLeadProduct[];
   inFlightCommandsCount: number;
-  queueProgress: BotQueueProgress;
-}
-
-/**
- * Keeps the lower operational tray synchronized when the user clicks an upper
- * KPI tab, without discarding the active tray when inspecting Worker/Accounts.
- */
-export function resolveTrayTabForStage(
-  stage: BotStageTab,
-  currentTray: BotTrayTab,
-  alertsCount: number,
-): BotTrayTab {
-  if (stage === 'leads') return 'leads';
-  if (stage === 'queue') return 'queue';
-  if (stage === 'listings') return 'listings';
-  if (stage === 'alerts') return alertsCount > 0 ? 'alerts' : 'commands';
-  return currentTray;
 }
 
 /** Clamps quota fill percentage for daily/weekly account progress meters. */
@@ -90,8 +65,8 @@ function sumOptionalDailyLimits(
 }
 
 /**
- * Derives every summary counter and bar ratio displayed by the Bot Marketplace
- * header, KPI tabs, and contextual stages from a single bot instance snapshot.
+ * Derives every summary counter displayed by the Bot Marketplace header,
+ * top health ribbon, main console tabs, and right status rail.
  */
 export function summarizeBotOverview(
   instance: MarketplaceBotInstanceView,
@@ -154,29 +129,6 @@ export function summarizeBotOverview(
     (cmd) => cmd.status === 'PENDING' || cmd.status === 'DISPATCHED',
   ).length;
 
-  const upcomingTotal = queue.upcoming.length;
-  let upcomingApproved = 0;
-  let upcomingPlanned = 0;
-  let upcomingBlocked = 0;
-  for (const item of queue.upcoming) {
-    if (item.status === 'blocked' || item.status === 'failed') {
-      upcomingBlocked += 1;
-    } else if (item.approved || item.status === 'running') {
-      upcomingApproved += 1;
-    } else {
-      upcomingPlanned += 1;
-    }
-  }
-
-  const queueProgress: BotQueueProgress =
-    upcomingTotal === 0
-      ? { approvedPct: 0, blockedPct: 0, plannedPct: 0 }
-      : {
-          approvedPct: Math.round((upcomingApproved / upcomingTotal) * 100),
-          blockedPct: Math.round((upcomingBlocked / upcomingTotal) * 100),
-          plannedPct: Math.round((upcomingPlanned / upcomingTotal) * 100),
-        };
-
   return {
     actionableListingsCount: Math.max(
       listings.actionable,
@@ -194,7 +146,6 @@ export function summarizeBotOverview(
     plannedCount,
     publishedCount,
     publishedTodayTotal,
-    queueProgress,
     topProducts,
     totalAccounts: accounts.length,
     totalClicks14d,

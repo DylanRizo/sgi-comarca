@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import {
   computeQuotaPercent,
   resolveQueueStatusTone,
-  resolveTrayTabForStage,
   summarizeBotOverview,
 } from './marketplace-bot-presentation.js';
 
@@ -198,15 +197,6 @@ function makeInstance(): MarketplaceBotInstanceView {
 }
 
 describe('marketplace bot presentation helpers', () => {
-  it('synchronizes the lower tray when switching upper KPI tabs', () => {
-    expect(resolveTrayTabForStage('leads', 'queue', 2)).toBe('leads');
-    expect(resolveTrayTabForStage('queue', 'leads', 2)).toBe('queue');
-    expect(resolveTrayTabForStage('listings', 'queue', 2)).toBe('listings');
-    expect(resolveTrayTabForStage('alerts', 'queue', 2)).toBe('alerts');
-    expect(resolveTrayTabForStage('alerts', 'queue', 0)).toBe('commands');
-    expect(resolveTrayTabForStage('worker', 'listings', 2)).toBe('listings');
-  });
-
   it('clamps account quota percentages and ignores missing limits', () => {
     expect(computeQuotaPercent(2, 3)).toBe(67);
     expect(computeQuotaPercent(5, 3)).toBe(100);
@@ -240,7 +230,7 @@ describe('marketplace bot presentation helpers', () => {
     expect(resolveQueueStatusTone(base)).toBe('warning');
   });
 
-  it('derives overview metrics, funnel conversion, and queue progress ratios', () => {
+  it('derives overview metrics, funnel conversion, and daily account quotas', () => {
     const metrics = summarizeBotOverview(makeInstance());
     expect(metrics.activeAccounts).toBe(1);
     expect(metrics.totalAccounts).toBe(2);
@@ -262,10 +252,5 @@ describe('marketplace bot presentation helpers', () => {
       'calcetas',
     ]);
     expect(metrics.inFlightCommandsCount).toBe(1);
-    expect(metrics.queueProgress).toEqual({
-      approvedPct: 33,
-      blockedPct: 33,
-      plannedPct: 33,
-    });
   });
 });
