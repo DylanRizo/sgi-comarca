@@ -2253,8 +2253,17 @@ a {
   min-width: 0;
 }
 
+.analytics-title-block .eyebrow {
+  margin: 0 0 0.25rem;
+}
+
 .analytics-title-block h1 {
+  max-width: none;
   margin: 0;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.038em;
+  line-height: 1.08;
 }
 
 .analytics-subtitle {
@@ -3510,7 +3519,12 @@ a {
 }
 
 .bot-title-block h1 {
+  max-width: none;
   margin: 0;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.038em;
+  line-height: 1.08;
 }
 
 .bot-meta-strip {
