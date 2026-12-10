@@ -1,8 +1,8 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-08.
+Updated: 2026-12-09.
 
-## Tesorería T1 — candidato local
+## Tesorería T1 — candidato validado para revisión
 
 El módulo T1 de [ADR-025](../decisions/ADR-025-treasury.md) incorpora la
 migración aditiva, las cuentas por moneda, los saldos de apertura vinculados a
@@ -24,13 +24,14 @@ en proporción al principal liquidado y conserva el remanente para el último
 pago. La apertura USD usa una base en NIO documentada por Finanzas. El saldo
 de tarjeta y su diferencial conservan evidencia por moneda e importe.
 
-Verificación del candidato: las 17 migraciones SQL se aplicaron en PostgreSQL
-18 aislado. Las pruebas directas confirmaron el pago en NIO y USD, la
-inmutabilidad del historial, la unicidad de la clave y la proyección del
-diferencial de C$18 a Finanzas. Pasaron el chequeo de tipos de contratos y
-las comprobaciones aisladas de cálculo, fecha y reglas de movimientos.
-El gate de la aplicación sigue pendiente. Turbo, Prisma, Vitest y el
-conector de pruebas E2E no arrancaron por permisos o dependencias locales.
+El [PR borrador #27](https://github.com/DylanRizo/sgi-comarca/pull/27) contiene
+el candidato. La [validación en GitHub Actions](https://github.com/DylanRizo/sgi-comarca/actions/runs/48483273188)
+aplicó las 17 migraciones en PostgreSQL aislado y completó lint, tipos,
+442 pruebas unitarias, 423 de integración, build y 12 pruebas Playwright de
+Finanzas. Entre las comprobaciones quedaron el pago en NIO que conserva
+C$6,000 de dinero libre, el diferencial de C$18 en un pago USD, la aprobación
+independiente y la vista de saldos desde el menú. La liberación en Render queda
+pendiente del gate operativo de staging.
 
 ## Marketplace remote schedule — implemented locally, 2026-11-18
 

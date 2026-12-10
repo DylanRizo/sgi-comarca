@@ -1,16 +1,17 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-11-18.
+Updated: 2026-12-09.
 
-## Tesorería T1 — validación pendiente
+## Tesorería T1 — liberación del piloto pendiente
 
-El candidato local implementa [ADR-025](../decisions/ADR-025-treasury.md).
-Para liberar T1 se requiere regenerar Prisma con las dependencias fijadas,
-completar lint, tipos, pruebas unitarias, integración PostgreSQL, build y
-Playwright, y revisar los casos del ADR. El despliegue y la asignación de
-aprobadores requieren el gate operativo. La primera apertura usa la hora
-del cierre acordado en Managua. La conciliación y el motorizado se activan
-en T2 después de validar T1.
+El [PR borrador #27](https://github.com/DylanRizo/sgi-comarca/pull/27) implementa
+[ADR-025](../decisions/ADR-025-treasury.md) y pasó la validación técnica en GitHub.
+Para liberar T1, revisar los casos del ADR, confirmar el destino de staging,
+verificar un checkpoint recuperable en Neon y ejecutar la migración,
+la actualización de permisos y el despliegue con el gate autorizado.
+Las asignaciones de aprobadores y la primera apertura requieren sus gates
+operativos. La apertura usa la hora del cierre acordado en Managua. La
+conciliación y el motorizado corresponden a T2.
 
 ## Marketplace remote schedule — pending release
 
