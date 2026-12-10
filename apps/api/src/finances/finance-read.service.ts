@@ -18,7 +18,7 @@ import { FinanceError } from './finance.errors.js';
 
 interface LineRow {
   id: string;
-  source: 'MANUAL' | 'SALE';
+  source: 'MANUAL' | 'SALE' | 'TREASURY';
   entry_type: 'EXPENSE' | 'INCOME';
   business_date: Date;
   amount: string;
@@ -70,6 +70,35 @@ const financeLineUnion = `
     NULL::text AS category_id
   FROM sales sale
   WHERE sale.status = 'COMPLETED'
+  UNION ALL
+  SELECT
+    event.id::text || component.suffix AS id,
+    'TREASURY' AS source,
+    component.entry_type,
+    (event.occurred_at AT TIME ZONE 'America/Managua')::date,
+    component.amount::text,
+    'NIO',
+    event.note,
+    event.actor_user_id::text,
+    NULL::text,
+    NULL::text,
+    event.created_at,
+    coalesce(component.category_id, category.id)::text
+  FROM treasury_events event
+  CROSS JOIN LATERAL (
+    VALUES
+      ('-cost', 'EXPENSE'::financial_entry_type,
+        -(event.result_nio - coalesce(event.exchange_difference_nio, 0)),
+        event.category_id, 'TREASURY_BANK_FEE'),
+      ('-fx',
+        CASE WHEN event.exchange_difference_nio > 0
+          THEN 'INCOME'::financial_entry_type ELSE 'EXPENSE'::financial_entry_type END,
+        abs(event.exchange_difference_nio),
+        NULL::uuid, CASE WHEN event.exchange_difference_nio > 0
+          THEN 'TREASURY_FX_GAIN' ELSE 'TREASURY_FX_LOSS' END)
+  ) AS component(suffix, entry_type, amount, category_id, category_code)
+  LEFT JOIN financial_categories category ON category.code = component.category_code
+  WHERE component.amount <> 0
 `;
 
 const financeLineFilters = `
@@ -123,13 +152,17 @@ function civilDate(value: Date): string {
  * Restore the canonical two-decimal scale that Prisma and PostgreSQL text
  * casts strip, preserving the sign a closing difference can carry.
  */
-function money(value: string): string {
+function signedCents(value: string): bigint {
   const negative = value.startsWith('-');
   const cents = moneyToCents(negative ? value.slice(1) : value);
   if (cents === null) {
     throw new FinanceError('FINANCE_CONCURRENCY_CONFLICT');
   }
-  return centsToMoney(negative ? -cents : cents);
+  return negative ? -cents : cents;
+}
+
+function money(value: string): string {
+  return centsToMoney(signedCents(value));
 }
 
 export function mapClosing(row: ClosingRow): DailyClosingView {
@@ -227,8 +260,8 @@ export class FinanceReadService {
     );
 
     const byType = new Map(rows.map((row) => [row.entry_type, row.total]));
-    const income = moneyToCents(byType.get('INCOME') ?? '0') ?? 0n;
-    const expense = moneyToCents(byType.get('EXPENSE') ?? '0') ?? 0n;
+    const income = signedCents(byType.get('INCOME') ?? '0');
+    const expense = signedCents(byType.get('EXPENSE') ?? '0');
     return {
       expense: centsToMoney(expense),
       income: centsToMoney(income),

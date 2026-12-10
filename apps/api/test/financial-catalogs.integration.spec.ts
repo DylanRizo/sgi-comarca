@@ -106,6 +106,9 @@ describe.sequential(
 
     it('plans nine legacy categories without writing anything', async () => {
       const audits = await client.auditLog.count();
+      const categoriesBefore = await client.financialCategory.findMany({
+        orderBy: { code: 'asc' },
+      });
       const result = await prepareFinancialCatalogs(client, 'dylan');
       expect(result).toMatchObject({
         mode: 'dry-run',
@@ -113,7 +116,9 @@ describe.sequential(
         unchanged: 0,
       });
       expect(result.planned).toHaveLength(9);
-      expect(await client.financialCategory.count()).toBe(0);
+      expect(
+        await client.financialCategory.findMany({ orderBy: { code: 'asc' } }),
+      ).toEqual(categoriesBefore);
       expect(await client.auditLog.count()).toBe(audits);
     });
 
@@ -126,10 +131,15 @@ describe.sequential(
         },
       });
       try {
+        const categoriesBefore = await client.financialCategory.findMany({
+          orderBy: { code: 'asc' },
+        });
         await expect(
           prepareFinancialCatalogs(client, 'dylan', true),
         ).rejects.toMatchObject({ code: 'FINANCIAL_CATALOG_CONFLICT' });
-        expect(await client.financialCategory.count()).toBe(1);
+        expect(
+          await client.financialCategory.findMany({ orderBy: { code: 'asc' } }),
+        ).toEqual(categoriesBefore);
         expect(
           await client.auditLog.count({
             where: { action: 'finances.category_prepared' },
@@ -147,7 +157,9 @@ describe.sequential(
       expect(
         await prepareFinancialCatalogs(client, 'samantha', true),
       ).toMatchObject({ created: 0, unchanged: 9 });
-      const categories = await client.financialCategory.findMany();
+      const categories = await client.financialCategory.findMany({
+        where: { code: { in: legacyFinancialCategories.map(({ code }) => code) } },
+      });
       expect(
         categories.filter((category) => category.entryType === 'EXPENSE'),
       ).toHaveLength(6);

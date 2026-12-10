@@ -54,6 +54,10 @@ const applicationTables = [
   'sessions',
   'stock_receipt_items',
   'stock_receipts',
+  'treasury_accounts',
+  'treasury_events',
+  'treasury_pockets',
+  'treasury_postings',
   'units',
   'user_invitations',
   'user_permissions',
@@ -149,7 +153,7 @@ describe('current PostgreSQL operational structure', () => {
     await pool.end();
   });
 
-  it('has exactly 49 application tables and only the Prisma technical table', async () => {
+  it('has exactly 53 application tables and only the Prisma technical table', async () => {
     const result = await pool.query<{ tablename: string }>(
       [
         'SELECT tablename',
@@ -165,7 +169,7 @@ describe('current PostgreSQL operational structure', () => {
     );
 
     expect(actualApplicationTables).toEqual(applicationTables);
-    expect(actualApplicationTables).toHaveLength(49);
+    expect(actualApplicationTables).toHaveLength(53);
     expect(technicalTables).toEqual(['_prisma_migrations']);
   });
 
@@ -213,7 +217,7 @@ describe('current PostgreSQL operational structure', () => {
     });
   });
 
-  it('has the approved functions and exactly 51 non-internal triggers', async () => {
+  it('has the approved functions and exactly 57 non-internal triggers', async () => {
     const functions = await pool.query<{ proname: string }>(
       [
         'SELECT p.proname',
@@ -452,6 +456,30 @@ describe('current PostgreSQL operational structure', () => {
       {
         table_name: 'stock_receipts',
         trigger_name: 'stock_receipts_immutable',
+      },
+      {
+        table_name: 'treasury_accounts',
+        trigger_name: 'treasury_accounts_immutable',
+      },
+      {
+        table_name: 'treasury_events',
+        trigger_name: 'treasury_event_ledger',
+      },
+      {
+        table_name: 'treasury_events',
+        trigger_name: 'treasury_events_immutable',
+      },
+      {
+        table_name: 'treasury_pockets',
+        trigger_name: 'treasury_pockets_immutable',
+      },
+      {
+        table_name: 'treasury_postings',
+        trigger_name: 'treasury_postings_append',
+      },
+      {
+        table_name: 'treasury_postings',
+        trigger_name: 'treasury_postings_immutable',
       },
     ]);
   });

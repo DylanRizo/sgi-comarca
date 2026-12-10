@@ -32,6 +32,7 @@ const filterableTypes = [
 const filterableSources = [
   'MANUAL',
   'SALE',
+  'TREASURY',
 ] as const satisfies readonly FinanceLineSource[];
 
 interface FinancesState {

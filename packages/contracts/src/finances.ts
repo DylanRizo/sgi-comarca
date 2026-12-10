@@ -12,7 +12,7 @@ export type DailyClosingStatus = (typeof dailyClosingStatuses)[number];
  * completed sales when reading and are never persisted as entries, so they can
  * never be duplicated (ADR-010, DEC-022).
  */
-export const financeLineSources = ['MANUAL', 'SALE'] as const;
+export const financeLineSources = ['MANUAL', 'SALE', 'TREASURY'] as const;
 export type FinanceLineSource = (typeof financeLineSources)[number];
 
 export interface FinancialCategoryView {
