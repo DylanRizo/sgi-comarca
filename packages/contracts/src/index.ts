@@ -199,3 +199,4 @@ export {
   productPhotosFolderUrl,
   type ProductSpecificationsAccessView,
 } from './product-specifications.js';
+export * from './treasury.js';
