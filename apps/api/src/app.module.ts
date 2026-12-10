@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { appConfig } from './config/app.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FinancesModule } from './finances/finances.module.js';
+import { TreasuryModule } from './treasury/treasury.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryCountsModule } from './inventory-counts/inventory-counts.module.js';
@@ -66,6 +67,7 @@ import { StockReceiptsModule } from './stock-receipts/stock-receipts.module.js';
     InventoryCountsModule,
     SalesModule,
     FinancesModule,
+    TreasuryModule,
     ReportsModule,
     AnalyticsModule,
   ],
