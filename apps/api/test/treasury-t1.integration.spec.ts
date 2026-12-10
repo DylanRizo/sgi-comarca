@@ -5,19 +5,23 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FinanceReadService } from '../src/finances/finance-read.service.js';
 import { TreasuryService } from '../src/treasury/treasury.service.js';
 import { bootstrapPermissions } from '../../../packages/database/src/bootstrap/manifest.js';
+import { createIntegrationDatabase } from '../../../packages/database/test/integration-global-setup.js';
 
 describe('ADR-025 T1 treasury ledger', () => {
   let client: DatabaseClient;
   let service: TreasuryService;
   let recorder: string;
   let approver: string;
+  let database: Awaited<ReturnType<typeof createIntegrationDatabase>> | undefined;
 
   beforeAll(async () => {
     const url = process.env.DATABASE_URL;
     if (!url || !/^\/sgi_integration_\d+_[a-f0-9]+$/u.test(new URL(url).pathname)) {
       throw new Error('Treasury tests require the temporary integration database.');
     }
-    client = createDatabaseClient(url);
+    // Ledger rows are immutable and would affect other suites in the shared database.
+    database = await createIntegrationDatabase(new URL(url));
+    client = createDatabaseClient(database.databaseUrl);
     service = new TreasuryService(client);
     const users = await Promise.all(['Recorder', 'Approver'].map((displayName) =>
       client.user.create({
@@ -40,7 +44,11 @@ describe('ADR-025 T1 treasury ledger', () => {
   });
 
   afterAll(async () => {
-    await client?.$disconnect();
+    try {
+      await client?.$disconnect();
+    } finally {
+      await database?.dispose();
+    }
   });
 
   it('settles the card once, classifies FX, and requires an independent approval', async () => {
