@@ -2,6 +2,16 @@
 
 Updated: 2026-11-18.
 
+## Tesorería T1 — validación pendiente
+
+El candidato local implementa [ADR-025](../decisions/ADR-025-treasury.md).
+Para liberar T1 se requiere regenerar Prisma con las dependencias fijadas,
+completar lint, tipos, pruebas unitarias, integración PostgreSQL, build y
+Playwright, y revisar los casos del ADR. El despliegue y la asignación de
+aprobadores requieren el gate operativo. La primera apertura usa la hora
+del cierre acordado en Managua. La conciliación y el motorizado se activan
+en T2 después de validar T1.
+
 ## Marketplace remote schedule — pending release
 
 1. Push the bot client and restart the worker while idle (it is compatible
