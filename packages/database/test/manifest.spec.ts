@@ -54,6 +54,9 @@ describe('FASE 3B bootstrap manifest', () => {
         'sales.read',
         'sales.record_payment',
         'transfers.create',
+        'treasury.adjustments.approve',
+        'treasury.manage',
+        'treasury.read',
         'users.credentials.revoke',
         'users.invitations.create',
         'users.read',
@@ -111,6 +114,8 @@ describe('FASE 3B bootstrap manifest', () => {
         'FINANCE:finances.manual.create',
         'FINANCE:finances.read',
         'FINANCE:inventory.valuation.manage',
+        'FINANCE:treasury.manage',
+        'FINANCE:treasury.read',
         'INVENTORY_MANAGER:products.manage',
         'INVENTORY_MANAGER:stock-receipts.create',
         'INVENTORY_MANAGER:analytics.read',
@@ -135,9 +140,9 @@ describe('FASE 3B bootstrap manifest', () => {
         permissionCode: 'products.specifications.manage',
       },
     ]);
-    expect(bootstrapPermissions).toHaveLength(28);
+    expect(bootstrapPermissions).toHaveLength(31);
     expect(bootstrapUserRoles).toHaveLength(11);
-    expect(bootstrapRolePermissions).toHaveLength(28);
+    expect(bootstrapRolePermissions).toHaveLength(30);
     expect(bootstrapUserPermissions).toHaveLength(3);
   });
 
