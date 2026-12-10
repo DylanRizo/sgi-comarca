@@ -44,10 +44,10 @@ async function migrateDatabase(databaseUrl: string): Promise<void> {
   );
 }
 
-export default async function setup(
-  project: TestProject,
-): Promise<() => Promise<void>> {
-  const sourceUrl = new URL(process.env.DATABASE_URL ?? localDevelopmentUrl);
+export async function createIntegrationDatabase(sourceUrl: URL): Promise<{
+  databaseUrl: string;
+  dispose: () => Promise<void>;
+}> {
   const databaseName =
     'sgi_integration_' +
     process.pid.toString() +
@@ -79,12 +79,25 @@ export default async function setup(
     throw error;
   }
 
-  project.provide('databaseUrl', databaseUrl.toString());
-
-  return async () => {
-    await administrator.query(
-      'DROP DATABASE IF EXISTS ' + quotedDatabaseName + ' WITH (FORCE)',
-    );
-    await administrator.end();
+  return {
+    databaseUrl: databaseUrl.toString(),
+    dispose: async () => {
+      try {
+        await administrator.query(
+          'DROP DATABASE IF EXISTS ' + quotedDatabaseName + ' WITH (FORCE)',
+        );
+      } finally {
+        await administrator.end();
+      }
+    },
   };
+}
+
+export default async function setup(
+  project: TestProject,
+): Promise<() => Promise<void>> {
+  const sourceUrl = new URL(process.env.DATABASE_URL ?? localDevelopmentUrl);
+  const database = await createIntegrationDatabase(sourceUrl);
+  project.provide('databaseUrl', database.databaseUrl);
+  return database.dispose;
 }

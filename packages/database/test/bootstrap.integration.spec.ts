@@ -182,7 +182,7 @@ describe.sequential('FASE 3B bootstrap', () => {
     expect(bootstrapAuditLogs[0]).toEqual({
       afterData: null,
       beforeData: null,
-      metadata: { createdRecordCount: 83, phase: '7A-RBAC' },
+      metadata: { createdRecordCount: 88, phase: '7A-RBAC' },
     });
   });
 
