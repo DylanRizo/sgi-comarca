@@ -66,6 +66,12 @@ const financesNavigation = [
     permission: 'finances.read',
   },
   {
+    href: '/finances/treasury',
+    icon: Wallet,
+    label: 'Tesorería',
+    permission: 'treasury.read',
+  },
+  {
     href: '/closings',
     icon: CalendarCheck,
     label: 'Cierres',
