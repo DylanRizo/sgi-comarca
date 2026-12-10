@@ -10,7 +10,8 @@ export function entryTypeLabel(type: FinancialEntryType): string {
 }
 
 export function lineSourceLabel(source: FinanceLineSource): string {
-  return source === 'SALE' ? 'Venta' : 'Manual';
+  if (source === 'SALE') return 'Venta';
+  return source === 'TREASURY' ? 'Tesorería' : 'Manual';
 }
 
 export function closingStatusLabel(status: DailyClosingStatus): string {
