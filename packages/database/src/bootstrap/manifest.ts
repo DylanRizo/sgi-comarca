@@ -89,6 +89,18 @@ export const bootstrapPermissions = [
     description: 'Registrar movimientos financieros manuales.',
   },
   {
+    code: 'treasury.read',
+    description: 'Consultar saldos, movimientos y ajustes de Tesorería.',
+  },
+  {
+    code: 'treasury.manage',
+    description: 'Configurar cuentas y registrar operaciones de Tesorería.',
+  },
+  {
+    code: 'treasury.adjustments.approve',
+    description: 'Aprobar ajustes de Tesorería de otras personas y cuentas.',
+  },
+  {
     code: 'closings.read',
     description: 'Consultar cierres diarios.',
   },
@@ -199,6 +211,8 @@ export const bootstrapRolePermissions = [
   { roleCode: 'ADMIN', permissionCode: 'users.roles.manage' },
   { roleCode: 'ADMIN', permissionCode: 'integrations.manage' },
   { roleCode: 'FINANCE', permissionCode: 'finances.read' },
+  { roleCode: 'FINANCE', permissionCode: 'treasury.read' },
+  { roleCode: 'FINANCE', permissionCode: 'treasury.manage' },
   { roleCode: 'FINANCE', permissionCode: 'finances.manual.create' },
   { roleCode: 'FINANCE', permissionCode: 'closings.read' },
   { roleCode: 'FINANCE', permissionCode: 'closings.create' },
