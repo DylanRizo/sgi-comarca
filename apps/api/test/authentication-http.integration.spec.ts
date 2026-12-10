@@ -501,6 +501,8 @@ describe.sequential('BLOQUE 5 authentication HTTP endpoints', () => {
         'sales.record_payment',
         'stock-receipts.create',
         'transfers.create',
+        'treasury.manage',
+        'treasury.read',
         'users.credentials.revoke',
         'users.invitations.create',
         'users.read',
@@ -556,6 +558,8 @@ describe.sequential('BLOQUE 5 authentication HTTP endpoints', () => {
         'sales.record_payment',
         'stock-receipts.create',
         'transfers.create',
+        'treasury.manage',
+        'treasury.read',
       ],
     } as const;
     const authentications = [];

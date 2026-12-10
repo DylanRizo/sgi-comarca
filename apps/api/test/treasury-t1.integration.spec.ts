@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto';
+import { createDatabaseClient, type DatabaseClient } from '@sgi/database';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { FinanceReadService } from '../src/finances/finance-read.service.js';
+import { TreasuryService } from '../src/treasury/treasury.service.js';
+import { bootstrapPermissions } from '../../../packages/database/src/bootstrap/manifest.js';
+
+describe('ADR-025 T1 treasury ledger', () => {
+  let client: DatabaseClient;
+  let service: TreasuryService;
+  let recorder: string;
+  let approver: string;
+
+  beforeAll(async () => {
+    const url = process.env.DATABASE_URL;
+    if (!url || !/^\/sgi_integration_\d+_[a-f0-9]+$/u.test(new URL(url).pathname)) {
+      throw new Error('Treasury tests require the temporary integration database.');
+    }
+    client = createDatabaseClient(url);
+    service = new TreasuryService(client);
+    const users = await Promise.all(['Recorder', 'Approver'].map((displayName) =>
+      client.user.create({
+        data: { loginIdentifier: 'treasury-' + randomUUID(), displayName, status: 'ACTIVE', activatedAt: new Date() },
+        select: { id: true },
+      }),
+    ));
+    recorder = users[0]!.id;
+    approver = users[1]!.id;
+    for (const code of ['treasury.manage', 'treasury.read', 'treasury.adjustments.approve']) {
+      const definition = bootstrapPermissions.find((entry) => entry.code === code);
+      if (!definition) throw new Error('Missing treasury permission definition');
+      const permission = await client.permission.upsert({
+        where: { code }, update: {}, create: definition,
+      });
+      await client.userPermission.createMany({
+        data: users.map(({ id }) => ({ userId: id, permissionId: permission.id, effect: 'GRANT' })),
+      });
+    }
+  });
+
+  afterAll(async () => {
+    await client?.$disconnect();
+  });
+
+  it('settles the card once, classifies FX, and requires an independent approval', async () => {
+    const createdAt = new Date('2026-08-03T21:00:00Z');
+    const when = '2026-08-04T21:00:00Z';
+    const now = new Date('2026-08-05T21:00:00Z');
+    const tag = randomUUID().slice(0, 8);
+    const closing = await client.dailyClosing.create({
+      data: {
+        origin: 'OPERATIONAL', status: 'CLOSED', businessDate: new Date('2026-08-03T00:00:00Z'),
+        realCash: 0, realDigital: 0, systemSales: 0, difference: 0, toleranceApplied: '0.50',
+        balanced: true, closedByUserId: recorder, closedAt: createdAt,
+        idempotencyKeyHash: 'a'.repeat(64), requestHash: 'b'.repeat(64),
+      },
+    });
+    await service.createAccount(recorder, randomUUID(), {
+      name: 'Bank ' + tag, kind: 'BANK', currencies: ['NIO'], holderUserId: recorder,
+    });
+    await service.createAccount(recorder, randomUUID(), {
+      name: 'Card ' + tag, kind: 'CARD', currencies: ['NIO', 'USD'],
+    });
+    const accounts = (await service.overview()).accounts;
+    const bank = accounts.find((account) => account.kind === 'BANK')!.pockets[0]!.id;
+    const card = accounts.find((account) => account.kind === 'CARD')!.pockets;
+    const nio = card.find((pocket) => pocket.currency === 'NIO')!.id;
+    const usd = card.find((pocket) => pocket.currency === 'USD')!.id;
+    await service.open(recorder, randomUUID(), {
+      closingId: closing.id,
+      balances: [{ pocketId: bank, amount: '10000' }, { pocketId: nio, amount: '4000' }, { pocketId: usd, amount: '0' }],
+    });
+    expect(await service.overview()).toMatchObject({ availableNio: '10000.00', freeNio: '6000.00' });
+    const payment = {
+      kind: 'CARD_PAYMENT' as const, note: 'Pago en NIO', occurredAt: when,
+      pocketId: bank, targetPocketId: nio, amount: '2000', targetAmount: '2000',
+    };
+    const key = randomUUID();
+    const results = await Promise.all([
+      service.record(recorder, key, payment), service.record(recorder, key, payment),
+    ]);
+    expect(results[0]).toEqual(results[1]);
+    expect(await service.overview()).toMatchObject({ availableNio: '8000.00', freeNio: '6000.00' });
+    await expect(service.record(recorder, key, { ...payment, amount: '2001' })).rejects.toThrow();
+    const postings = await client.treasuryPosting.findMany({ where: { eventId: results[0]!.id } });
+    expect(postings).toHaveLength(2);
+    await expect(client.treasuryPosting.update({
+      where: { id: postings[0]!.id }, data: { amount: '1.00' },
+    })).rejects.toThrow();
+
+    await service.record(recorder, randomUUID(), {
+      kind: 'REFERENCE_RATE', note: 'Tipo manual documentado', occurredAt: when, rate: '36.62',
+    });
+    await service.record(recorder, randomUUID(), {
+      kind: 'CARD_FEE', note: 'Cargo en USD', occurredAt: when, pocketId: usd, amount: '100', rate: '36.62',
+    });
+    expect(await service.overview()).toMatchObject({ availableNio: '8000.00', freeNio: '2338.00' });
+    await service.record(recorder, randomUUID(), {
+      kind: 'CARD_PAYMENT', note: 'Pago USD desde NIO', occurredAt: now.toISOString(),
+      pocketId: bank, targetPocketId: usd, amount: '3680', targetAmount: '100',
+    });
+    expect(await service.overview()).toMatchObject({
+      availableNio: '4320.00', freeNio: '2320.00', rate: { source: 'PAYMENT', value: '36.8' },
+    });
+    expect(await new FinanceReadService(client).totals({ source: 'TREASURY', from: '2026-08-05', to: '2026-08-05', page: 1, pageSize: 25 }))
+      .toMatchObject({ expense: '18.00', income: '0.00', net: '-18.00' });
+
+    const pending = await service.record(recorder, randomUUID(), {
+      kind: 'ADJUSTMENT', note: 'Diferencia observada', occurredAt: now.toISOString(), pocketId: bank, amount: '250',
+    });
+    expect((await service.overview()).availableNio).toBe('4320.00');
+    await expect(service.approve(recorder, randomUUID(), pending.id)).rejects.toThrow();
+    await service.approve(approver, randomUUID(), pending.id);
+    expect((await service.overview()).availableNio).toBe('4570.00');
+    await expect(service.approve(approver, randomUUID(), pending.id)).rejects.toThrow();
+  });
+});
