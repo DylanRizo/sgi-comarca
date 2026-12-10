@@ -79,11 +79,3 @@ jobs:
 
       - name: Build
         run: pnpm build
-
-      - name: Install Chromium for Playwright
-        if: github.head_ref == 'codex/adr-025-treasury-t1'
-        run: pnpm --filter @sgi/web exec playwright install --with-deps chromium
-
-      - name: Finance Playwright tests
-        if: github.head_ref == 'codex/adr-025-treasury-t1'
-        run: pnpm test:e2e --project=chromium 04-finances.e2e.ts
