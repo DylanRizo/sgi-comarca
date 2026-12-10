@@ -152,7 +152,10 @@ export function opening(transaction: TreasuryTx) {
   });
 }
 
-export function activeRate(transaction: TreasuryTx, at?: Date) {
+export function activeRate(
+  transaction: TreasuryTx,
+  at?: Date,
+): Promise<{ referenceRate: Prisma.Decimal | null; occurredAt: Date; kind: TreasuryEventKind } | null> {
   return transaction.treasuryEvent.findFirst({
     where: { referenceRate: { not: null }, ...(at ? { occurredAt: { lte: at } } : {}) },
     orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
