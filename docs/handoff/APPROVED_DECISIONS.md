@@ -146,6 +146,15 @@ ADR, architecture document, migration, and tests.
 See [ADR-010](../decisions/ADR-010-finances-closings-rules.md) for DEC-019,
 DEC-022, DEC-023, DEC-024 and DEC-025.
 
+- [ADR-025](../decisions/ADR-025-treasury.md) approves the Treasury pilot design
+  subject to acceptance tests. For the pilot's courier handovers, delivery
+  determines the income date and the seller's actual receipt in America/Managua
+  determines the cash-flow and closing date. Each handover belongs to one
+  closing. Late entries use a separate reconciliation annex when the closing
+  already exists. General cash-basis reconciliation requires its own decision
+  after the pilot. ADR-025 also records the opening cut, the approval threshold,
+  the exchange-rate replacement rule and the estimated freight policy for T3.
+
 See [ADR-009](../decisions/ADR-009-sales-pricing-cost.md) for DEC-014/DEC-015
 and the operational pricing boundary.
 

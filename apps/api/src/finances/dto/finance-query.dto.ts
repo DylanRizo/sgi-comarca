@@ -16,6 +16,7 @@ const entryTypes = [
 const lineSources = [
   'MANUAL',
   'SALE',
+  'TREASURY',
 ] as const satisfies readonly FinanceLineSource[];
 
 const closingStatuses = [

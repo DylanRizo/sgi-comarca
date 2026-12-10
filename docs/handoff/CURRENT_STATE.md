@@ -1,6 +1,37 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-11-18.
+Updated: 2026-12-09.
+
+## Tesorería T1 — candidato validado para revisión
+
+El módulo T1 de [ADR-025](../decisions/ADR-025-treasury.md) incorpora la
+migración aditiva, las cuentas por moneda, los saldos de apertura vinculados a
+un cierre, el historial inmutable y la vista de Tesorería desde Finanzas. La
+contabilización de un cobro selecciona el recibo existente y asigna sus
+partidas a cuentas. Un asiento manual se vincula a su cuenta mediante su
+identificador original. La vista indica cuántos recibos y asientos esperan
+vinculación. Las compras con tarjeta quedan registradas para su
+vinculación con inventario en T3.
+
+El manifiesto da \`treasury.read\` y \`treasury.manage\` al rol FINANCE.
+\`treasury.adjustments.approve\` es un permiso de asignación directa en el
+piloto. La aplicación de la migración, la actualización del catálogo de
+permisos y las asignaciones operativas en staging requieren gates explícitos.
+La conciliación por cuenta y la excepción del motorizado pertenecen a T2.
+
+La liquidación parcial de deuda USD distribuye el valor en libros pendiente
+en proporción al principal liquidado y conserva el remanente para el último
+pago. La apertura USD usa una base en NIO documentada por Finanzas. El saldo
+de tarjeta y su diferencial conservan evidencia por moneda e importe.
+
+El [PR borrador #27](https://github.com/DylanRizo/sgi-comarca/pull/27) contiene
+el candidato. La [validación en GitHub Actions](https://github.com/DylanRizo/sgi-comarca/actions/runs/48483273188)
+aplicó las 17 migraciones en PostgreSQL aislado y completó lint, tipos,
+442 pruebas unitarias, 423 de integración, build y 12 pruebas Playwright de
+Finanzas. Entre las comprobaciones quedaron el pago en NIO que conserva
+C$6,000 de dinero libre, el diferencial de C$18 en un pago USD, la aprobación
+independiente y la vista de saldos desde el menú. La liberación en Render queda
+pendiente del gate operativo de staging.
 
 ## Marketplace remote schedule — implemented locally, 2026-11-18
 

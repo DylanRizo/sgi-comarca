@@ -168,9 +168,9 @@ describe.sequential('FASE 3B bootstrap', () => {
     expect(credentialCount).toBe(0);
     expect(sessionCount).toBe(0);
     expect(invitationCount).toBe(0);
-    expect(permissions).toHaveLength(28);
+    expect(permissions).toHaveLength(31);
     expect(userRoles).toHaveLength(11);
-    expect(rolePermissions).toHaveLength(28);
+    expect(rolePermissions).toHaveLength(30);
     expect(userPermissions).toHaveLength(3);
     expect(userRoles.filter(({ role }) => role.code === 'ADMIN')).toHaveLength(
       1,
@@ -182,7 +182,7 @@ describe.sequential('FASE 3B bootstrap', () => {
     expect(bootstrapAuditLogs[0]).toEqual({
       afterData: null,
       beforeData: null,
-      metadata: { createdRecordCount: 83, phase: '7A-RBAC' },
+      metadata: { createdRecordCount: 88, phase: '7A-RBAC' },
     });
   });
 

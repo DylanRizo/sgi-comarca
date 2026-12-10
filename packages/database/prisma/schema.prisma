@@ -194,6 +194,8 @@ model User {
   integrationKeys             IntegrationKey[]
   marketplaceBotCommands      MarketplaceBotCommand[]      @relation("MarketplaceBotCommandCreator")
   marketplaceBotInstances     MarketplaceBotInstance[]
+  treasuryAccountsHeld        TreasuryAccount[]            @relation("TreasuryAccountHolder")
+  treasuryEvents              TreasuryEvent[]              @relation("TreasuryEventActor")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -975,6 +977,7 @@ model SalePayment {
   recordedBy User              @relation("SalePaymentActor", fields: [recordedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   correction SaleCancellation?
   parts      SalePaymentPart[]
+  treasuryEvent TreasuryEvent?
 
   @@unique([recordedByUserId, idempotencyKeyHash], map: "sale_payments_actor_idempotency_key")
   @@index([recordedByUserId, paidAt(sort: Desc)], map: "sale_payments_actor_time_idx")
@@ -1005,6 +1008,7 @@ model FinancialCategory {
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   entries FinancialEntry[]
+  treasuryEvents TreasuryEvent[]
 
   @@index([entryType, active], map: "financial_categories_type_active_idx")
   @@map("financial_categories")
@@ -1035,6 +1039,8 @@ model FinancialEntry {
   legacyRecord LegacyRecord?      @relation(fields: [legacyRecordId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([createdByUserId, idempotencyKeyHash], map: "financial_entries_creator_idempotency_key")
+  treasuryEvent TreasuryEvent?
+
   @@index([businessDate], map: "financial_entries_business_date_idx")
   @@index([entryType, businessDate], map: "financial_entries_type_business_date_idx")
   @@index([categoryId, businessDate], map: "financial_entries_category_business_date_idx")
@@ -1065,10 +1071,120 @@ model DailyClosing {
 
   closedBy   User?                   @relation("DailyClosingActor", fields: [closedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reopenings DailyClosingReopening[]
+  treasuryOpening TreasuryEvent?
 
   @@unique([closedByUserId, idempotencyKeyHash], map: "daily_closings_actor_idempotency_key")
   @@index([status, businessDate], map: "daily_closings_status_business_date_idx")
   @@map("daily_closings")
+}
+
+enum TreasuryCurrency {
+  NIO
+  USD
+
+  @@map("treasury_currency")
+}
+
+enum TreasuryAccountKind {
+  CASH
+  BANK
+  CARD
+  PARTNER_RECEIVABLE
+
+  @@map("treasury_account_kind")
+}
+
+enum TreasuryEventKind {
+  ACCOUNT_CREATED
+  OPENING
+  TRANSFER
+  CARD_PAYMENT
+  CARD_EXPENSE
+  CARD_PURCHASE
+  CARD_FEE
+  CARD_CREDIT
+  PERSONAL_CHARGE
+  PARTNER_REIMBURSEMENT
+  FINANCE_ENTRY
+  SALE_RECEIPT
+  ADJUSTMENT
+  ADJUSTMENT_REQUEST
+  REFERENCE_RATE
+
+  @@map("treasury_event_kind")
+}
+
+model TreasuryAccount {
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String              @unique @db.VarChar(100)
+  kind         TreasuryAccountKind
+  holderUserId String?             @map("holder_user_id") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  holder       User?               @relation("TreasuryAccountHolder", fields: [holderUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pockets      TreasuryPocket[]
+
+  @@map("treasury_accounts")
+}
+
+model TreasuryPocket {
+  id          String            @id @default(uuid()) @db.Uuid
+  accountId   String            @map("account_id") @db.Uuid
+  currency    TreasuryCurrency
+  account     TreasuryAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postings    TreasuryPosting[]
+  adjustments TreasuryEvent[]   @relation("TreasuryAdjustmentPocket")
+
+  @@unique([accountId, currency])
+  @@map("treasury_pockets")
+}
+
+model TreasuryEvent {
+  id                    String            @id @default(uuid()) @db.Uuid
+  kind                  TreasuryEventKind
+  occurredAt            DateTime          @map("occurred_at") @db.Timestamptz(6)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  actorUserId           String            @map("actor_user_id") @db.Uuid
+  keyHash               String            @map("key_hash") @db.Char(64)
+  requestHash           String            @map("request_hash") @db.Char(64)
+  note                  String            @db.VarChar(400)
+  closingId             String?           @unique @map("closing_id") @db.Uuid
+  financialEntryId      String?           @unique @map("financial_entry_id") @db.Uuid
+  categoryId            String?           @map("category_id") @db.Uuid
+  salePaymentId         String?           @unique @map("sale_payment_id") @db.Uuid
+  sourceEventId         String?           @map("source_event_id") @db.Uuid
+  adjustmentPocketId    String?           @map("adjustment_pocket_id") @db.Uuid
+  adjustmentAmount      Decimal?          @map("adjustment_amount") @db.Decimal(18, 2)
+  referenceRate         Decimal?          @map("reference_rate") @db.Decimal(26, 12)
+  resultNio             Decimal?          @map("result_nio") @db.Decimal(18, 2)
+  exchangeDifferenceNio Decimal?          @map("exchange_difference_nio") @db.Decimal(18, 2)
+  actor                 User              @relation("TreasuryEventActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closing               DailyClosing?     @relation(fields: [closingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  financialEntry        FinancialEntry?   @relation(fields: [financialEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category              FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  salePayment           SalePayment?      @relation(fields: [salePaymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceEvent           TreasuryEvent?    @relation("TreasuryEventSource", fields: [sourceEventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  derivedEvents         TreasuryEvent[]   @relation("TreasuryEventSource")
+  adjustmentPocket      TreasuryPocket?   @relation("TreasuryAdjustmentPocket", fields: [adjustmentPocketId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postings              TreasuryPosting[]
+
+  @@unique([actorUserId, keyHash])
+  @@index([kind, occurredAt])
+  @@index([sourceEventId])
+  @@map("treasury_events")
+}
+
+model TreasuryPosting {
+  id       String         @id @default(uuid()) @db.Uuid
+  eventId  String         @map("event_id") @db.Uuid
+  pocketId String         @map("pocket_id") @db.Uuid
+  amount   Decimal        @db.Decimal(18, 2)
+  bookNio  Decimal?       @map("book_nio") @db.Decimal(18, 2)
+  event    TreasuryEvent  @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pocket   TreasuryPocket @relation(fields: [pocketId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([eventId, pocketId])
+  @@index([pocketId])
+  @@map("treasury_postings")
 }
 
 model DailyClosingReopening {
