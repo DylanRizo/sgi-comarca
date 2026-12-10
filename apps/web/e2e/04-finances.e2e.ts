@@ -380,7 +380,12 @@ test.describe('FASE 8C finances and closings UI flows', () => {
     page,
     request,
   }) => {
-    const businessDate = '2026-09-21';
+    const businessDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Managua',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
     await activateAndLogin(request, page);
 
     await page.goto('/closings');
@@ -418,7 +423,14 @@ test.describe('FASE 8C finances and closings UI flows', () => {
       page.getByRole('button', { name: 'Confirmar reapertura' }),
     ).toBeDisabled();
     await page.getByLabel('Motivo').fill('Conteo corregido tras arqueo');
-    await page.getByRole('button', { name: 'Confirmar reapertura' }).click();
+    const [reopening] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.request().method() === 'POST' &&
+          /\/api\/v1\/closings\/[^/]+\/reopen$/u.test(response.url()),
+      ),
+      page.getByRole('button', { name: 'Confirmar reapertura' }).click(),
+    ]);
+    expect(reopening.ok()).toBe(true);
 
     await expect(page.getByText('Reabierto', { exact: true })).toBeVisible();
     await expect(page.getByText('Conteo corregido tras arqueo')).toBeVisible();
@@ -428,6 +440,20 @@ test.describe('FASE 8C finances and closings UI flows', () => {
     await expect(
       page.getByRole('button', { name: 'Reabrir cierre' }),
     ).toHaveCount(0);
+  });
+
+  test('shows both treasury balances and the pending opening to Finance', async ({
+    page,
+    request,
+  }) => {
+    await activateAndLogin(request, page);
+    await page.getByRole('link', { name: 'Tesorería', exact: true }).click();
+    await expect(page).toHaveURL('/finances/treasury');
+    await expect(page.getByRole('heading', { name: 'Tesorería' })).toBeVisible();
+    const balances = page.getByRole('region', { name: 'Saldos consolidados' });
+    await expect(balances).toContainText('Dinero disponible');
+    await expect(balances).toContainText('Dinero libre');
+    await expect(page.getByText('La apertura está pendiente.')).toBeVisible();
   });
 
   test('hides finances entirely from a user denied finances.read', async ({
