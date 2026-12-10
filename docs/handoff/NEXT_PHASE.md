@@ -1,17 +1,25 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-09.
+Updated: 2026-12-10.
 
-## Tesorería T1 — liberación del piloto pendiente
+## Tesorería T1 — apertura operativa pendiente
 
-El [PR borrador #27](https://github.com/DylanRizo/sgi-comarca/pull/27) implementa
-[ADR-025](../decisions/ADR-025-treasury.md) y pasó la validación técnica en GitHub.
-Para liberar T1, revisar los casos del ADR, confirmar el destino de staging,
-verificar un checkpoint recuperable en Neon y ejecutar la migración,
-la actualización de permisos y el despliegue con el gate autorizado.
-Las asignaciones de aprobadores y la primera apertura requieren sus gates
-operativos. La apertura usa la hora del cierre acordado en Managua. La
-conciliación y el motorizado corresponden a T2.
+El [PR #27](https://github.com/DylanRizo/sgi-comarca/pull/27) y su
+[promoción #28](https://github.com/DylanRizo/sgi-comarca/pull/28) están fusionados
+y T1 está desplegada en API/web. El gate autorizado completó la restauración
+del respaldo privado, la migración y el catálogo de 31 permisos. Consulte la
+[evidencia](../deployment/treasury-t1-pilot.md) y revalide el entorno antes de
+otra mutación.
+
+1. Completar la revisión visual autenticada de la pantalla publicada.
+2. Acordar y autorizar los aprobadores independientes de ajustes.
+3. Definir las cuentas, el cierre de corte y los saldos reales; autorizar la
+   primera apertura y verificar su evidencia. La apertura usa la hora del cierre
+   acordado en Managua.
+4. Retomar T2: conciliación por cuenta y excepción del motorizado.
+
+No se crearon cuentas ni saldos de ejemplo en staging. Las asignaciones de
+aprobadores y la primera apertura conservan sus gates operativos separados.
 
 ## Marketplace remote schedule — pending release
 

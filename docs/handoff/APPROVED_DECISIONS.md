@@ -154,6 +154,11 @@ DEC-022, DEC-023, DEC-024 and DEC-025.
   already exists. General cash-basis reconciliation requires its own decision
   after the pilot. ADR-025 also records the opening cut, the approval threshold,
   the exchange-rate replacement rule and the estimated freight policy for T3.
+  On 2026-12-10 the owner explicitly authorized and completed the T1 staging
+  release with a privately retained full backup verified by restoration, the
+  additive migration, the 31-permission catalog and API/web deployment. Direct
+  approver assignments and the first real opening retain separate gates. See
+  [release evidence](../deployment/treasury-t1-pilot.md).
 
 See [ADR-009](../decisions/ADR-009-sales-pricing-cost.md) for DEC-014/DEC-015
 and the operational pricing boundary.
@@ -169,7 +174,9 @@ and the operational pricing boundary.
   `users.status.manage`, plus ADR-023's delegable catalog capability
   `products.specifications.manage`; it is not a superuser or bypass.
 - `FINANCE` grants `finances.read`, `finances.manual.create`, `closings.read`,
-  `closings.create`, `closings.reopen`, and `inventory.valuation.manage`.
+  `closings.create`, `closings.reopen`, `inventory.valuation.manage`,
+  `treasury.read`, and `treasury.manage`. Treasury adjustment approval is a
+  separate direct permission; T1 deployment did not assign it to any person.
 - `INVENTORY_MANAGER` grants `products.manage`, `stock-receipts.create`,
   `inventory.adjust`, `inventory.read`, `inventory.audit.create`,
   `transfers.create`, `reports.read`, and `analytics.read`.
