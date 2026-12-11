@@ -40,18 +40,27 @@ const actions = [
 export function OperationLinks() {
   const { state } = useAuth();
   if (state.kind !== 'authenticated') return null;
+  const visibleActions = actions.filter(({ permission }) =>
+    state.session.permissions.includes(permission),
+  );
+  if (visibleActions.length === 0) return null;
+
   return (
-    <div className="operation-toolbar" aria-label="Acciones rápidas">
-      {actions
-        .filter((action) =>
-          state.session.permissions.includes(action.permission),
-        )
-        .map(({ label, href, Icon }) => (
+    <section
+      aria-labelledby="operation-actions-title"
+      className="detail-section"
+    >
+      <div className="section-heading">
+        <h2 id="operation-actions-title">Acciones rápidas</h2>
+      </div>
+      <div className="operation-toolbar overview-actions">
+        {visibleActions.map(({ label, href, Icon }) => (
           <Link className="secondary-link" key={href} href={href as Route}>
             <Icon size={18} aria-hidden="true" />
             {label}
           </Link>
         ))}
-    </div>
+      </div>
+    </section>
   );
 }

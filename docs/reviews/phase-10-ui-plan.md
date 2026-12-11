@@ -218,3 +218,25 @@ teléfono, incluido el diálogo de ajuste.
    aceptación visual» según el roadmap;
 3. pulido: a 1440px la navegación envuelve dejando `Analytics` sola en la
    segunda fila. Es correcto y descubrible, pero desbalanceado.
+
+### Actualización visual de navegación e Inicio
+
+La barra lateral agrupa los destinos sobre una superficie neutra. El grupo de
+cuenta y apariencia permanece visible cuando se desplazan los enlaces. Por
+debajo de 1024 px, el encabezado usa el menú desplegable con controles táctiles.
+
+Inicio presenta los indicadores de inventario en un panel, seguido por los
+accesos rápidos, las alertas de reposición y el trabajo pendiente. Los modos
+claro y oscuro usan los tokens de SGI La Comarca. La referencia para bordes,
+densidad y jerarquía fue la [consola de Neon](https://screenrove.com/neon).
+
+La revisión local parte de la versión de `main` que incluye Tesorería T1.
+Pasaron lint, comprobación de tipos, build, 442 pruebas unitarias y 423 de
+integración contra PostgreSQL local. En Playwright, la compilación de
+producción pasó 63 pruebas de autenticación, inventario, ventas, finanzas,
+Analytics, navegación y teclado. La prueba del menú desplegable se omite en
+escritorio por diseño. La comprobación de vendedor tras confirmar una entrega
+usa el panel de la pestaña Vendedores vigente en Analytics.
+
+El propietario aprobó la propuesta visual para su integración local. La
+publicación del cambio sigue pendiente.

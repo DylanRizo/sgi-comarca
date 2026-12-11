@@ -182,22 +182,24 @@ input[type='radio'] {
 
 .theme-control {
   display: grid;
-  gap: 0.35rem;
-  color: var(--brand-ink);
-  font-size: 0.85rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-soft);
+  font-size: 0.78rem;
 }
+
 .theme-control select {
-  min-height: 2.75rem;
-  /* The longest option, "Del dispositivo", clipped inside an 80px box at
-     375px wide. The control keeps its own text readable before it shrinks. */
-  min-width: 9rem;
-  background: var(--brand-canvas);
-  color: var(--brand-ink);
-  border: 1px solid var(--brand-muted);
-  border-radius: var(--radius-sm);
-  padding: 0.4rem;
   width: 100%;
+  min-width: 0;
+  min-height: var(--control-touch-size);
+  padding: 0.35rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
 }
+
 .check-field-status {
   margin: 0;
   color: var(--muted);
@@ -898,124 +900,130 @@ a {
   z-index: 10;
   top: 0;
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
   align-items: center;
-  padding: 0.85rem clamp(1rem, 4vw, 3rem);
-  background: var(--brand-canvas);
-  box-shadow: 0 0.35rem 1.4rem rgb(8 35 24 / 18%);
-  color: var(--brand-ink);
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .brand-link {
-  display: grid;
-  color: var(--brand-ink);
+  display: flex;
+  min-width: 0;
+  gap: 0.65rem;
+  align-items: center;
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
-  letter-spacing: -0.01em;
 }
 
-.brand-link span {
+.brand-mark {
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--brand-canvas);
   color: var(--brand-ink);
-  font-size: 1.02rem;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
 }
 
-.brand-link small {
-  margin-top: 0.18rem;
-  color: var(--brand-muted);
+.brand-name {
+  overflow: hidden;
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application-nav {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-height: 0;
+  margin-inline: -0.25rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.navigation-group {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.navigation-group > p {
+  margin: 0 0 0.2rem;
+  padding: 0 0.65rem;
+  color: var(--muted);
   font-size: 0.68rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.075em;
   text-transform: uppercase;
 }
 
-/*
- * FASE 10A. The nav wraps instead of scrolling horizontally. With ten
- * destinations the previous `overflow-x: auto` strip pushed Analytics out of
- * sight even on a 1440px desktop, with no affordance saying more existed;
- * wrapping keeps every destination discoverable at any width.
- */
-.application-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem;
-}
-
-.navigation-group {
-  display: contents;
-}
-
-.navigation-group > p {
-  display: none;
-}
-
-/*
- * The toggle only exists below the breakpoint, where the wrapped list would
- * otherwise consume most of a phone screen. Desktop shows the nav outright and
- * never renders this control, so its collapsed state cannot strand a link.
- */
 .nav-toggle {
   display: none;
   min-height: var(--control-touch-size);
   gap: 0.4rem;
   align-items: center;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--brand-muted) 55%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--brand-ink) 8%, transparent);
-  color: var(--brand-ink);
-  font-size: 0.94rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .nav-toggle:hover {
-  background: color-mix(in srgb, var(--brand-ink) 15%, transparent);
+  background: var(--accent-soft);
 }
 
 .application-nav a {
-  position: relative;
   display: flex;
   min-height: var(--control-touch-size);
-  gap: 0.4rem;
+  gap: 0.55rem;
   align-items: center;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
-  color: var(--brand-muted);
-  font-size: 0.94rem;
-  font-weight: 600;
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 0.87rem;
+  font-weight: 550;
   text-decoration: none;
-  white-space: nowrap;
 }
 
-/*
- * FASE 10A. Icons are decorative and inherit the link colour, so the active
- * and hover states below need no separate icon rule. `flex-shrink` keeps the
- * glyph intact while the label truncates on a narrow viewport.
- */
 .nav-icon {
   flex-shrink: 0;
   color: currentcolor;
 }
 
 .application-nav a:hover {
-  background: color-mix(in srgb, var(--brand-ink) 10%, transparent);
-  color: var(--brand-ink);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .application-nav a[aria-current='page'] {
-  background: var(--brand-ink);
-  color: var(--brand-canvas);
-  box-shadow: 0 0.25rem 0.8rem rgb(3 24 15 / 20%);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 700;
 }
 
 .application-user {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.application-user-actions {
   display: flex;
-  /* Below about 380px the identity, account link, appearance control and
-     logout button squeezed each other instead of using a second line. */
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.35rem 0.55rem;
   align-items: center;
   justify-content: space-between;
 }
@@ -1030,11 +1038,10 @@ a {
 .application-user-identity > span:last-child {
   display: grid;
   overflow: hidden;
-  color: var(--brand-ink);
 }
 
 .application-user-identity small {
-  color: var(--brand-muted);
+  color: var(--muted);
   font-size: 0.68rem;
   font-weight: 650;
   letter-spacing: 0.055em;
@@ -1054,29 +1061,37 @@ a {
   height: 2.15rem;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--brand-muted) 45%, transparent);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--brand-ink) 11%, transparent);
-  color: var(--brand-ink);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
   font-size: 0.84rem;
   font-weight: 750;
 }
 
-.application-user .secondary-button {
-  min-height: 2.25rem;
-  padding: 0.45rem 0.8rem;
-  border-color: color-mix(in srgb, var(--brand-muted) 55%, transparent);
-  background: transparent;
-  color: var(--brand-ink);
+.application-user .account-link {
+  display: inline-flex;
+  min-height: var(--control-touch-size);
+  align-items: center;
+  color: var(--accent-strong);
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
 }
 
-.application-user .secondary-button:hover:not(:disabled) {
-  border-color: var(--brand-muted);
-  background: color-mix(in srgb, var(--brand-ink) 10%, transparent);
+.application-user .account-link:hover {
+  text-decoration: underline;
+}
+
+.application-user .secondary-button {
+  min-height: var(--control-touch-size);
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
 }
 
 .application-content {
   width: min(100%, 90rem);
+  min-width: 0;
   margin: 0 auto;
   padding: clamp(1rem, 3vw, 2.5rem);
 }
@@ -2116,6 +2131,105 @@ a {
   color: var(--accent-strong);
 }
 
+/* The operational overview shares the app tokens and keeps its own density. */
+.overview-page .page-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.overview-page .page-heading h1 {
+  max-width: 100%;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.overview-page .section-heading h2 {
+  font-size: 1.05rem;
+  letter-spacing: -0.015em;
+}
+
+.overview-page .section-heading::after {
+  content: none;
+}
+
+.overview-page .detail-section {
+  gap: 0.7rem;
+}
+
+.overview-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.overview-metrics .kpi-card {
+  min-width: 0;
+  flex: 1 1 9rem;
+  align-content: start;
+  padding: clamp(0.85rem, 1.5vw, 1.2rem);
+  border-radius: 0;
+}
+
+.overview-metrics .kpi-card,
+.overview-metrics .kpi-card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.overview-metrics .kpi-card > svg {
+  margin-bottom: 0.25rem;
+  color: var(--accent-strong);
+}
+
+.overview-metrics .kpi-label {
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.overview-metrics .kpi-value {
+  font-size: clamp(1.35rem, 14cqi, 1.95rem);
+}
+
+.overview-metrics .kpi-note {
+  font-size: 0.76rem;
+}
+
+.overview-actions {
+  gap: 0.55rem;
+  padding: 0;
+}
+
+.overview-actions .secondary-link {
+  margin-top: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+
+.overview-page .work-panel {
+  min-width: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.overview-page .work-panel h3 {
+  margin-bottom: 0.4rem;
+  font-size: 0.94rem;
+}
+
+.overview-page .work-panel p {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 /* Inline SVG charts. Sized by the container, coloured by the theme tokens. */
 .chart-figure {
   display: block;
@@ -2880,14 +2994,6 @@ a {
     flex-direction: row;
   }
 
-  .application-header {
-    grid-template-columns: auto 1fr auto;
-  }
-
-  .application-user {
-    justify-content: flex-end;
-  }
-
   .page-heading {
     flex-direction: row;
     align-items: center;
@@ -3110,115 +3216,34 @@ a {
   }
 }
 
-/*
- * FASE 10A revision. The collapsed top bar now reaches all the way to the
- * sidebar breakpoint. A sidebar needs width to earn its place: at 768px it ate
- * a quarter of the viewport and pushed the tables into horizontal overflow, so
- * below 64rem the nav collapses behind the toggle and content keeps the full
- * width. Table card presentation stays on its own 48rem breakpoint, because
- * that is about column count, not about the navigation.
- */
 @media (max-width: 63.99rem) {
   .application-header {
-    grid-template-areas: 'brand toggle' 'nav nav' 'user user';
-    grid-template-columns: 1fr auto;
-    gap: 0.75rem;
-  }
-
-  .brand-link {
-    grid-area: brand;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .nav-toggle {
     display: flex;
-    grid-area: toggle;
   }
 
-  .application-nav {
-    grid-area: nav;
-    flex-direction: column;
-    /* The base rule wraps, which in a column container means overflowing into
-       fresh columns instead of growing: on a phone the groups landed on top of
-       each other, with a heading printed over the links of another group. */
-    flex-wrap: nowrap;
-  }
-
-  /* An open menu is a panel exactly the size of the visible screen: brand and
-     toggle on top, the session block (account, appearance, logout) pinned to
-     the bottom, and only the destinations scrolling in between.
-
-     The header used to stay sticky and simply grow. Capping the nav at
-     `100dvh - 9rem` left the session block below the fold whenever it was
-     taller than the remaining 9rem, which it always is, and a sticky header
-     taller than the viewport cannot be scrolled into view: the appearance
-     control and logout were unreachable on phones. `inset: 0` is used instead
-     of a `100vh` height because older mobile browsers count the area behind
-     their toolbars in `vh`, which would hide the bottom of the panel again. */
+  /* Only the destinations scroll inside the open mobile menu. */
   .application-header[data-menu-open='true'] {
     position: fixed;
     inset: 0;
     grid-template-rows: auto minmax(0, 1fr) auto;
     align-items: stretch;
-    /* Fallback for screens too short even for the brand and session rows. */
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  .application-header[data-menu-open='true'] .application-nav {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .application-header[data-menu-open='true'] .brand-link,
-  .application-header[data-menu-open='true'] .nav-toggle {
-    align-self: center;
-  }
-
-  .navigation-group {
-    display: grid;
-    gap: 0.15rem;
-  }
-
-  .navigation-group > p {
-    display: block;
-    margin: 0.8rem 0 0.15rem;
-    color: var(--brand-muted);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .application-nav[data-open='false'] {
-    display: none;
-  }
-
+  .application-nav,
   .application-user {
-    grid-area: user;
-    flex-direction: column;
-    align-items: stretch;
-    flex-wrap: nowrap;
-    gap: 0.65rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid
-      color-mix(in srgb, var(--brand-muted) 30%, transparent);
+    grid-column: 1 / -1;
   }
 
-  /* Closed, the header is just the brand and the toggle: two rows of session
-     controls used to sit above every page and crowd it. */
+  .application-nav[data-open='false'],
   .application-user[data-open='false'] {
     display: none;
-  }
-
-  .application-user .account-link {
-    padding: 0.35rem 0;
-  }
-
-  .theme-control {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 0.6rem;
   }
 }
 
@@ -3329,76 +3354,29 @@ a {
   }
 }
 
-/*
- * FASE 10A revision. From the breakpoint up the shell becomes a left sidebar
- * instead of a top bar. Ten destinations never fitted one horizontal row: they
- * first scrolled out of sight, then wrapped onto two rows, and neither reads
- * well. A vertical column gives each destination a full-width target, puts the
- * icons to work as a scan column, and returns the whole page width to content.
- * This is the "sidebar adaptable" the FASE 10 runbook asked for.
- *
- * Declared last so it wins over the three-column header at 40rem. Below the
- * breakpoint nothing here applies and the collapsed top bar with its toggle
- * stays exactly as it is.
- */
 @media (min-width: 64rem) {
   .application-shell {
     display: grid;
-    grid-template-columns: clamp(12.5rem, 17vw, 15.5rem) 1fr;
+    grid-template-columns: 14rem minmax(0, 1fr);
     align-items: start;
   }
 
   .application-header {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    /* Sticky and full height so the nav stays put while content scrolls; it
-       scrolls internally if the destinations ever outgrow the viewport. */
-    height: 100vh;
-    padding: 1.25rem 0.9rem;
-    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: stretch;
+    height: 100dvh;
+    padding: 1rem 0.85rem;
+    border-right: 1px solid var(--border);
     border-bottom: 0;
-    box-shadow: 0.45rem 0 1.8rem rgb(8 35 24 / 14%);
+    overflow-y: auto;
   }
 
-  .application-nav {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
-  }
-
-  .navigation-group {
-    display: grid;
-    gap: 0.15rem;
-    padding-top: 0.85rem;
-    margin-top: 0.45rem;
-    border-top: 1px solid
-      color-mix(in srgb, var(--brand-muted) 18%, transparent);
-  }
-
-  .navigation-group > p {
-    display: block;
-    margin: 0 0 0.25rem 0.7rem;
-    color: var(--brand-muted);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .application-nav a {
-    justify-content: flex-start;
-  }
-
-  /* Pinned to the foot of the column, away from the destinations. */
-  .application-user {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.6rem;
-    margin-top: auto;
-    padding-top: 1rem;
-    border-top: 1px solid
-      color-mix(in srgb, var(--brand-muted) 35%, transparent);
+  .application-nav a,
+  .application-user .account-link,
+  .application-user .secondary-button,
+  .theme-control select {
+    min-height: 2.25rem;
   }
 }
 
