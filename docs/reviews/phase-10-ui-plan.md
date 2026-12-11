@@ -238,5 +238,24 @@ Analytics, navegación y teclado. La prueba del menú desplegable se omite en
 escritorio por diseño. La comprobación de vendedor tras confirmar una entrega
 usa el panel de la pestaña Vendedores vigente en Analytics.
 
-El propietario aprobó la propuesta visual para su integración local. La
-publicación del cambio sigue pendiente.
+El propietario aprobó la propuesta y se publicó en el piloto mediante el
+[PR de promoción #31](https://github.com/DylanRizo/sgi-comarca/pull/31).
+
+### Extensión del diseño al contenido de los módulos
+
+Las pantallas privadas comparten la jerarquía de Inicio en encabezados, acciones,
+filtros, tablas y estados vacíos. Los totales y las fichas de resumen comparten
+un panel dividido que se adapta al ancho disponible. Análisis y Bot Marketplace
+conservan sus controles y usan la misma tipografía y bordes.
+
+Tesorería presenta las cuentas, la apertura y los movimientos en paneles con
+controles etiquetados. Las filas de sus tablas muestran cada etiqueta junto a su
+valor en móvil. La suite responsive cubre también Tesorería, Cierres,
+Configuración, Integraciones, Bot Marketplace y Cuenta.
+
+La compilación local pasó lint, tipos, pruebas unitarias y 423 pruebas de
+integración con PostgreSQL desechable. La corrida final de Playwright pasó
+79 pruebas. El caso del menú desplegable se omite en escritorio por diseño.
+Las 21 rutas de la suite responsive pasaron en escritorio, tablet y móvil.
+La prueba de Tesorería identifica el título principal durante la carga y
+comprueba los saldos una vez lista la vista.
