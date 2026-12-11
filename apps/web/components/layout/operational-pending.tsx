@@ -50,8 +50,10 @@ export function OperationalPending() {
   }, [canSales, canCounts, retry]);
   if (!canSales && !canCounts) return null;
   return (
-    <section className="detail-section">
-      <h2>Trabajo pendiente</h2>
+    <section aria-labelledby="pending-work-title" className="detail-section">
+      <div className="section-heading">
+        <h2 id="pending-work-title">Trabajo pendiente</h2>
+      </div>
       {error ? (
         <p role="alert">
           No fue posible consultar los pendientes.{' '}

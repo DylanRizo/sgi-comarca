@@ -10,6 +10,7 @@ import {
   FileText,
   House,
   KeyRound,
+  Layers3,
   Menu,
   Package,
   Settings,
@@ -191,8 +192,10 @@ export function AuthenticatedShell({
         data-menu-open={menuOpen ? 'true' : 'false'}
       >
         <Link className="brand-link" href={'/app' as Route}>
-          <span>SGI La Comarca</span>
-          <small>Gestión operativa</small>
+          <span aria-hidden="true" className="brand-mark">
+            <Layers3 size={20} />
+          </span>
+          <span className="brand-name">SGI La Comarca</span>
         </Link>
         <button
           aria-controls="primary-navigation"
@@ -288,11 +291,13 @@ export function AuthenticatedShell({
               <strong>{state.session.displayName}</strong>
             </span>
           </div>
-          <Link className="account-link" href={'/account' as Route}>
-            Mi cuenta
-          </Link>
           <ThemeControl userId={state.session.userId} />
-          <LogoutButton />
+          <div className="application-user-actions">
+            <Link className="account-link" href={'/account' as Route}>
+              Mi cuenta
+            </Link>
+            <LogoutButton />
+          </div>
         </div>
       </header>
       <div className="application-content">{children}</div>

@@ -1,8 +1,8 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-09.
+Updated: 2026-12-10.
 
-## Tesorería T1 — candidato validado para revisión
+## Tesorería T1 — liberada en staging
 
 El módulo T1 de [ADR-025](../decisions/ADR-025-treasury.md) incorpora la
 migración aditiva, las cuentas por moneda, los saldos de apertura vinculados a
@@ -13,10 +13,12 @@ identificador original. La vista indica cuántos recibos y asientos esperan
 vinculación. Las compras con tarjeta quedan registradas para su
 vinculación con inventario en T3.
 
-El manifiesto da \`treasury.read\` y \`treasury.manage\` al rol FINANCE.
-\`treasury.adjustments.approve\` es un permiso de asignación directa en el
-piloto. La aplicación de la migración, la actualización del catálogo de
-permisos y las asignaciones operativas en staging requieren gates explícitos.
+El manifiesto da `treasury.read` y `treasury.manage` al rol FINANCE.
+`treasury.adjustments.approve` es un permiso de asignación directa en el
+piloto. El propietario autorizó la migración y la actualización del catálogo:
+staging tiene 17 migraciones completas y 31 permisos. Las asignaciones de
+aprobadores y la primera apertura siguen pendientes de sus gates operativos.
+No se crearon cuentas, aperturas ni movimientos reales de Tesorería.
 La conciliación por cuenta y la excepción del motorizado pertenecen a T2.
 
 La liquidación parcial de deuda USD distribuye el valor en libros pendiente
@@ -24,14 +26,17 @@ en proporción al principal liquidado y conserva el remanente para el último
 pago. La apertura USD usa una base en NIO documentada por Finanzas. El saldo
 de tarjeta y su diferencial conservan evidencia por moneda e importe.
 
-El [PR borrador #27](https://github.com/DylanRizo/sgi-comarca/pull/27) contiene
-el candidato. La [validación en GitHub Actions](https://github.com/DylanRizo/sgi-comarca/actions/runs/48483273188)
-aplicó las 17 migraciones en PostgreSQL aislado y completó lint, tipos,
-442 pruebas unitarias, 423 de integración, build y 12 pruebas Playwright de
-Finanzas. Entre las comprobaciones quedaron el pago en NIO que conserva
-C$6,000 de dinero libre, el diferencial de C$18 en un pago USD, la aprobación
-independiente y la vista de saldos desde el menú. La liberación en Render queda
-pendiente del gate operativo de staging.
+El [PR #27](https://github.com/DylanRizo/sgi-comarca/pull/27) y la
+[promoción #28](https://github.com/DylanRizo/sgi-comarca/pull/28) están fusionados.
+API y web sirven `e8d7dc8f5614f0663d0fae65c29f0c6abeebe0df`, cuyo árbol coincide
+con el candidato validado. El [CI de la promoción](https://github.com/DylanRizo/sgi-comarca/actions/runs/48585908693)
+pasó lint, tipos, 442 pruebas unitarias, 423 de integración PostgreSQL y build.
+Las [12 pruebas Playwright de Finanzas](https://github.com/DylanRizo/sgi-comarca/actions/runs/48483273188)
+pasaron sobre el mismo código funcional. Se verificaron la restauración del
+respaldo privado, la preservación de los datos de negocio, los estados `live`
+y las respuestas HTTP. La comprobación visual autenticada del entorno publicado
+sigue pendiente por un fallo de inicialización de la herramienta de navegador.
+Véase la [evidencia de liberación](../deployment/treasury-t1-pilot.md).
 
 ## Marketplace remote schedule — implemented locally, 2026-11-18
 
