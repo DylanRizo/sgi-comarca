@@ -425,7 +425,8 @@ test.describe('FASE 8C finances and closings UI flows', () => {
     await page.getByLabel('Motivo').fill('Conteo corregido tras arqueo');
     const [reopening] = await Promise.all([
       page.waitForResponse(
-        (response) => response.request().method() === 'POST' &&
+        (response) =>
+          response.request().method() === 'POST' &&
           /\/api\/v1\/closings\/[^/]+\/reopen$/u.test(response.url()),
       ),
       page.getByRole('button', { name: 'Confirmar reapertura' }).click(),
@@ -449,7 +450,9 @@ test.describe('FASE 8C finances and closings UI flows', () => {
     await activateAndLogin(request, page);
     await page.getByRole('link', { name: 'Tesorería', exact: true }).click();
     await expect(page).toHaveURL('/finances/treasury');
-    await expect(page.getByRole('heading', { name: 'Tesorería' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Tesorería', exact: true }),
+    ).toBeVisible();
     const balances = page.getByRole('region', { name: 'Saldos consolidados' });
     await expect(balances).toContainText('Dinero disponible');
     await expect(balances).toContainText('Dinero libre');

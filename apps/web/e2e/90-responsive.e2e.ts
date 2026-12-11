@@ -21,15 +21,25 @@ const database = new AuthenticationDatabase();
 const routes = [
   '/app',
   '/products',
+  '/products/new',
+  '/products/import',
   '/inventory',
   '/inventory/movements',
+  '/inventory/receipts',
   '/inventory/receipts/new',
   '/inventory/adjustments/new',
   '/inventory/counts',
+  '/inventory/valuations',
   '/sales',
   '/finances',
+  '/finances/treasury',
+  '/closings',
   '/reports',
   '/analytics',
+  '/settings',
+  '/settings/integrations',
+  '/settings/marketplace-bot',
+  '/account',
 ] as const;
 
 // Below this width the shell collapses its navigation behind the toggle and
@@ -78,6 +88,7 @@ test.describe('FASE 10C responsive and navigation gate', () => {
     page,
     request,
   }) => {
+    test.setTimeout(120_000);
     await activateAndLogin(request, page);
     for (const route of routes) {
       await page.goto(route);
