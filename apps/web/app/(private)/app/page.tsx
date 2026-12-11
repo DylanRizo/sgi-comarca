@@ -1,6 +1,13 @@
 'use client';
 
 import type { InventoryAnalytics } from '@sgi/contracts';
+import {
+  ChartNoAxesColumn,
+  ListChecks,
+  PackageCheck,
+  PackageX,
+  Wallet,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { analyticsApi } from '@/lib/http/analytics-api';
@@ -84,17 +91,14 @@ export default function AppPage() {
       : [];
 
   return (
-    <main className="content-page" id="main-content">
+    <main className="content-page overview-page" id="main-content">
       <section className="page-heading" aria-labelledby="welcome-title">
         <div>
           <h1 id="welcome-title">Bienvenido, {session.displayName}</h1>
-          <p>
-            Resumen operativo del inventario y accesos directos a tu trabajo.
-          </p>
+          <p>Consulta las existencias y el trabajo pendiente de La Comarca.</p>
         </div>
       </section>
 
-      <OperationLinks />
       {inventory.kind === 'ready' && inventory.data.catalogProducts === 0 ? (
         <section className="read-state">
           <h2>Empecemos con tu catálogo</h2>
@@ -120,8 +124,9 @@ export default function AppPage() {
           <div className="section-heading">
             <h2 id="stock-title">Estado del inventario</h2>
           </div>
-          <div className="kpi-grid">
+          <div className="kpi-grid overview-metrics">
             <article className="kpi-card">
+              <PackageCheck aria-hidden="true" size={18} />
               <span className="kpi-label">Productos con saldo</span>
               <span className="kpi-value">
                 {inventory.data.distinctProducts}
@@ -131,6 +136,7 @@ export default function AppPage() {
               </span>
             </article>
             <article className="kpi-card">
+              <PackageX aria-hidden="true" size={18} />
               <span className="kpi-label">Sin existencias</span>
               <span
                 className="kpi-value"
@@ -143,6 +149,7 @@ export default function AppPage() {
               <span className="kpi-note">Saldos en cero</span>
             </article>
             <article className="kpi-card">
+              <ChartNoAxesColumn aria-hidden="true" size={18} />
               <span className="kpi-label">Disponibilidad</span>
               <span className="kpi-value">
                 {inventory.data.availability === null
@@ -154,6 +161,7 @@ export default function AppPage() {
               </span>
             </article>
             <article className="kpi-card">
+              <ListChecks aria-hidden="true" size={18} />
               <span className="kpi-label">Costos por revisar</span>
               <span
                 className="kpi-value"
@@ -167,6 +175,7 @@ export default function AppPage() {
             </article>
             {inventory.data.totalValue === null ? null : (
               <article className="kpi-card">
+                <Wallet aria-hidden="true" size={18} />
                 <span className="kpi-label">Valor del inventario</span>
                 <span className="kpi-value">
                   {formatMoney(inventory.data.totalValue)}
@@ -187,6 +196,8 @@ export default function AppPage() {
           </div>
         </section>
       ) : null}
+
+      <OperationLinks />
 
       {inventory.kind === 'ready' && inventory.data.lowStock.length > 0 ? (
         <section aria-labelledby="low-stock-title" className="detail-section">

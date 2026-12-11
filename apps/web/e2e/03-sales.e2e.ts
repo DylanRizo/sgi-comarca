@@ -571,7 +571,7 @@ test.describe('FASE 7C sales UI flows', () => {
     await expect(paymentStatus).toBeVisible();
 
     await page.getByRole('link', { name: 'Análisis', exact: true }).click();
-    const sellers = page.getByRole('region', { name: 'Vendedores' });
+    const sellers = page.getByRole('tabpanel', { name: /^Vendedores \(/u });
     await expect(
       sellers.getByText('Dylan', { exact: true }).first(),
     ).toBeVisible();
