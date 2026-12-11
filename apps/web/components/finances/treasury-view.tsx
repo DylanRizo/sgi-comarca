@@ -9,15 +9,27 @@ import type {
 } from '@sgi/contracts';
 import { useEffect, useRef, useState } from 'react';
 
-import { RetryButton } from '@/components/inventory/read-state';
+import { ReadState, RetryButton } from '@/components/inventory/read-state';
 import { ApiHttpError, apiRequest } from '@/lib/http/api-client';
 import { financesApi } from '@/lib/http/finances-api';
 import { formatMoney } from '@/lib/inventory/presentation';
 import { useAuth } from '@/providers/auth-provider';
-import { accountNames, AccountForm, managuaClock, MovementForm, movementNames, OpeningForm } from './treasury-forms';
+import {
+  accountNames,
+  AccountForm,
+  managuaClock,
+  MovementForm,
+  movementNames,
+  OpeningForm,
+} from './treasury-forms';
 
 const endpoint = '/api/v1/treasury';
-const emptyChoices: TreasuryChoices = { closings: [], financeEntries: [], saleReceipts: [], cardCharges: [] };
+const emptyChoices: TreasuryChoices = {
+  closings: [],
+  financeEntries: [],
+  saleReceipts: [],
+  cardCharges: [],
+};
 
 type Screen = {
   overview: TreasuryOverview;
@@ -28,23 +40,58 @@ type Screen = {
 type Command = { path: string; key: string; body?: unknown };
 
 function EventList({ events }: Readonly<{ events: TreasuryEventView[] }>) {
-  if (!events.length) return <p>Todavía no hay movimientos.</p>;
+  if (!events.length) {
+    return <p className="treasury-note">Todavía no hay movimientos.</p>;
+  }
   return (
     <div className="data-table-wrap">
       <table className="data-table">
-        <thead><tr><th scope="col">Fecha en Managua</th><th scope="col">Movimiento</th><th scope="col">Cuentas</th><th scope="col">Resultado NIO</th></tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">Fecha en Managua</th>
+            <th scope="col">Movimiento</th>
+            <th scope="col">Cuentas</th>
+            <th scope="col" data-numeric="true">
+              Resultado NIO
+            </th>
+          </tr>
+        </thead>
         <tbody>
           {events.map((event) => (
             <tr key={event.id}>
-              <td>{managuaClock.format(new Date(event.occurredAt))}</td>
-              <td><strong>{movementNames[event.kind]}</strong><br />{event.note}<br />{event.actorName}</td>
-              <td>{event.postings.map((posting) => (
-                <div key={posting.accountName + posting.currency}>{posting.accountName} · {posting.currency} {posting.amount}</div>
-              ))}</td>
-              <td>{event.resultNio === null ? '—' : formatMoney(event.resultNio)}
-                {event.exchangeDifferenceNio === null ? null : (
-                  <div>Diferencial cambiario {formatMoney(event.exchangeDifferenceNio)}</div>
-                )}</td>
+              <td data-label="Fecha en Managua">
+                {managuaClock.format(new Date(event.occurredAt))}
+              </td>
+              <td data-label="Movimiento">
+                <div>
+                  <strong>{movementNames[event.kind]}</strong>
+                  <div>{event.note}</div>
+                  <div className="treasury-note">{event.actorName}</div>
+                </div>
+              </td>
+              <td data-label="Cuentas">
+                <div>
+                  {event.postings.map((posting) => (
+                    <div key={posting.accountName + posting.currency}>
+                      {posting.accountName} · {posting.currency}{' '}
+                      {posting.amount}
+                    </div>
+                  ))}
+                </div>
+              </td>
+              <td data-label="Resultado NIO" data-numeric="true">
+                <div>
+                  {event.resultNio === null
+                    ? '—'
+                    : formatMoney(event.resultNio)}
+                  {event.exchangeDifferenceNio === null ? null : (
+                    <div className="treasury-note">
+                      Diferencial cambiario{' '}
+                      {formatMoney(event.exchangeDifferenceNio)}
+                    </div>
+                  )}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -55,7 +102,8 @@ function EventList({ events }: Readonly<{ events: TreasuryEventView[] }>) {
 
 export function TreasuryView() {
   const { state, getCsrfToken } = useAuth();
-  const permissions = state.kind === 'authenticated' ? state.session.permissions : [];
+  const permissions =
+    state.kind === 'authenticated' ? state.session.permissions : [];
   const canRead = permissions.includes('treasury.read');
   const canManage = permissions.includes('treasury.manage');
   const canApprove = permissions.includes('treasury.adjustments.approve');
@@ -74,16 +122,21 @@ export function TreasuryView() {
     const options = { signal: controller.signal };
     void Promise.all([
       apiRequest<TreasuryOverview>(endpoint, options),
-      canManage ? apiRequest<TreasuryChoices>(endpoint + '/choices', options) : emptyChoices,
+      canManage
+        ? apiRequest<TreasuryChoices>(endpoint + '/choices', options)
+        : emptyChoices,
       canManage ? financesApi.responsibles(controller.signal) : [],
       canManage ? financesApi.categories(controller.signal) : [],
-    ]).then(([overview, choices, users, categories]) => {
-      if (controller.signal.aborted) return;
-      setScreen({ overview, choices, users, categories });
-      setError(null);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('No se pudo cargar Tesorería.');
-    });
+    ])
+      .then(([overview, choices, users, categories]) => {
+        if (controller.signal.aborted) return;
+        setScreen({ overview, choices, users, categories });
+        setError(null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError('No se pudo cargar Tesorería.');
+      });
     return () => controller.abort();
   }, [canRead, canManage, reload]);
 
@@ -106,10 +159,15 @@ export function TreasuryView() {
       setGeneration((value) => value + 1);
       setReload((value) => value + 1);
     } catch (requestError) {
-      const known = requestError instanceof ApiHttpError && [400, 401, 403, 404, 409, 422].includes(requestError.status);
+      const known =
+        requestError instanceof ApiHttpError &&
+        [400, 401, 403, 404, 409, 422].includes(requestError.status);
       setRetry(known && retry === null ? null : command);
-      setError(known && requestError instanceof Error ? requestError.message :
-        'La respuesta quedó pendiente de verificación. Reintentá el mismo envío.');
+      setError(
+        known && requestError instanceof Error
+          ? requestError.message
+          : 'La respuesta quedó pendiente de verificación. Reintentá el mismo envío.',
+      );
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -118,78 +176,262 @@ export function TreasuryView() {
 
   function submit(path: string, body?: unknown) {
     if (retry || inFlight.current) return;
-    void send({ path, key: crypto.randomUUID(), ...(body === undefined ? {} : { body }) });
+    void send({
+      path,
+      key: crypto.randomUUID(),
+      ...(body === undefined ? {} : { body }),
+    });
   }
 
   if (!canRead || !screen) {
-    return <main className="content-page" id="main-content">
-      <h1>Tesorería</h1>
-      <p>{state.kind === 'authenticated' && !canRead ? 'Tu cuenta requiere permiso para consultar Tesorería.' :
-        error ?? 'Cargando Tesorería…'}</p>
-      {error && canRead ? <RetryButton onRetry={() => setReload((value) => value + 1)} /> : null}
-    </main>;
+    const denied = state.kind === 'authenticated' && !canRead;
+    return (
+      <main className="content-page" id="main-content">
+        <header className="page-heading">
+          <h1>Tesorería</h1>
+        </header>
+        <ReadState
+          action={
+            error && canRead ? (
+              <RetryButton onRetry={() => setReload((value) => value + 1)} />
+            ) : undefined
+          }
+          title={
+            denied
+              ? 'Acceso restringido'
+              : error
+                ? 'Error al consultar Tesorería'
+                : 'Cargando Tesorería…'
+          }
+          tone={denied ? 'warning' : error ? 'error' : 'neutral'}
+        >
+          {denied ? (
+            <p>Tu cuenta requiere permiso para consultar Tesorería.</p>
+          ) : error ? (
+            <p>{error}</p>
+          ) : null}
+        </ReadState>
+      </main>
+    );
   }
   const { overview, choices, categories, users } = screen;
   const disabled = submitting || retry !== null;
   return (
     <main className="content-page" id="main-content">
-      <header className="page-heading"><div>
-        <p className="eyebrow">Finanzas</p>
-        <h1>Tesorería</h1>
-        {overview.openedAt ? <p>Apertura {managuaClock.format(new Date(overview.openedAt))} · Managua</p> :
-          <p>La apertura está pendiente.</p>}
-      </div></header>
-      {notice ? <p role="status">{notice}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
-      {retry ? <button type="button" className="secondary-button" disabled={submitting} onClick={() => void send(retry)}>
-        Reintentar el mismo envío
-      </button> : null}
-      <section className="totals-panel" aria-label="Saldos consolidados">
-        <div><span className="detail-label">Dinero disponible</span><strong>{overview.availableNio === null ? 'Pendiente' : formatMoney(overview.availableNio)}</strong></div>
-        <div><span className="detail-label">Dinero libre</span><strong>{overview.freeNio === null ? 'Pendiente' : formatMoney(overview.freeNio)}</strong></div>
-        <div><span className="detail-label">Cambio NIO por USD</span><strong>{overview.rate?.value ?? 'Pendiente'}</strong>
-          {overview.rate ? <span>{overview.rate.source === 'MANUAL' ? 'Manual' : 'Pago de tarjeta'} · {managuaClock.format(new Date(overview.rate.occurredAt))}</span> : null}</div>
-      </section>
-      {overview.byCurrency.length ? <ul aria-label="Saldos por moneda">{overview.byCurrency.map((row) => (
-        <li key={row.currency}>{row.currency} · Disponible {row.available} · Deuda de tarjeta {row.debt}</li>
-      ))}</ul> : null}
-      {overview.unallocated.financeEntries || overview.unallocated.saleReceipts ? (
-        <p role="status">Por vincular a una cuenta · {overview.unallocated.saleReceipts} recibos de venta y {overview.unallocated.financeEntries} asientos de Finanzas.</p>
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">Finanzas</p>
+          <h1>Tesorería</h1>
+          {overview.openedAt ? (
+            <p>
+              Apertura {managuaClock.format(new Date(overview.openedAt))} ·
+              Managua
+            </p>
+          ) : (
+            <p>La apertura está pendiente.</p>
+          )}
+        </div>
+      </header>
+      {notice ? (
+        <p className="form-feedback" data-tone="success" role="status">
+          {notice}
+        </p>
       ) : null}
-      <section className="content-panel" aria-labelledby="treasury-accounts">
+      {error ? (
+        <p className="form-feedback" data-tone="error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {retry ? (
+        <div className="page-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={submitting}
+            onClick={() => void send(retry)}
+          >
+            Reintentar el mismo envío
+          </button>
+        </div>
+      ) : null}
+      <section className="totals-panel" aria-label="Saldos consolidados">
+        <div>
+          <span className="detail-label">Dinero disponible</span>
+          <strong>
+            {overview.availableNio === null
+              ? 'Pendiente'
+              : formatMoney(overview.availableNio)}
+          </strong>
+        </div>
+        <div>
+          <span className="detail-label">Dinero libre</span>
+          <strong>
+            {overview.freeNio === null
+              ? 'Pendiente'
+              : formatMoney(overview.freeNio)}
+          </strong>
+        </div>
+        <div>
+          <span className="detail-label">Cambio NIO por USD</span>
+          <strong>{overview.rate?.value ?? 'Pendiente'}</strong>
+          {overview.rate ? (
+            <div className="treasury-note">
+              {overview.rate.source === 'MANUAL' ? 'Manual' : 'Pago de tarjeta'}{' '}
+              · {managuaClock.format(new Date(overview.rate.occurredAt))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+      {overview.byCurrency.length ? (
+        <ul className="treasury-currencies" aria-label="Saldos por moneda">
+          {overview.byCurrency.map((row) => (
+            <li key={row.currency}>
+              <strong>{row.currency}</strong>
+              <span>Disponible {row.available}</span>
+              <span>Deuda de tarjeta {row.debt}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {overview.unallocated.financeEntries ||
+      overview.unallocated.saleReceipts ? (
+        <p className="form-feedback" data-tone="warning" role="status">
+          Por vincular a una cuenta · {overview.unallocated.saleReceipts}{' '}
+          recibos de venta y {overview.unallocated.financeEntries} asientos de
+          Finanzas.
+        </p>
+      ) : null}
+      <section
+        className="work-panel treasury-panel"
+        aria-labelledby="treasury-accounts"
+      >
         <h2 id="treasury-accounts">Cuentas</h2>
-        {overview.accounts.length ? <div className="data-table-wrap"><table className="data-table">
-          <thead><tr><th scope="col">Cuenta</th><th scope="col">Tipo</th><th scope="col">Titular o custodio</th><th scope="col">Saldo</th></tr></thead>
-          <tbody>{overview.accounts.map((account) => (
-            <tr key={account.id}><td>{account.name}</td><td>{accountNames[account.kind]}</td>
-              <td>{account.holderName ?? '—'}</td><td>{account.pockets.map((pocket) => (
-                <div key={pocket.id}>{pocket.currency} · {pocket.balance ?? 'Pendiente'}</div>
-              ))}</td></tr>
-          ))}</tbody>
-        </table></div> : <p>Todavía no hay cuentas configuradas.</p>}
-        {canManage ? <details><summary>Agregar cuenta</summary><AccountForm key={generation} users={users} disabled={disabled} submit={submit} /></details> : null}
+        {overview.accounts.length ? (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Cuenta</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Titular o custodio</th>
+                  <th scope="col" data-numeric="true">
+                    Saldo
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td data-label="Cuenta">
+                      <strong>{account.name}</strong>
+                    </td>
+                    <td data-label="Tipo">{accountNames[account.kind]}</td>
+                    <td data-label="Titular o custodio">
+                      {account.holderName ?? '—'}
+                    </td>
+                    <td data-label="Saldo" data-numeric="true">
+                      <div>
+                        {account.pockets.map((pocket) => (
+                          <div key={pocket.id}>
+                            {pocket.currency} · {pocket.balance ?? 'Pendiente'}
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="treasury-note">Todavía no hay cuentas configuradas.</p>
+        )}
+        {canManage ? (
+          <details>
+            <summary>Agregar cuenta</summary>
+            <AccountForm
+              key={generation}
+              users={users}
+              disabled={disabled}
+              submit={submit}
+            />
+          </details>
+        ) : null}
       </section>
-      {canManage ? <section className="content-panel" aria-label={overview.openedAt ? 'Nuevo movimiento' : 'Apertura'}>
-        {overview.openedAt ?
-          <MovementForm key={generation} overview={overview} choices={choices} categories={categories} disabled={disabled} submit={submit} /> :
-          <OpeningForm key={generation} overview={overview} choices={choices} disabled={disabled} submit={submit} />}
-      </section> : null}
-      <section className="content-panel" aria-labelledby="treasury-pending">
+      {canManage ? (
+        <section
+          className="work-panel treasury-panel"
+          aria-label={overview.openedAt ? 'Nuevo movimiento' : 'Apertura'}
+        >
+          {overview.openedAt ? (
+            <MovementForm
+              key={generation}
+              overview={overview}
+              choices={choices}
+              categories={categories}
+              disabled={disabled}
+              submit={submit}
+            />
+          ) : (
+            <OpeningForm
+              key={generation}
+              overview={overview}
+              choices={choices}
+              disabled={disabled}
+              submit={submit}
+            />
+          )}
+        </section>
+      ) : null}
+      <section
+        className="work-panel treasury-panel"
+        aria-labelledby="treasury-pending"
+      >
         <h2 id="treasury-pending">Ajustes pendientes</h2>
-        {overview.pendingAdjustments.length ? <ul>{overview.pendingAdjustments.map((event) => (
-          <li key={event.id}>
-            <strong>{event.adjustment?.accountName} · {event.adjustment?.currency} {event.adjustment?.amount}</strong>
-            <p>{event.note} · {event.actorName}</p>
-            {canApprove ? <button className="secondary-button" type="button" disabled={disabled}
-              onClick={() => {
-                if (window.confirm('¿Aprobar y registrar este ajuste de Tesorería?')) {
-                  submit('/adjustments/' + encodeURIComponent(event.id) + '/approve');
-                }
-              }}>Aprobar ajuste</button> : null}
-          </li>
-        ))}</ul> : <p>Sin ajustes pendientes.</p>}
+        {overview.pendingAdjustments.length ? (
+          <ul className="treasury-adjustments">
+            {overview.pendingAdjustments.map((event) => (
+              <li key={event.id}>
+                <strong>
+                  {event.adjustment?.accountName} · {event.adjustment?.currency}{' '}
+                  {event.adjustment?.amount}
+                </strong>
+                <p className="treasury-note">
+                  {event.note} · {event.actorName}
+                </p>
+                {canApprove ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          '¿Aprobar y registrar este ajuste de Tesorería?',
+                        )
+                      ) {
+                        submit(
+                          '/adjustments/' +
+                            encodeURIComponent(event.id) +
+                            '/approve',
+                        );
+                      }
+                    }}
+                  >
+                    Aprobar ajuste
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="treasury-note">Sin ajustes pendientes.</p>
+        )}
       </section>
-      <section className="content-panel" aria-labelledby="treasury-activity">
+      <section
+        className="work-panel treasury-panel"
+        aria-labelledby="treasury-activity"
+      >
         <h2 id="treasury-activity">Movimientos recientes</h2>
         <EventList events={overview.recent} />
       </section>
