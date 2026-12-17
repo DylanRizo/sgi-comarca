@@ -57,6 +57,14 @@ export interface CreateSaleRequest {
   observations?: string;
   /** Instant the order left with the courier, when it leaves on creation. */
   departureAt?: string;
+  /**
+   * ADR-027 CRM-3: the CRM customer who bought, linked atomically with the
+   * sale. Needs `crm.sales.link` and an activated CRM; omitted, nothing about
+   * the request (or its idempotency hash) changes.
+   */
+  crmCustomerId?: string;
+  /** An opportunity of that same customer; only with `crmCustomerId`. */
+  crmOpportunityId?: string;
 }
 
 export interface SplitPaymentLineRequest {
@@ -161,6 +169,7 @@ export type SalesPublicErrorCode =
   | 'SALES_PERMISSION_DENIED'
   | 'SALES_REQUEST_INVALID'
   | 'SALE_BALANCE_NOT_FOUND'
+  | 'SALE_CUSTOMER_LINK_INVALID'
   | 'SALE_CONCURRENCY_CONFLICT'
   | 'SALE_DAY_ALREADY_CLOSED'
   | 'SALE_DUPLICATE_TARGET_INVALID'

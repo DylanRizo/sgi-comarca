@@ -1,3 +1,6 @@
+import type { PaginatedData } from './inventory-read.js';
+import type { SalePaymentStatus, SaleStatus } from './sales.js';
+
 /**
  * ADR-027 CRM contracts. The same types serve the web client and any other
  * caller of the CRM application services (for example the MCP server of
@@ -21,8 +24,7 @@ export type CrmContactKind = (typeof crmContactKinds)[number];
 /**
  * Derived, never stored (owner decision of 2026-12-17): `CUSTOMER` once the
  * record has at least one active link to a sale that is not cancelled,
- * otherwise `PROSPECT`. Sale links arrive in CRM-3; until then every record is
- * a prospect by that same rule.
+ * otherwise `PROSPECT`.
  */
 export const crmRelationships = ['CUSTOMER', 'PROSPECT'] as const;
 export type CrmRelationship = (typeof crmRelationships)[number];
@@ -52,6 +54,11 @@ export const crmLimits = {
   outcomeNote: 1000,
   boardCardsPerColumn: 100,
   closedWindowDays: 30,
+  saleLinkNote: 300,
+  revokeReason: 300,
+  variantNote: 160,
+  productSearchResults: 20,
+  waitlistProducts: 100,
 } as const;
 
 export interface CrmContactPointInput {
@@ -406,6 +413,179 @@ export interface CrmFollowUpSummary {
   upcoming: number;
 }
 
+// ---------------------------------------------------------------------------
+// CRM-3: sale links, purchases, product interests and waitlist.
+// ---------------------------------------------------------------------------
+
+/** How a sale got its link: chosen while creating it, or linked afterwards. */
+export const crmSaleLinkSources = ['SALE_CREATION', 'MANUAL'] as const;
+export type CrmSaleLinkSource = (typeof crmSaleLinkSources)[number];
+
+/**
+ * Sale links are off until an operator activates them once. Only operational
+ * sales created from `saleLinkFrom` on can ever be linked (owner decision of
+ * 2026-12-17): imported and earlier sales never are, and nothing is matched
+ * automatically.
+ */
+export interface CrmSaleLinkSettings {
+  active: boolean;
+  saleLinkFrom: string | null;
+}
+
+export interface CrmSaleLinkView {
+  id: string;
+  saleId: string;
+  customer: CrmCustomerRef;
+  opportunity: CrmOpportunityRef | null;
+  linkedVia: CrmSaleLinkSource;
+  note: string | null;
+  linkedBy: CrmPersonRef;
+  linkedAt: string;
+  revokedAt: string | null;
+  revokedBy: CrmPersonRef | null;
+  revokeReason: string | null;
+}
+
+/** The CRM side of one sale, for its detail page. */
+export interface CrmSaleLinkState {
+  saleId: string;
+  /** Whether a manual link is possible now (activated, new, not cancelled). */
+  linkable: boolean;
+  active: CrmSaleLinkView | null;
+  revoked: readonly CrmSaleLinkView[];
+}
+
+export interface LinkCrmSaleRequest {
+  customerId: string;
+  opportunityId?: string | null;
+  /** Why the sale is linked after the fact; required. */
+  note: string;
+}
+
+export interface RevokeCrmSaleLinkRequest {
+  reason: string;
+}
+
+/** A purchase in the customer record. `total` needs `finances.read`. */
+export interface CrmLinkedSaleView {
+  linkId: string;
+  saleId: string;
+  saleNumber: string;
+  businessDate: string;
+  status: SaleStatus;
+  paymentStatus: SalePaymentStatus;
+  total: string | null;
+  opportunity: CrmOpportunityRef | null;
+  linkedVia: CrmSaleLinkSource;
+  linkedAt: string;
+}
+
+/** Counts and amounts cover non-cancelled linked sales only. */
+export interface CrmPurchaseSummary {
+  purchaseCount: number;
+  cancelledCount: number;
+  totalAmount: string | null;
+  firstPurchaseDate: string | null;
+  lastPurchaseDate: string | null;
+}
+
+export interface CrmCustomerPurchases {
+  summary: CrmPurchaseSummary;
+  amountsVisible: boolean;
+  sales: PaginatedData<CrmLinkedSaleView>;
+}
+
+export const crmInterestKinds = ['INTEREST', 'WAITLIST'] as const;
+export type CrmInterestKind = (typeof crmInterestKinds)[number];
+
+/** Notified is still open; fulfilled and cancelled are final. */
+export const crmInterestStatuses = [
+  'ACTIVE',
+  'NOTIFIED',
+  'FULFILLED',
+  'CANCELLED',
+] as const;
+export type CrmInterestStatus = (typeof crmInterestStatuses)[number];
+
+export interface CrmProductRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/**
+ * `waitlistPosition` is the FIFO place among the product's open waitlist
+ * entries (null otherwise). `availableQuantity` is the product's stock across
+ * active warehouses, informative only (nothing is reserved), and needs
+ * `inventory.read`.
+ */
+export interface CrmProductInterestView {
+  id: string;
+  customer: CrmCustomerRef;
+  product: CrmProductRef;
+  opportunity: CrmOpportunityRef | null;
+  kind: CrmInterestKind;
+  status: CrmInterestStatus;
+  quantity: string | null;
+  variantNote: string | null;
+  waitlistPosition: number | null;
+  availableQuantity: string | null;
+  notifiedAt: string | null;
+  notifiedBy: CrmPersonRef | null;
+  closedAt: string | null;
+  closedBy: CrmPersonRef | null;
+  createdBy: CrmPersonRef;
+  createdAt: string;
+  version: number;
+}
+
+export interface CrmInterestListQuery {
+  customerId?: string;
+  productId?: string;
+  kind?: CrmInterestKind;
+  status?: CrmInterestStatus;
+  /** Only ACTIVE and NOTIFIED entries. */
+  open?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CreateCrmInterestRequest {
+  customerId: string;
+  productId: string;
+  kind: CrmInterestKind;
+  /** Positive, up to four decimals. */
+  quantity?: string | null;
+  /** Size, color or model the customer asked for. */
+  variantNote?: string | null;
+  opportunityId?: string | null;
+}
+
+export interface TransitionCrmInterestRequest {
+  expectedVersion: number;
+}
+
+/** One product with open waitlist entries, in FIFO order. */
+export interface CrmWaitlistGroup {
+  product: CrmProductRef;
+  availableQuantity: string | null;
+  waiting: number;
+  notified: number;
+  entries: readonly CrmProductInterestView[];
+}
+
+export interface CrmWaitlistBoard {
+  groups: readonly CrmWaitlistGroup[];
+  inventoryVisible: boolean;
+  /** More products have open entries than the board returns. */
+  truncated: boolean;
+}
+
+export interface CrmWaitlistQuery {
+  productId?: string;
+  q?: string;
+}
+
 export type CrmPublicErrorCode =
   | 'CRM_REQUEST_INVALID'
   | 'CRM_PERMISSION_DENIED'
@@ -427,4 +607,13 @@ export type CrmPublicErrorCode =
   | 'CRM_FOLLOW_UP_NOT_FOUND'
   | 'CRM_FOLLOW_UP_CLOSED'
   | 'CRM_INTERACTION_NOT_FOUND'
-  | 'CRM_MONEY_PERMISSION_DENIED';
+  | 'CRM_MONEY_PERMISSION_DENIED'
+  | 'CRM_SALE_LINKS_NOT_ACTIVE'
+  | 'CRM_SALE_NOT_FOUND'
+  | 'CRM_SALE_NOT_LINKABLE'
+  | 'CRM_SALE_ALREADY_LINKED'
+  | 'CRM_SALE_LINK_NOT_FOUND'
+  | 'CRM_PRODUCT_NOT_FOUND'
+  | 'CRM_INTEREST_NOT_FOUND'
+  | 'CRM_INTEREST_CLOSED'
+  | 'CRM_INTEREST_DUPLICATE';
