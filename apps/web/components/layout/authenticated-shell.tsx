@@ -5,11 +5,13 @@ import {
   Bot,
   Boxes,
   CalendarCheck,
+  CalendarClock,
   ChartColumn,
   ClipboardList,
   FileText,
   House,
   KeyRound,
+  Columns3,
   Layers3,
   Menu,
   Package,
@@ -85,6 +87,18 @@ const financesNavigation = [
 // it until the owner assigns it from the access panel.
 const commercialNavigation = [
   { href: '/crm', icon: Users, label: 'Clientes', permission: 'crm.read' },
+  {
+    href: '/crm/pipeline',
+    icon: Columns3,
+    label: 'Embudo',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/follow-ups',
+    icon: CalendarClock,
+    label: 'Seguimientos',
+    permission: 'crm.read',
+  },
 ] as const;
 
 // FASE 9C. Each entry declares the permission the backend already enforces;
@@ -173,11 +187,15 @@ export function AuthenticatedShell({
     icon,
     label,
   }: Readonly<{ href: string; icon: LucideIcon; label: string }>) {
+    // The CRM directory owns /crm/customers/*, while the board and the
+    // follow-ups are siblings under /crm with their own entries.
     const current =
       pathname === href ||
-      (href !== '/inventory' &&
-        href !== '/settings' &&
-        pathname.startsWith(`${href}/`));
+      (href === '/crm'
+        ? pathname.startsWith('/crm/customers/')
+        : href !== '/inventory' &&
+          href !== '/settings' &&
+          pathname.startsWith(`${href}/`));
     return (
       <Link
         aria-current={current ? 'page' : undefined}

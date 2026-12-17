@@ -50,11 +50,11 @@ export interface NormalizedUpdate {
   acknowledgeDuplicates: boolean;
 }
 
-function invalid(): never {
+export function invalid(): never {
   throw new CrmError('CRM_REQUEST_INVALID');
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -65,11 +65,11 @@ export function requireUuid(value: unknown): string {
   return value.toLowerCase();
 }
 
-function optionalUuid(value: unknown): string | null {
+export function optionalUuid(value: unknown): string | null {
   return value === null || value === undefined ? null : requireUuid(value);
 }
 
-function boundedText(
+export function boundedText(
   value: unknown,
   limit: number,
   required: boolean,

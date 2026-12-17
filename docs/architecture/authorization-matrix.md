@@ -167,3 +167,7 @@ administrador. `GET /api/v1/crm/assignable-users` exige `crm.manage`. Los
 servicios de aplicación revalidan usuario activo y permiso efectivo en cada
 lectura y comando, también cuando los invoca un llamador distinto de HTTP
 (MCP), y un `DENY` activo prevalece. CRM-3 añadirá `crm.sales.link`.
+
+CRM-2 (embudo, interacciones y seguimientos) no añade permisos: `crm.read`
+consulta y `crm.manage` registra. Los montos estimados y los totales por etapa
+exigen además `finances.read`, tanto para verlos como para registrarlos.

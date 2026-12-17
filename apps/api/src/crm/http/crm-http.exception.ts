@@ -33,6 +33,35 @@ const statuses: Record<CrmPublicErrorCode, [HttpStatus, string]> = {
     'La ficha no está archivada.',
   ],
   CRM_CUSTOMER_NOT_FOUND: [HttpStatus.NOT_FOUND, 'La ficha no existe.'],
+  CRM_CUSTOMER_HAS_OPEN_WORK: [
+    HttpStatus.CONFLICT,
+    'La ficha tiene oportunidades abiertas o seguimientos pendientes.',
+  ],
+  CRM_FOLLOW_UP_CLOSED: [
+    HttpStatus.CONFLICT,
+    'El seguimiento ya está cerrado.',
+  ],
+  CRM_FOLLOW_UP_NOT_FOUND: [HttpStatus.NOT_FOUND, 'El seguimiento no existe.'],
+  CRM_INTERACTION_NOT_FOUND: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'La interacción a corregir no pertenece a esta ficha.',
+  ],
+  CRM_MONEY_PERMISSION_DENIED: [
+    HttpStatus.FORBIDDEN,
+    'Registrar o ver montos exige acceso financiero.',
+  ],
+  CRM_OPPORTUNITY_CLOSED: [
+    HttpStatus.CONFLICT,
+    'La oportunidad ya está cerrada.',
+  ],
+  CRM_OPPORTUNITY_NOT_FOUND: [
+    HttpStatus.NOT_FOUND,
+    'La oportunidad no existe.',
+  ],
+  CRM_STAGE_INVALID: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'La etapa elegida no está disponible.',
+  ],
   CRM_IDEMPOTENCY_KEY_INVALID: [
     HttpStatus.BAD_REQUEST,
     'La clave de idempotencia no es válida.',
