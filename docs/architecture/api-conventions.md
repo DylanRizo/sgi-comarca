@@ -1,5 +1,28 @@
 # Convenciones de API REST
 
+## CRM nativo — directorio de clientes (ADR-027, CRM-1)
+
+- Rutas privadas bajo `/api/v1/crm`; las mutaciones exigen CSRF e
+  `Idempotency-Key` (registro idempotente en `crm_commands`, con alcance por
+  actor y operación).
+- `GET /crm/customers` (`crm.read`): `q` (nombre, contacto o `CLI-…`, sin
+  distinguir mayúsculas ni tildes), `relationship`, `channelId`, `ownerUserId`,
+  `locality`, `includeArchived`, `page`, `pageSize` ≤ 100.
+- `GET /crm/customers/:id`, `GET /crm/channels` (`crm.read`);
+  `GET /crm/assignable-users` (`crm.manage`, solo id y nombre).
+- `POST /crm/customers`, `PATCH /crm/customers/:id` (con `expectedVersion`),
+  `POST /crm/customers/:id/archive` (con motivo) y `/restore` (`crm.manage`).
+- `relationship` se deriva de ventas vinculadas; antes de CRM-3 toda ficha es
+  `PROSPECT`. Los contactos guardados no cambian de valor: se retiran y se
+  agregan nuevos.
+- Errores: `CRM_POSSIBLE_DUPLICATE` (409, `details` con número, nombre, estado
+  y tipos de contacto coincidentes; se confirma con `acknowledgeDuplicates`),
+  `CRM_STALE_UPDATE` (409), `CRM_CUSTOMER_ARCHIVED` (409),
+  `CRM_REFERENCE_INVALID` y `CRM_CONTACT_POINT_IMMUTABLE` (422),
+  `CRM_CUSTOMER_NOT_FOUND` (404) y `CRM_IDEMPOTENCY_KEY_*`.
+- La auditoría registra nombres de campos, conteos y el canal (`WEB` o `MCP`),
+  nunca valores personales.
+
 ## Especificaciones técnicas, medidas, materiales y fotos en catálogo (ADR-023)
 
 - `GET /api/v1/products/:id` y `GET /api/v1/inventory/products/:id`: consulta privada autenticada (`inventory.read`).

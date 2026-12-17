@@ -1,6 +1,20 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-10.
+Updated: 2026-12-17.
+
+## CRM nativo (ADR-027) — CRM-1 local, sin publicar
+
+La rama `claude/crm-foundation` (worktree aislado desde `origin/main` `6ef834d`)
+contiene la propuesta [ADR-027](../decisions/ADR-027-crm-native.md), el
+[plan por fases](../plans/crm-native.md) y la fase CRM-1: migración aditiva
+`20261217120000_crm_foundation` (cuatro tablas `crm_*`, dos funciones y seis
+triggers), permisos `crm.read` y `crm.manage` declarados **sin grants**,
+comando de catálogo de canales con dry-run, servicios de aplicación
+reutilizables por MCP, API `/api/v1/crm` y directorio/ficha web. ADR-026 queda
+reservado al servidor MCP que se desarrolla en paralelo; este trabajo no lo
+toca. No hubo commit, push, migración en un entorno persistente, bootstrap,
+siembra ni despliegue. El manifiesto pasa de 31 a 33 permisos y staging sigue
+con 31 hasta su propio gate.
 
 ## Tesorería T1 — liberada en staging
 
