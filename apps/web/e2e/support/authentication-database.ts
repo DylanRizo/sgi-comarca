@@ -10,6 +10,7 @@ import {
 } from '../../../../packages/database/src/bootstrap/manifest.js';
 import { prepareOperationalCatalogs } from '../../../../packages/database/src/bootstrap/operational-catalogs.js';
 import { prepareFinancialCatalogs } from '../../../api/src/finances/prepare-financial-catalogs.js';
+import { CrmCustomerCommandService } from '../../../api/src/crm/application/crm-customer-command.service.js';
 import { CreateSaleService } from '../../../api/src/sales/create-sale.service.js';
 import { SaleLifecycleService } from '../../../api/src/sales/sale-lifecycle.service.js';
 
@@ -477,6 +478,42 @@ export class AuthenticationDatabase {
         where: { code },
       });
     }
+  }
+
+  /** The proposed stage catalog; stage rows are never deleted. */
+  async seedCrmStages(): Promise<void> {
+    for (const [code, name, outcome, position] of [
+      ['NUEVO', 'Nuevo', 'OPEN', 10],
+      ['CONTACTADO', 'Contactado', 'OPEN', 20],
+      ['INTERESADO', 'Interesado', 'OPEN', 30],
+      ['NEGOCIACION', 'Negociación', 'OPEN', 40],
+      ['GANADO', 'Ganado', 'WON', 90],
+      ['PERDIDO', 'Perdido', 'LOST', 100],
+    ] as const) {
+      await this.client.crmPipelineStage.upsert({
+        create: { code, name, outcome, position },
+        update: {},
+        where: { code },
+      });
+    }
+  }
+
+  /**
+   * A synthetic record created through the real application service, so it
+   * carries its number, audit and command like any other. The actor must
+   * already be active and hold crm.manage.
+   */
+  async createCrmCustomer(name: string, identifier = 'dylan'): Promise<string> {
+    const user = await this.client.user.findUniqueOrThrow({
+      select: { id: true },
+      where: { loginIdentifier: identifier },
+    });
+    const customer = await new CrmCustomerCommandService(this.client).create(
+      { userId: user.id, via: 'WEB' },
+      randomBytes(16).toString('hex'),
+      { displayName: name, kind: 'PERSON' },
+    );
+    return customer.id;
   }
 
   async createInvitation(identifier = 'dylan'): Promise<string> {
