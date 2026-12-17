@@ -4,13 +4,16 @@ Updated: 2026-12-17.
 
 ## CRM nativo (ADR-027) — revisión de CRM-1
 
-1. Revisar y aprobar o ajustar ADR-027 y sus diez decisiones pendientes.
+1. Revisar y aprobar o ajustar ADR-027 y sus decisiones pendientes.
 2. Autorizar, si procede, commits por fase y PR de `claude/crm-foundation`.
 3. Coordinar con el MCP (ADR-026) el orden de fusión, los conteos exactos de
    permisos/tablas/triggers y las acciones CRM permitidas a un agente.
 4. Gates de staging separados: respaldo verificado, migración, bootstrap
-   (33 permisos), siembra de canales, asignación de `crm.*` por panel y
-   despliegue. Después, CRM-2 (embudo, interacciones y seguimientos).
+   (33 permisos), siembra de canales y etapas, asignación de `crm.*` por panel
+   y despliegue.
+5. Revisar CRM-2 en `claude/crm-pipeline` (decisiones pendientes 11 y 12 de
+   ADR-027) y autorizar sus commits y PR apilado. Después, CRM-3 (activación,
+   vínculo con ventas nuevas, intereses y lista de espera).
 
 ## Tesorería T1 — apertura operativa pendiente
 

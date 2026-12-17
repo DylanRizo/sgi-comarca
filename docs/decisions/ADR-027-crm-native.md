@@ -108,14 +108,41 @@ sin borrado físico.
 | `crm_customers` | Ficha de contacto | Número `CLI-000000001` por secuencia; tipo persona/negocio; nombre no vacío; responsable y canal opcionales; localidad (no dirección); notas ≤ 4 000; `version` optimista; archivado coherente |
 | `crm_contact_points` | Teléfono, WhatsApp, correo y redes | Valor normalizado (teléfono solo dígitos, sin inferir país; correo y usuario en minúsculas); un primario activo por tipo; retiro sin borrado |
 
-**Fases siguientes** (diseño, sin migración todavía): `crm_pipeline_stages`,
-`crm_opportunities` (`OPO-` por secuencia), `crm_opportunity_stage_changes`
-(append-only), `crm_interactions` (append-only, `recorded_via`, `external_ref`
-único por tipo), `crm_follow_ups`, `crm_settings` (instante de activación,
-inmutable una vez fijado), `crm_sale_links` (una relación activa por venta;
-trigger que exige venta operativa posterior a la activación),
+**CRM-2 — embudo, interacciones y seguimientos**
+(`20261218120000_crm_pipeline`)
+
+| Tabla | Propósito | Reglas clave |
+|---|---|---|
+| `crm_pipeline_stages` | Catálogo de etapas | Código y resultado (`OPEN`, `WON`, `LOST`) inmutables; se siembra con comando dry-run |
+| `crm_opportunities` | Posible venta en el embudo | Número `OPO-000000001`; el estado siempre es el resultado de su etapa; ganada o perdida es definitiva; motivo obligatorio al perder; monto `NUMERIC(18,2)` opcional en NIO; `version` optimista |
+| `crm_opportunity_stage_changes` | Historial de etapas | Append-only; cada fila debe coincidir con la etapa vigente de la oportunidad |
+| `crm_interactions` | Línea de tiempo comercial | Append-only; una nota es siempre interna y el resto entrante o saliente; no se registra más de cinco minutos en el futuro; `recorded_via` (`WEB`, `MCP`, `INTEGRATION`); `external_ref` único por tipo; una corrección es una nota nueva que apunta a la original |
+| `crm_follow_ups` | Recordatorio asignado a una persona | Pendiente, completado o cancelado; cerrado es definitivo; pertenece a una ficha y, opcionalmente, a una de sus oportunidades |
+
+**Fases siguientes** (diseño, sin migración todavía): `crm_settings` (instante
+de activación, inmutable una vez fijado), `crm_sale_links` (una relación activa
+por venta; trigger que exige venta operativa posterior a la activación),
 `crm_product_interests` (interés o lista de espera FIFO, sin reserva) y
 `crm_segments` (filtros dinámicos en allowlist).
+
+### Reglas aplicadas en CRM-2
+
+- **Montos**: el monto estimado y los totales por etapa se muestran y se
+  registran solo con `finances.read`; sin ese permiso la API devuelve `null` y
+  rechaza escribirlos (`CRM_MONEY_PERMISSION_DENIED`).
+- **Archivado**: una ficha con oportunidades abiertas o seguimientos pendientes
+  no se archiva (`CRM_CUSTOMER_HAS_OPEN_WORK`), para no dejar trabajo huérfano.
+  Una ficha archivada no recibe oportunidades, interacciones ni seguimientos.
+- **Tablero**: las etapas abiertas muestran sus oportunidades por antigüedad en
+  la etapa (lo que más espera, primero), hasta 100 por columna; ganada y perdida
+  muestran los cierres de los últimos 30 días. No hay orden manual dentro de una
+  columna.
+- **Mover**: solo entre etapas abiertas; ganar y perder son acciones propias.
+  Arrastrar una tarjeta y el formulario «Mover a…» usan el mismo comando.
+- **Seguimientos**: solo dentro del SGI (página, ficha e inicio); no se envían
+  mensajes. El resumen de la persona cuenta vencidos, para hoy y próximos siete
+  días por día calendario de `America/Managua`.
+- No se añaden permisos: `crm.read` lee y `crm.manage` registra.
 
 ### Permisos
 
@@ -197,6 +224,10 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
 8. Exportar listas con datos personales (propuesta: fuera de este alcance).
 9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha.
 10. Acciones CRM que un agente puede ejecutar vía MCP sin confirmación humana.
+11. Si una oportunidad perdida puede reabrirse (hoy no: el cierre es definitivo
+    y se crea una nueva).
+12. Recordatorios fuera del SGI (correo, WhatsApp o notificaciones), que
+    necesitarían infraestructura y su propio ADR.
 
 ## Fases y gates
 

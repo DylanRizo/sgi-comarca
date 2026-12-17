@@ -23,6 +23,35 @@
 - La auditoría registra nombres de campos, conteos y el canal (`WEB` o `MCP`),
   nunca valores personales.
 
+## CRM nativo — embudo, interacciones y seguimientos (ADR-027, CRM-2)
+
+- Mismo prefijo, CSRF, `Idempotency-Key` y versión optimista que CRM-1;
+  `crm.read` consulta y `crm.manage` registra. Ningún permiso nuevo.
+- `GET /crm/pipeline/stages` y `GET /crm/pipeline/board` (`ownerUserId`,
+  `customerId`, `q`): columnas por etapa activa con `totalItems`, hasta 100
+  tarjetas, `truncated` y `estimatedTotal`; ganadas y perdidas solo de los
+  últimos 30 días. `amountsVisible` indica si el lector tiene `finances.read`;
+  sin él, montos y totales son `null`.
+- Oportunidades: `GET /crm/opportunities[/:id]`, `POST /crm/opportunities`,
+  `PATCH /crm/opportunities/:id`, `POST …/:id/move` (solo etapas abiertas),
+  `POST …/:id/win` y `POST …/:id/lose` (motivo obligatorio). Cerrar es
+  definitivo; el detalle incluye el historial de etapas.
+- Interacciones: `GET` y `POST /crm/customers/:id/interactions`; append-only,
+  una nota es interna y el resto entrante o saliente; `occurredAt` por defecto
+  ahora y no más de cinco minutos en el futuro; `recordedVia` registra `WEB` o
+  `MCP`.
+- Seguimientos: `GET /crm/follow-ups`, `GET /crm/follow-ups/summary` (vencidos,
+  hoy y próximos 7 días de quien consulta, por día de `America/Managua`),
+  `POST /crm/follow-ups`, `PATCH /crm/follow-ups/:id` y
+  `POST …/:id/complete` o `…/cancel` (definitivos).
+- Archivar una ficha con oportunidades abiertas o seguimientos pendientes
+  responde 409 `CRM_CUSTOMER_HAS_OPEN_WORK`.
+- Errores nuevos: `CRM_OPPORTUNITY_NOT_FOUND` y `CRM_FOLLOW_UP_NOT_FOUND` (404),
+  `CRM_OPPORTUNITY_CLOSED` y `CRM_FOLLOW_UP_CLOSED` (409), `CRM_STAGE_INVALID` y
+  `CRM_INTERACTION_NOT_FOUND` (422), `CRM_MONEY_PERMISSION_DENIED` (403).
+- La auditoría guarda tipo, sentido, identificadores y códigos de etapa; nunca
+  el resumen de una interacción ni montos.
+
 ## Especificaciones técnicas, medidas, materiales y fotos en catálogo (ADR-023)
 
 - `GET /api/v1/products/:id` y `GET /api/v1/inventory/products/:id`: consulta privada autenticada (`inventory.read`).
