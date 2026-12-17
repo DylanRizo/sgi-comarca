@@ -3,6 +3,9 @@
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 WORKDIR /lab
 ENV CI=true NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
+# Let Prisma select the same OpenSSL 3 engine used by the PostgreSQL stage.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@11.18.0 --activate
 COPY . .
 RUN pnpm install --frozen-lockfile --prod=false && pnpm db:generate && pnpm --filter @sgi/api... build && pnpm --filter @sgi/ui build

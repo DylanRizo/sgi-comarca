@@ -9,10 +9,18 @@ test -z "${DATABASE_URL:-}"
 test -z "${MCP_LAB_DATABASE_URL:-}"
 test -n "${RENDER_EXTERNAL_URL:-}"
 export NODE_ENV=test MCP_LAB_ORIGIN="$RENDER_EXTERNAL_URL"
-export PGDATA="$(mktemp -d)" PGPORT=55432
+PGDATA="$(mktemp -d)"
+export PGDATA PGPORT=55432
 export PGHOST="$PGDATA"
 cp -a /lab/empty-lab/. "$PGDATA"
-pg_ctl -w -o "-k $PGDATA -p 55432 -h 127.0.0.1 -c shared_buffers=16MB -c max_connections=24 -c log_statement=none -c log_min_error_statement=panic" start >/dev/null
+# An image COPY can recreate the parent directory with mode 0755. PostgreSQL
+# requires a private data directory even after copying the template metadata.
+chmod 0700 "$PGDATA"
+if ! pg_ctl -w -l "$PGDATA/server.log" -o "-k $PGDATA -p 55432 -h 127.0.0.1 -c shared_buffers=16MB -c max_connections=24 -c log_statement=none -c log_min_error_statement=panic" start >/dev/null; then
+  # At this point the fixture is empty and no runtime password has been set.
+  grep -m 1 'FATAL:' "$PGDATA/server.log" >&2 || true
+  exit 1
+fi
 child=''
 stop() {
   if [ -n "$child" ]; then kill -TERM "$child" 2>/dev/null || true; wait "$child" || true; fi
