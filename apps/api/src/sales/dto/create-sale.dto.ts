@@ -103,4 +103,13 @@ export class CreateSaleDto {
   @IsOptional()
   @IsISO8601()
   departureAt?: string;
+
+  /** ADR-027 CRM-3: optional customer linked atomically with the sale. */
+  @IsOptional()
+  @IsUUID()
+  crmCustomerId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  crmOpportunityId?: string;
 }

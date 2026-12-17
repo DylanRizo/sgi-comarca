@@ -3,6 +3,8 @@ import type { DatabaseClient } from '@sgi/database';
 import { createHash } from 'node:crypto';
 
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
+import { CrmSaleLinkWriter } from '../crm/application/crm-sale-link.service.js';
+import { CrmError } from '../crm/domain/crm.errors.js';
 import {
   inventoryDecimalString,
   inventoryScaledInteger,
@@ -84,8 +86,21 @@ function operationalText(value: string | undefined): string | null {
   return trimmed.length === 0 ? null : trimmed;
 }
 
+/** ADR-027 CRM-3: any CRM refusal rejects the whole sale with one code. */
+async function crmLinkStep<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof CrmError) {
+      throw new SaleError('SALE_CUSTOMER_LINK_INVALID');
+    }
+    throw error;
+  }
+}
+
 export class CreateSaleService {
   private readonly permissions: EffectivePermissionsService;
+  private readonly crmLinks: CrmSaleLinkWriter;
 
   constructor(
     private readonly client: DatabaseClient,
@@ -93,6 +108,7 @@ export class CreateSaleService {
     private readonly clock: SaleClock = systemClock,
   ) {
     this.permissions = new EffectivePermissionsService(client);
+    this.crmLinks = new CrmSaleLinkWriter(client);
   }
 
   async create(
@@ -152,6 +168,19 @@ export class CreateSaleService {
     ) {
       throw new SaleError('SALES_PERMISSION_DENIED');
     }
+    // ADR-027 CRM-3: naming a CRM customer also needs its own permission.
+    const crmCustomerId = input.crmCustomerId?.toLowerCase() ?? null;
+    const crmOpportunityId = input.crmOpportunityId?.toLowerCase() ?? null;
+    if (
+      crmCustomerId !== null &&
+      !(await this.permissions.hasPermissionUsing(
+        transaction,
+        actorUserId,
+        'crm.sales.link',
+      ))
+    ) {
+      throw new SaleError('SALES_PERMISSION_DENIED');
+    }
 
     // 2. Claim the idempotency scope before touching stock.
     const scope = `sales.create:${actorUserId}:${hashes.idempotencyKeyHash}`;
@@ -168,6 +197,17 @@ export class CreateSaleService {
         throw new SaleError('IDEMPOTENCY_KEY_REUSED');
       }
       return mapSale(replay.sale);
+    }
+
+    // A customer that cannot be linked rejects the sale before any stock lock.
+    if (crmCustomerId !== null) {
+      await crmLinkStep(() =>
+        this.crmLinks.prepareForNewSale(
+          transaction,
+          crmCustomerId,
+          crmOpportunityId,
+        ),
+      );
     }
 
     // 3. Normalize lines, preserving the validated ordinal as the semantic
@@ -440,6 +480,18 @@ export class CreateSaleService {
       subtotal: centsToMoney(subtotalCents),
       total: centsToMoney(totalCents),
     });
+
+    // The link commits or rolls back with the sale itself.
+    if (crmCustomerId !== null) {
+      await crmLinkStep(() =>
+        this.crmLinks.linkNewSale(transaction, {
+          actorUserId,
+          customerId: crmCustomerId,
+          opportunityId: crmOpportunityId,
+          saleId: sale.id,
+        }),
+      );
+    }
 
     const created = await this.loadSale(transaction, sale.id);
     return mapSale(created);
