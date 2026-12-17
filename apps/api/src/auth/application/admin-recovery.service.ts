@@ -24,6 +24,8 @@ const approvedPermissionCodes = [
   'closings.create',
   'closings.read',
   'closings.reopen',
+  'crm.manage',
+  'crm.read',
   'finances.manual.create',
   'finances.read',
   'integrations.manage',
