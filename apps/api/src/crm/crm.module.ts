@@ -3,7 +3,12 @@ import { Module } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { CrmCustomerCommandService } from './application/crm-customer-command.service.js';
 import { CrmCustomerReadService } from './application/crm-customer-read.service.js';
+import { CrmFollowUpService } from './application/crm-follow-up.service.js';
+import { CrmInteractionService } from './application/crm-interaction.service.js';
+import { CrmOpportunityCommandService } from './application/crm-opportunity-command.service.js';
+import { CrmPipelineReadService } from './application/crm-pipeline-read.service.js';
 import { CrmController } from './http/crm.controller.js';
+import { CrmPipelineController } from './http/crm-pipeline.controller.js';
 
 /**
  * ADR-027. The application services are exported so other modules (for
@@ -11,7 +16,7 @@ import { CrmController } from './http/crm.controller.js';
  * instead of reading or writing `crm_*` tables.
  */
 @Module({
-  controllers: [CrmController],
+  controllers: [CrmController, CrmPipelineController],
   providers: [
     {
       provide: CrmCustomerReadService,
@@ -29,7 +34,25 @@ import { CrmController } from './http/crm.controller.js';
           (client) => new CrmCustomerCommandService(client),
         ),
     },
+    ...[
+      CrmPipelineReadService,
+      CrmOpportunityCommandService,
+      CrmInteractionService,
+      CrmFollowUpService,
+    ].map((service) => ({
+      provide: service,
+      inject: [DatabaseService],
+      useFactory: (database: DatabaseService) =>
+        database.instantiateProvider((client) => new service(client)),
+    })),
   ],
-  exports: [CrmCustomerCommandService, CrmCustomerReadService],
+  exports: [
+    CrmCustomerCommandService,
+    CrmCustomerReadService,
+    CrmPipelineReadService,
+    CrmOpportunityCommandService,
+    CrmInteractionService,
+    CrmFollowUpService,
+  ],
 })
 export class CrmModule {}
