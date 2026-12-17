@@ -5,10 +5,13 @@ import { CrmCustomerCommandService } from './application/crm-customer-command.se
 import { CrmCustomerReadService } from './application/crm-customer-read.service.js';
 import { CrmFollowUpService } from './application/crm-follow-up.service.js';
 import { CrmInteractionService } from './application/crm-interaction.service.js';
+import { CrmInterestService } from './application/crm-interest.service.js';
 import { CrmOpportunityCommandService } from './application/crm-opportunity-command.service.js';
 import { CrmPipelineReadService } from './application/crm-pipeline-read.service.js';
+import { CrmSaleLinkService } from './application/crm-sale-link.service.js';
 import { CrmController } from './http/crm.controller.js';
 import { CrmPipelineController } from './http/crm-pipeline.controller.js';
+import { CrmSalesController } from './http/crm-sales.controller.js';
 
 /**
  * ADR-027. The application services are exported so other modules (for
@@ -16,7 +19,7 @@ import { CrmPipelineController } from './http/crm-pipeline.controller.js';
  * instead of reading or writing `crm_*` tables.
  */
 @Module({
-  controllers: [CrmController, CrmPipelineController],
+  controllers: [CrmController, CrmPipelineController, CrmSalesController],
   providers: [
     {
       provide: CrmCustomerReadService,
@@ -39,6 +42,8 @@ import { CrmPipelineController } from './http/crm-pipeline.controller.js';
       CrmOpportunityCommandService,
       CrmInteractionService,
       CrmFollowUpService,
+      CrmSaleLinkService,
+      CrmInterestService,
     ].map((service) => ({
       provide: service,
       inject: [DatabaseService],
@@ -53,6 +58,8 @@ import { CrmPipelineController } from './http/crm-pipeline.controller.js';
     CrmOpportunityCommandService,
     CrmInteractionService,
     CrmFollowUpService,
+    CrmSaleLinkService,
+    CrmInterestService,
   ],
 })
 export class CrmModule {}

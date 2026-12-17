@@ -36,6 +36,16 @@ const activeContacts = {
   },
 } as const satisfies Prisma.CrmCustomer$contactPointsArgs;
 
+/**
+ * What makes a record a customer (owner decision of 2026-12-17): an active
+ * link to a sale that is not cancelled. Revoking the link or cancelling the
+ * sale turns it back into a prospect; nothing is stored.
+ */
+const purchaseLink = {
+  revokedAt: null,
+  sale: { status: { not: 'CANCELLED' } },
+} as const satisfies Prisma.CrmSaleLinkWhereInput;
+
 const summarySelect = {
   id: true,
   customerNumber: true,
@@ -49,6 +59,7 @@ const summarySelect = {
   sourceChannel: channel,
   owner: person,
   contactPoints: activeContacts,
+  saleLinks: { where: purchaseLink, select: { id: true }, take: 1 },
 } as const satisfies Prisma.CrmCustomerSelect;
 
 const detailSelect = {
@@ -99,9 +110,7 @@ function mapSummary(record: SummaryRecord): CrmCustomerSummary {
     customerNumber: record.customerNumber,
     kind: record.kind,
     displayName: record.displayName,
-    // Derived from linked sales (ADR-027). Sale links arrive in CRM-3, so by
-    // that same rule no record can be a customer yet.
-    relationship: 'PROSPECT',
+    relationship: record.saleLinks.length > 0 ? 'CUSTOMER' : 'PROSPECT',
     sourceChannel: record.sourceChannel,
     owner: record.owner ? personRef(record.owner) : null,
     locality: record.locality,
@@ -140,8 +149,9 @@ function literalSearch(value: string): string {
 function relationshipFilter(
   relationship: CrmRelationship | undefined,
 ): Prisma.CrmCustomerWhereInput {
-  // No sale can be linked before CRM-3, so no record qualifies as a customer.
-  return relationship === 'CUSTOMER' ? { id: { in: [] } } : {};
+  if (relationship === 'CUSTOMER') return { saleLinks: { some: purchaseLink } };
+  if (relationship === 'PROSPECT') return { saleLinks: { none: purchaseLink } };
+  return {};
 }
 
 export class CrmCustomerReadService {

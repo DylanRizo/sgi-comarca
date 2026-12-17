@@ -58,7 +58,7 @@ export class CrmAccess {
    * attached to it. Archiving takes the same row FOR UPDATE.
    */
   async lockActiveCustomer(
-    transaction: CrmTransaction,
+    transaction: Pick<CrmTransaction, '$queryRaw'>,
     customerId: string,
   ): Promise<void> {
     const rows = await transaction.$queryRaw<{ archived_at: Date | null }[]>`
