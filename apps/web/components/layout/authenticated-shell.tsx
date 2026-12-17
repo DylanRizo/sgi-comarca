@@ -15,6 +15,7 @@ import {
   Package,
   Settings,
   ShoppingCart,
+  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -80,6 +81,12 @@ const financesNavigation = [
   },
 ] as const;
 
+// ADR-027 CRM-1. The customer directory has its own capability; nobody holds
+// it until the owner assigns it from the access panel.
+const commercialNavigation = [
+  { href: '/crm', icon: Users, label: 'Clientes', permission: 'crm.read' },
+] as const;
+
 // FASE 9C. Each entry declares the permission the backend already enforces;
 // hiding a link is presentation only.
 const insightNavigation = [
@@ -143,6 +150,9 @@ export function AuthenticatedShell({
       state.session.permissions.includes(permission) ||
       (permission === 'inventory.audit.create' &&
         state.session.permissions.includes('inventory.audit.approve')),
+  );
+  const visibleCommercialNavigation = commercialNavigation.filter(
+    ({ permission }) => state.session.permissions.includes(permission),
   );
   const visibleInsightNavigation = insightNavigation.filter(({ permission }) =>
     state.session.permissions.includes(permission),
@@ -240,6 +250,16 @@ export function AuthenticatedShell({
             >
               <p id="operation-navigation">Operación</p>
               {operationalNavigation.map(navigationLink)}
+            </div>
+          ) : null}
+          {visibleCommercialNavigation.length > 0 ? (
+            <div
+              aria-labelledby="commercial-navigation"
+              className="navigation-group"
+              role="group"
+            >
+              <p id="commercial-navigation">Comercial</p>
+              {visibleCommercialNavigation.map(navigationLink)}
             </div>
           ) : null}
           {controlNavigation.length > 0 ? (

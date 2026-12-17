@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   ApiSuccess,
   AuthPublicErrorCode,
+  CrmPublicErrorCode,
   FinancesPublicErrorCode,
   InventoryAdjustmentPublicErrorCode,
   InventoryTransferPublicErrorCode,
@@ -26,6 +27,7 @@ export class ApiHttpError extends Error {
     readonly status: number,
     readonly code:
       | AuthPublicErrorCode
+      | CrmPublicErrorCode
       | FinancesPublicErrorCode
       | InventoryAdjustmentPublicErrorCode
       | InventoryTransferPublicErrorCode
@@ -36,6 +38,8 @@ export class ApiHttpError extends Error {
       | 'HTTP_ERROR',
     message: string,
     readonly requestId?: string,
+    /** Safe structured details some modules return (CRM duplicates). */
+    readonly details: readonly unknown[] = [],
   ) {
     super(message);
     this.name = 'ApiHttpError';
@@ -120,6 +124,7 @@ export async function apiRequest<T>(
         response.status,
         parsed.error.code as
           | AuthPublicErrorCode
+          | CrmPublicErrorCode
           | FinancesPublicErrorCode
           | InventoryAdjustmentPublicErrorCode
           | InventoryTransferPublicErrorCode
@@ -129,6 +134,7 @@ export async function apiRequest<T>(
           | UserAdministrationPublicErrorCode,
         parsed.error.message,
         parsed.error.requestId,
+        Array.isArray(parsed.error.details) ? parsed.error.details : [],
       );
     }
     throw new ApiHttpError(response.status, 'HTTP_ERROR', 'HTTP error.');
