@@ -441,6 +441,44 @@ export class AuthenticationDatabase {
     return { items, movements, transfers };
   }
 
+  /**
+   * ADR-027. No role grants CRM access, so the CRM suite grants it to one
+   * account directly. `reset()` restores the manifest, removing these grants
+   * before the next suite.
+   */
+  async grantCrm(
+    codes: readonly ('crm.manage' | 'crm.read')[],
+    identifier = 'dylan',
+  ): Promise<void> {
+    const user = await this.client.user.findUniqueOrThrow({
+      select: { id: true },
+      where: { loginIdentifier: identifier },
+    });
+    for (const code of codes) {
+      const permission = await this.client.permission.findUniqueOrThrow({
+        select: { id: true },
+        where: { code },
+      });
+      await this.client.userPermission.create({
+        data: { effect: 'GRANT', permissionId: permission.id, userId: user.id },
+      });
+    }
+  }
+
+  /** Two synthetic channels; channel rows are never deleted. */
+  async seedCrmChannels(): Promise<void> {
+    for (const [code, name, position] of [
+      ['E2E_WHATSAPP', 'WhatsApp E2E', 10],
+      ['E2E_MARKETPLACE', 'Marketplace E2E', 20],
+    ] as const) {
+      await this.client.crmChannel.upsert({
+        create: { code, name, position },
+        update: {},
+        where: { code },
+      });
+    }
+  }
+
   async createInvitation(identifier = 'dylan'): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(token).digest('hex');
