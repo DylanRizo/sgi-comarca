@@ -119,11 +119,17 @@ sin borrado físico.
 | `crm_interactions` | Línea de tiempo comercial | Append-only; una nota es siempre interna y el resto entrante o saliente; no se registra más de cinco minutos en el futuro; `recorded_via` (`WEB`, `MCP`, `INTEGRATION`); `external_ref` único por tipo; una corrección es una nota nueva que apunta a la original |
 | `crm_follow_ups` | Recordatorio asignado a una persona | Pendiente, completado o cancelado; cerrado es definitivo; pertenece a una ficha y, opcionalmente, a una de sus oportunidades |
 
-**Fases siguientes** (diseño, sin migración todavía): `crm_settings` (instante
-de activación, inmutable una vez fijado), `crm_sale_links` (una relación activa
-por venta; trigger que exige venta operativa posterior a la activación),
-`crm_product_interests` (interés o lista de espera FIFO, sin reserva) y
-`crm_segments` (filtros dinámicos en allowlist).
+**CRM-3 — vínculo con ventas, intereses y lista de espera**
+(`20261219120000_crm_sales_link`)
+
+| Tabla | Propósito | Reglas clave |
+|---|---|---|
+| `crm_settings` | Activación del vínculo con ventas | Una sola fila (`id = 1`); `sale_link_from` y quién activó; inmutable y sin borrado |
+| `crm_sale_links` | Venta ↔ ficha (y, opcionalmente, una de sus oportunidades) | Una relación activa por venta (índice único parcial); origen `SALE_CREATION` o `MANUAL` (nota obligatoria); nunca se reescribe: solo se revoca una vez, con motivo; trigger de inserción que exige venta `OPERATIONAL` creada desde `sale_link_from` y oportunidad de la misma ficha |
+| `crm_product_interests` | Interés en un producto o puesto en su lista de espera | Tipo `INTEREST` o `WAITLIST`; estado `ACTIVE`, `NOTIFIED`, `FULFILLED`, `CANCELLED` (los dos últimos definitivos); cantidad `NUMERIC(18,4)` > 0 opcional; variante ≤ 160; identidad inmutable; `version` optimista; sin borrado |
+
+**Fase siguiente** (diseño, sin migración todavía): `crm_segments` (filtros
+dinámicos en allowlist) y analítica comercial.
 
 ### Reglas aplicadas en CRM-2
 
@@ -169,14 +175,51 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
 
 ### Vínculo con ventas (CRM-3)
 
-- `crm_settings.sale_link_from` se fija una sola vez mediante un comando auditado
-  durante el gate de activación; antes de eso no se puede vincular ninguna venta.
-- El formulario de venta acepta opcionalmente un cliente. `CreateSaleService`
-  escribe el vínculo en la misma transacción que la venta; si el campo se omite,
-  el hash canónico de la solicitud no cambia.
-- Una venta posterior a la activación creada sin cliente puede vincularse luego
-  de forma explícita, con nota, auditada y revocable. Nunca se vinculan ventas
-  anteriores.
+- **Activación**: `crm_settings.sale_link_from` lo fija una sola vez el comando
+  `pnpm --filter @sgi/api crm:activate-sale-links` (dry-run por defecto;
+  `--commit`, `--actor` con `crm.sales.link` y `--confirm-database`), con el
+  reloj de su propia transacción y un evento `crm.sale_links_activated`. Antes
+  de eso no se vincula ninguna venta (`CRM_SALE_LINKS_NOT_ACTIVE`); después, el
+  instante no cambia nunca.
+- **Al registrar la venta**: `CreateSaleRequest` acepta `crmCustomerId` (y
+  `crmOpportunityId`, solo junto a él). Exige `crm.sales.link`; sin ese permiso
+  la venta se rechaza entera (`SALES_PERMISSION_DENIED`). `CreateSaleService`
+  valida la ficha antes de bloquear inventario y escribe el vínculo en la misma
+  transacción que la venta: cualquier rechazo del CRM (no activado, ficha
+  archivada o inexistente, oportunidad ajena) anula la venta completa con
+  `SALE_CUSTOMER_LINK_INVALID` (422). Si el campo se omite, la forma canónica y
+  el hash de idempotencia son idénticos a los anteriores (prueba fijada); con
+  el campo, el cliente forma parte de la intención y reutilizar la clave sin él
+  es `IDEMPOTENCY_KEY_REUSED`.
+- **Después de la venta**: una venta operativa posterior a la activación, no
+  anulada y sin vínculo activo se vincula de forma explícita con nota
+  obligatoria (`crm.sales.link` + `sales.read`), y se revoca con motivo. La
+  revocación conserva la fila y la venta puede volver a vincularse. Ventas
+  importadas o anteriores a la activación: `CRM_SALE_NOT_LINKABLE`; nunca hay
+  emparejamiento automático. La base de datos repite estas reglas en sus
+  triggers, para cualquier escritor.
+- **Relación derivada**: una ficha es «Cliente» mientras tenga un vínculo activo
+  con una venta no anulada; revocar el vínculo o anular la venta la devuelve a
+  «Prospecto». No se almacena.
+- **Compras de la ficha**: lista las ventas vinculadas y un resumen (compras no
+  anuladas, anuladas, primera y última fecha). Exige `crm.read` y `sales.read`;
+  los totales, además, `finances.read`. Las ventas vinculables son operativas y,
+  por tanto, en NIO.
+- **Detalle de venta**: muestra su ficha, el origen del vínculo y los vínculos
+  revocados; el módulo de ventas solo monta el panel, sin cambiar su lectura.
+- **Intereses y lista de espera**: anotar exige `crm.manage` sobre una ficha
+  activa y un producto activo; no reserva ni mueve inventario. Una ficha no
+  repite el mismo producto, tipo y variante abiertos (`CRM_INTEREST_DUPLICATE`).
+  El puesto es el orden de llegada entre las entradas abiertas (`ACTIVE` y
+  `NOTIFIED`) de la lista de espera de ese producto. Una persona registra el
+  aviso, la atención o la cancelación; nada cambia solo al llegar stock. La
+  disponibilidad que se muestra es la suma de saldos en bodegas activas, solo
+  informativa y solo con `inventory.read`.
+- **Archivado**: los productos anotados abiertos también son trabajo abierto
+  (`CRM_CUSTOMER_HAS_OPEN_WORK`).
+- **Dependencia entre módulos**: ventas usa `CrmSaleLinkWriter` del CRM dentro
+  de su transacción; el CRM no escribe en tablas de ventas. Es la única
+  dependencia nueva y no cambia ninguna regla de venta existente.
 
 ### Integraciones futuras
 
@@ -220,7 +263,8 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
    consentimiento para WhatsApp y exclusión de la dirección completa.
 6. Duplicados: aviso confirmable (implementado así en CRM-1) o bloqueo; fusión
    de fichas en una fase posterior.
-7. Si vincular una venta marca la oportunidad como ganada (propuesta: manual).
+7. Si vincular una venta marca la oportunidad como ganada (implementado:
+   manual; el vínculo no cambia la oportunidad).
 8. Exportar listas con datos personales (propuesta: fuera de este alcance).
 9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha.
 10. Acciones CRM que un agente puede ejecutar vía MCP sin confirmación humana.
@@ -228,6 +272,12 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
     y se crea una nueva).
 12. Recordatorios fuera del SGI (correo, WhatsApp o notificaciones), que
     necesitarían infraestructura y su propio ADR.
+13. Que los productos anotados abiertos bloqueen el archivado (implementado así,
+    por coherencia con la regla de trabajo abierto de CRM-2).
+14. Si el formulario de venta debe permitir elegir también la oportunidad (la
+    API ya lo acepta; la interfaz de CRM-3 solo pide la ficha).
+15. Si la lista de espera debe avisar a una persona cuando un producto con
+    clientes en espera recibe stock (hoy solo muestra la disponibilidad).
 
 ## Fases y gates
 

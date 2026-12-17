@@ -1,9 +1,11 @@
 # Plan — CRM nativo (ADR-027)
 
 > **Estado (2026-12-17):** CRM-0 y CRM-1 están en el PR borrador #34 (rama
-> `claude/crm-foundation`, CI verde). CRM-2 está implementado localmente en la rama
-> apilada `claude/crm-pipeline`, sin commit. Ninguna migración se aplicó a un
-> entorno persistente. Las fases CRM-3 a CRM-5 esperan revisión.
+> `claude/crm-foundation`) y CRM-2 en el PR borrador #35 (rama apilada
+> `claude/crm-pipeline`), ambos con CI verde. CRM-3 está implementado localmente
+> en la rama apilada `claude/crm-sales-link`, sin commit. Ninguna migración se
+> aplicó a un entorno persistente y el vínculo con ventas no está activado en
+> ningún entorno. Las fases CRM-4 y CRM-5 esperan revisión.
 
 Evidencia local de CRM-1 (Node 24.13.0, PostgreSQL 18.4 en Docker local, bases
 temporales): lint 9/9 (solo la advertencia previa de
@@ -24,6 +26,14 @@ de CRM-2), build 8/8 y Playwright completo 88/89: `10-crm` y `11-crm-pipeline`
 10/10 —incluidos arrastre, «Mover a…» por teclado y 390 px en claro y oscuro— y
 la misma falla previa de `01-authentication`.
 
+Evidencia local de CRM-3 (mismo entorno): lint 9/9 (la misma advertencia
+previa), typecheck 13/13, unitarias 89 archivos / 471 pruebas (incluido el hash
+canónico de venta fijado sin cliente), integración PostgreSQL 42 archivos / 455
+pruebas en la primera corrida completa —con todas las suites de ventas y
+concurrencia, nueve casos nuevos de CRM-3 y su frontera HTTP—, build 8/8 y
+Playwright completo 91/92: `12-crm-sales` 3/3 y la misma falla previa de
+`01-authentication`. Revisión visual a 1366 y 390 px en claro y oscuro.
+
 Arquitectura, decisiones y pendientes: [ADR-027](../decisions/ADR-027-crm-native.md).
 ADR-026 está reservado para el servidor MCP que se desarrolla en paralelo; este
 plan no modifica ese módulo.
@@ -33,9 +43,9 @@ plan no modifica ese módulo.
 | Fase | Contenido | Estado |
 |---|---|---|
 | CRM-0 | ADR-027 propuesto y este plan | Hecho |
-| CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | Implementado localmente |
-| CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | Implementado localmente |
-| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, pestaña Compras, intereses y lista de espera, `crm.sales.link` | Pendiente |
+| CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | PR borrador #34 |
+| CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | PR borrador #35 |
+| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | Implementado localmente |
 | CRM-4 | Segmentos dinámicos y analítica comercial con cobertura de vínculo | Pendiente |
 | CRM-5 | ADRs de integración con Marketplace y WhatsApp; sin código hasta aprobar | Pendiente |
 
@@ -95,12 +105,33 @@ Operador: `pnpm --filter @sgi/api crm:prepare-stages
 propuestas (Nuevo, Contactado, Interesado, Negociación, Ganado y Perdido), sujetas
 a la decisión pendiente 3; solo `--commit` escribe.
 
-## Propuesta visual de las fases siguientes
+## CRM-3 — superficie
 
-```
-Ficha — Compras* (ventas vinculadas tras la activación) | Intereses y lista de espera
-(*importes solo con finances.read)
-```
+Mismas reglas de CSRF, `Idempotency-Key`, versión optimista y auditoría.
+
+| Método y ruta | Permiso | Notas |
+|---|---|---|
+| `POST /sales` (`crmCustomerId`, `crmOpportunityId`) | `sales.create` + `crm.sales.link` | Vínculo atómico con la venta; cualquier rechazo del CRM anula la venta (`SALE_CUSTOMER_LINK_INVALID`); sin el campo, la solicitud y su hash no cambian |
+| `GET /crm/sale-links/settings` | `crm.read` | Si el vínculo está activo y desde cuándo |
+| `GET /crm/sales/:id/link` | `crm.read` + `sales.read` | Vínculo activo, revocados y si se puede vincular ahora |
+| `POST /crm/sales/:id/link` | `crm.sales.link` + `sales.read` | Venta operativa, posterior a la activación, no anulada y sin vínculo; nota obligatoria |
+| `POST /crm/sales/:id/link/revoke` | `crm.sales.link` + `sales.read` | Motivo obligatorio; la venta puede volver a vincularse |
+| `GET /crm/customers/:id/sales` | `crm.read` + `sales.read` | Compras y resumen; totales solo con `finances.read` |
+| `GET` · `POST /crm/interests` | `crm.read` · `crm.manage` | Filtros `customerId`, `productId`, `kind`, `status`, `open`; sin reserva de inventario |
+| `POST /crm/interests/:id/notify` · `/fulfill` · `/cancel` | `crm.manage` | Avisar (repetible) mientras está abierto; atendido y cancelado son definitivos |
+| `GET /crm/waitlist` | `crm.read` | Productos con lista de espera abierta por antigüedad, hasta 100; disponibilidad solo con `inventory.read` |
+| `GET /crm/products` | `crm.manage` | Selector: identificador, código y nombre de productos activos |
+
+Web: en «Registrar venta», un bloque «Cliente (opcional)» visible solo para
+quien tiene `crm.read` y `crm.sales.link` una vez activado el vínculo; en el
+detalle de venta, el panel «Cliente del CRM» (vincular, revocar e historial);
+en la ficha, las secciones «Compras» (con `sales.read`) y «Productos anotados»;
+y la página «Lista de espera» (`/crm/waitlist`) en el grupo Comercial.
+
+Operador: `pnpm --filter @sgi/api crm:activate-sale-links
+--confirm-database=<base> --actor=<usuario>` informa en dry-run; solo
+`--commit` fija `sale_link_from` con el reloj de la base, una sola vez, y exige
+un actor activo con `crm.sales.link` (decisión pendiente 4).
 
 ## Gates de publicación
 
@@ -108,8 +139,10 @@ Cada paso requiere autorización explícita y su propia evidencia:
 
 1. commits separados por fase, push y PR con CI verde;
 2. respaldo privado de staging verificado por restauración completa;
-3. migraciones `crm_foundation` y `crm_pipeline` y verificación de solo lectura;
-4. `db:bootstrap` para crear `crm.read` y `crm.manage` (31 → 33 permisos);
+3. migraciones `crm_foundation`, `crm_pipeline` y `crm_sales_link` y
+   verificación de solo lectura;
+4. `db:bootstrap` para crear `crm.read`, `crm.manage` y `crm.sales.link`
+   (31 → 34 permisos);
 5. siembra de los catálogos de canales y etapas tras revisar sus dry-run;
 6. asignación de permisos a personas desde el panel de accesos;
 7. despliegue de API y después web; smoke y revisión visual autenticada;

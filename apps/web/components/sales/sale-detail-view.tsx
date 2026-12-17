@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useEffect, useState } from 'react';
 
+import { SaleCrmLinkPanel } from '@/components/crm/sale-crm-link-panel';
 import { ReadState, RetryButton } from '@/components/inventory/read-state';
 import { SaleLifecycleActions } from '@/components/sales/sale-lifecycle-actions';
 import { VoidDuplicateSalePanel } from '@/components/sales/void-duplicate-sale-panel';
@@ -267,6 +268,7 @@ export function SaleDetailView({ saleId }: Readonly<{ saleId: string }>) {
             </div>
           </section>
 
+          <SaleCrmLinkPanel saleId={sale.id} />
           <SaleLifecycleActions onUpdated={setSale} sale={sale} />
           <VoidDuplicateSalePanel onUpdated={setSale} sale={sale} />
         </>

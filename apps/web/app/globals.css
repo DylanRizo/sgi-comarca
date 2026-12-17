@@ -4666,3 +4666,44 @@ a {
     display: none;
   }
 }
+
+/* ADR-027 CRM-3: sale links, purchases, interests and waitlist. */
+.crm-sale-link .section-heading {
+  margin: 0;
+}
+
+.crm-sale-link-current {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-sale-link-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.crm-sale-link-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.crm-sale-link-history summary {
+  cursor: pointer;
+}
+
+.crm-sale-link-history ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-interest .status-badge {
+  justify-self: start;
+}
+
+.crm-waitlist-heading {
+  flex-wrap: wrap;
+}

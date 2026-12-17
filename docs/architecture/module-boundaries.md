@@ -29,7 +29,7 @@ Cada módulo expone casos de uso y contratos; sus tablas se acceden a través de
 | `settings` | moneda, zona, umbrales y configuración no secreta | system_settings | audit-logs |
 | `audit-logs` | historial inmutable de mutaciones y seguridad | audit_logs | users; no depende de módulos de negocio |
 | `integrations` | llaves de integración de solo lectura (ADR-017) y catálogo proyectado para programas externos | integration_keys, integration_rate_limit_windows | auth, inventory, products, audit-logs |
-| `crm` | directorio de clientes y prospectos, contactos y canales (ADR-027, CRM-1); embudo, historial de etapas, interacciones y seguimientos (CRM-2); intereses y vínculo con ventas en fases posteriores | crm_customers, crm_contact_points, crm_channels, crm_commands, crm_pipeline_stages, crm_opportunities, crm_opportunity_stage_changes, crm_interactions, crm_follow_ups | auth, users, audit-logs; en CRM-3, `sales` coordina el vínculo dentro de su transacción |
+| `crm` | directorio de clientes y prospectos, contactos y canales (ADR-027, CRM-1); embudo, historial de etapas, interacciones y seguimientos (CRM-2); vínculo con ventas nuevas, intereses y lista de espera (CRM-3) | crm_customers, crm_contact_points, crm_channels, crm_commands, crm_pipeline_stages, crm_opportunities, crm_opportunity_stage_changes, crm_interactions, crm_follow_ups, crm_settings, crm_sale_links, crm_product_interests | auth, users, audit-logs; `sales` invoca `CrmSaleLinkWriter` dentro de su propia transacción de creación; lee ventas, productos y saldos sin escribirlos |
 | `alexa` | vinculación OAuth, autorización y adaptación de consultas audibles de solo lectura | alexa_account_links, alexa_authorization_codes, alexa_oauth_tokens, alexa_rate_limit_windows | auth, inventory, products, warehouses, sales, audit-logs |
 
 ## Propietario de cada flujo transversal
@@ -56,7 +56,9 @@ Cada módulo expone casos de uso y contratos; sus tablas se acceden a través de
 - `audit-logs` se escribe dentro de la misma transacción de la mutación cuando sea posible.
 - Catálogos no se codifican en componentes UI.
 - `crm` es dueño exclusivo de las tablas `crm_*` y no escribe inventario,
-  ventas, pagos ni finanzas. Otros módulos (incluido un servidor MCP)
+  ventas, pagos ni finanzas. La única dependencia de `sales` hacia `crm` es
+  `CrmSaleLinkWriter`, que valida la ficha y escribe el vínculo dentro de la
+  transacción de creación de venta. Otros módulos (incluido un servidor MCP)
   reutilizan sus servicios de aplicación exportados en lugar de leer o escribir
   esas tablas.
 - `alexa` no consulta tablas de negocio directamente: sus gateways llaman a

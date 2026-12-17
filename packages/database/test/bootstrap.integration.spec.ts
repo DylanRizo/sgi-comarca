@@ -168,7 +168,7 @@ describe.sequential('FASE 3B bootstrap', () => {
     expect(credentialCount).toBe(0);
     expect(sessionCount).toBe(0);
     expect(invitationCount).toBe(0);
-    expect(permissions).toHaveLength(33);
+    expect(permissions).toHaveLength(34);
     expect(userRoles).toHaveLength(11);
     expect(rolePermissions).toHaveLength(30);
     expect(userPermissions).toHaveLength(3);
@@ -182,7 +182,7 @@ describe.sequential('FASE 3B bootstrap', () => {
     expect(bootstrapAuditLogs[0]).toEqual({
       afterData: null,
       beforeData: null,
-      metadata: { createdRecordCount: 90, phase: '7A-RBAC' },
+      metadata: { createdRecordCount: 91, phase: '7A-RBAC' },
     });
   });
 

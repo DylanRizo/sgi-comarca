@@ -2,7 +2,7 @@
 
 Updated: 2026-12-17.
 
-## CRM nativo (ADR-027) — CRM-1 local, sin publicar
+## CRM nativo (ADR-027) — CRM-1 y CRM-2 en PR borrador, CRM-3 local
 
 La rama `claude/crm-foundation` (worktree aislado desde `origin/main` `6ef834d`)
 contiene la propuesta [ADR-027](../decisions/ADR-027-crm-native.md), el
@@ -18,11 +18,23 @@ con 31 hasta su propio gate.
 
 CRM-0/CRM-1 se publicaron después en el PR borrador
 [#34](https://github.com/DylanRizo/sgi-comarca/pull/34) con CI verde. CRM-2
-(embudo Kanban, interacciones y seguimientos) vive en la rama apilada
-`claude/crm-pipeline`, sin commit: migración aditiva
-`20261218120000_crm_pipeline` (cinco tablas, cinco funciones y diez triggers),
-sin permisos nuevos, montos solo con `finances.read`, archivado bloqueado con
-trabajo abierto y comando de etapas con dry-run. Nada se aplicó en staging.
+(embudo Kanban, interacciones y seguimientos) está en el PR borrador apilado
+[#35](https://github.com/DylanRizo/sgi-comarca/pull/35), también con CI verde:
+migración aditiva `20261218120000_crm_pipeline` (cinco tablas, cinco funciones
+y diez triggers), sin permisos nuevos, montos solo con `finances.read`,
+archivado bloqueado con trabajo abierto y comando de etapas con dry-run.
+
+CRM-3 (vínculo con ventas, intereses y lista de espera) vive en la rama apilada
+`claude/crm-sales-link`, sin commit: migración aditiva
+`20261219120000_crm_sales_link` (tres tablas, tres funciones y seis triggers;
+el inventario pasa a 65 tablas y 79 triggers), permiso `crm.sales.link`
+declarado **sin grants** (33 → 34), comando de activación con dry-run, vínculo
+atómico opcional al registrar una venta (`CreateSaleService`; sin el campo, el
+hash de idempotencia no cambia), vínculo manual y revocable de ventas nuevas,
+relación «Cliente»/«Prospecto» derivada de vínculos activos con ventas no
+anuladas, compras en la ficha, intereses y lista de espera FIFO sin reserva de
+inventario. Nunca se vinculan ventas importadas ni anteriores a la activación.
+Nada se aplicó en staging y el vínculo no está activado en ningún entorno.
 
 ## Tesorería T1 — liberada en staging
 
