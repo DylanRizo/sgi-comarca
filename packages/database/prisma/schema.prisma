@@ -196,6 +196,12 @@ model User {
   marketplaceBotInstances     MarketplaceBotInstance[]
   treasuryAccountsHeld        TreasuryAccount[]            @relation("TreasuryAccountHolder")
   treasuryEvents              TreasuryEvent[]              @relation("TreasuryEventActor")
+  crmCommands                 CrmCommand[]                 @relation("CrmCommandActor")
+  crmCustomersOwned           CrmCustomer[]                @relation("CrmCustomerOwner")
+  crmCustomersCreated         CrmCustomer[]                @relation("CrmCustomerCreator")
+  crmCustomersArchived        CrmCustomer[]                @relation("CrmCustomerArchiver")
+  crmContactPointsCreated     CrmContactPoint[]            @relation("CrmContactPointCreator")
+  crmContactPointsRemoved     CrmContactPoint[]            @relation("CrmContactPointRemover")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -1303,4 +1309,110 @@ model ReconciliationIssue {
   @@index([importBatchId, status, severity], map: "reconciliation_issues_batch_status_severity_idx")
   @@index([legacyRecordId], map: "reconciliation_issues_legacy_record_idx")
   @@map("reconciliation_issues")
+}
+
+/// ADR-027 CRM-1. A customer is a person or business the team talks to. Whether
+/// it is a "customer" or a "prospect" is derived from linked sales, never stored.
+enum CrmCustomerKind {
+  PERSON
+  BUSINESS
+
+  @@map("crm_customer_kind")
+}
+
+enum CrmContactKind {
+  PHONE
+  WHATSAPP
+  EMAIL
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  OTHER
+
+  @@map("crm_contact_kind")
+}
+
+/// ADR-027. Idempotency record shared by every caller of the CRM application
+/// services. `result` holds identifiers and versions only, never personal data.
+model CrmCommand {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  operation   String   @db.VarChar(80)
+  keyHash     String   @map("key_hash") @db.Char(64)
+  requestHash String   @map("request_hash") @db.Char(64)
+  result      Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User @relation("CrmCommandActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([actorUserId, operation, keyHash], map: "crm_commands_actor_operation_key")
+  @@map("crm_commands")
+}
+
+/// ADR-027. Origin channel catalog, prepared by an explicit operator command.
+model CrmChannel {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique(map: "crm_channels_code_key") @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  position  Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customers CrmCustomer[]
+
+  @@index([active, position], map: "crm_channels_active_position_idx")
+  @@map("crm_channels")
+}
+
+model CrmCustomer {
+  id               String          @id @default(uuid()) @db.Uuid
+  customerNumber   String          @unique(map: "crm_customers_customer_number_key") @default(dbgenerated("('CLI-'::text || lpad((nextval('crm_customer_number_seq'::regclass))::text, 9, '0'::text))")) @map("customer_number") @db.VarChar(20)
+  kind             CrmCustomerKind
+  displayName      String          @map("display_name") @db.VarChar(160)
+  searchText       String          @map("search_text") @db.VarChar(2000)
+  sourceChannelId  String?         @map("source_channel_id") @db.Uuid
+  ownerUserId      String?         @map("owner_user_id") @db.Uuid
+  locality         String?         @db.VarChar(120)
+  notes            String?
+  version          Int             @default(1)
+  createdByUserId  String          @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt       DateTime?       @map("archived_at") @db.Timestamptz(6)
+  archivedByUserId String?         @map("archived_by_user_id") @db.Uuid
+  archiveReason    String?         @map("archive_reason") @db.VarChar(300)
+
+  sourceChannel CrmChannel?       @relation(fields: [sourceChannelId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner         User?             @relation("CrmCustomerOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User              @relation("CrmCustomerCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archivedBy    User?             @relation("CrmCustomerArchiver", fields: [archivedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contactPoints CrmContactPoint[]
+
+  @@index([archivedAt, displayName], map: "crm_customers_archived_name_idx")
+  @@index([ownerUserId, archivedAt], map: "crm_customers_owner_archived_idx")
+  @@index([sourceChannelId], map: "crm_customers_source_channel_idx")
+  @@map("crm_customers")
+}
+
+/// A contact value is never rewritten: correcting one removes it and adds another.
+model CrmContactPoint {
+  id              String         @id @default(uuid()) @db.Uuid
+  customerId      String         @map("customer_id") @db.Uuid
+  kind            CrmContactKind
+  value           String         @db.VarChar(320)
+  normalizedValue String         @map("normalized_value") @db.VarChar(320)
+  label           String?        @db.VarChar(60)
+  isPrimary       Boolean        @default(false) @map("is_primary")
+  createdByUserId String         @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedAt       DateTime?      @map("removed_at") @db.Timestamptz(6)
+  removedByUserId String?        @map("removed_by_user_id") @db.Uuid
+
+  customer  CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User        @relation("CrmContactPointCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  removedBy User?       @relation("CrmContactPointRemover", fields: [removedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([customerId], map: "crm_contact_points_customer_idx")
+  @@map("crm_contact_points")
 }

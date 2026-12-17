@@ -16,6 +16,10 @@ const applicationTables = [
   'alexa_oauth_tokens',
   'alexa_rate_limit_windows',
   'audit_logs',
+  'crm_channels',
+  'crm_commands',
+  'crm_contact_points',
+  'crm_customers',
   'daily_closing_reopenings',
   'daily_closings',
   'financial_categories',
@@ -153,7 +157,7 @@ describe('current PostgreSQL operational structure', () => {
     await pool.end();
   });
 
-  it('has exactly 53 application tables and only the Prisma technical table', async () => {
+  it('has exactly 57 application tables and only the Prisma technical table', async () => {
     const result = await pool.query<{ tablename: string }>(
       [
         'SELECT tablename',
@@ -169,7 +173,7 @@ describe('current PostgreSQL operational structure', () => {
     );
 
     expect(actualApplicationTables).toEqual(applicationTables);
-    expect(actualApplicationTables).toHaveLength(53);
+    expect(actualApplicationTables).toHaveLength(57);
     expect(technicalTables).toEqual(['_prisma_migrations']);
   });
 
@@ -217,14 +221,14 @@ describe('current PostgreSQL operational structure', () => {
     });
   });
 
-  it('has the approved functions and exactly 57 non-internal triggers', async () => {
+  it('has the approved functions and exactly 63 non-internal triggers', async () => {
     const functions = await pool.query<{ proname: string }>(
       [
         'SELECT p.proname',
         'FROM pg_catalog.pg_proc p',
         'JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace',
         "WHERE n.nspname = 'public'",
-        "AND p.proname IN ('check_inventory_count_line_adjustment', 'check_inventory_count_line_revision', 'check_inventory_count_session_approval', 'check_operational_sale_item_ledger', 'check_stock_receipt_has_items', 'check_stock_receipt_item', 'enforce_duplicate_sale_correction', 'enforce_inventory_transfer_has_items', 'enforce_inventory_transfer_item_ledger', 'enforce_operational_sale_documents', 'enforce_operational_sale_has_items', 'enforce_operational_sale_item_ledger', 'enforce_sale_payment_parts', 'enforce_session_lifecycle', 'guard_daily_closing_write', 'guard_financial_entry_write', 'guard_inventory_count_line_update', 'guard_inventory_count_line_write', 'guard_inventory_count_session_write', 'guard_reassigned_sale_payment', 'guard_sale_action_insert', 'guard_sale_item_insert', 'guard_sale_payment_insert', 'guard_sale_payment_part_insert', 'guard_sale_write', 'prevent_immutable_row_change')",
+        "AND p.proname IN ('check_inventory_count_line_adjustment', 'check_inventory_count_line_revision', 'check_inventory_count_session_approval', 'check_operational_sale_item_ledger', 'check_stock_receipt_has_items', 'check_stock_receipt_item', 'enforce_duplicate_sale_correction', 'enforce_inventory_transfer_has_items', 'enforce_inventory_transfer_item_ledger', 'enforce_operational_sale_documents', 'enforce_operational_sale_has_items', 'enforce_operational_sale_item_ledger', 'enforce_sale_payment_parts', 'enforce_session_lifecycle', 'guard_crm_contact_point_write', 'guard_crm_customer_write', 'guard_daily_closing_write', 'guard_financial_entry_write', 'guard_inventory_count_line_update', 'guard_inventory_count_line_write', 'guard_inventory_count_session_write', 'guard_reassigned_sale_payment', 'guard_sale_action_insert', 'guard_sale_item_insert', 'guard_sale_payment_insert', 'guard_sale_payment_part_insert', 'guard_sale_write', 'prevent_immutable_row_change')",
         'ORDER BY p.proname',
       ].join(' '),
     );
@@ -257,6 +261,8 @@ describe('current PostgreSQL operational structure', () => {
       { proname: 'enforce_operational_sale_item_ledger' },
       { proname: 'enforce_sale_payment_parts' },
       { proname: 'enforce_session_lifecycle' },
+      { proname: 'guard_crm_contact_point_write' },
+      { proname: 'guard_crm_customer_write' },
       { proname: 'guard_daily_closing_write' },
       { proname: 'guard_financial_entry_write' },
       { proname: 'guard_inventory_count_line_update' },
@@ -272,6 +278,27 @@ describe('current PostgreSQL operational structure', () => {
     ]);
     expect(triggers.rows).toEqual([
       { table_name: 'audit_logs', trigger_name: 'audit_logs_immutable' },
+      {
+        table_name: 'crm_channels',
+        trigger_name: 'crm_channels_immutable_delete',
+      },
+      { table_name: 'crm_commands', trigger_name: 'crm_commands_immutable' },
+      {
+        table_name: 'crm_contact_points',
+        trigger_name: 'crm_contact_points_immutable_delete',
+      },
+      {
+        table_name: 'crm_contact_points',
+        trigger_name: 'crm_contact_points_write_guard',
+      },
+      {
+        table_name: 'crm_customers',
+        trigger_name: 'crm_customers_immutable_delete',
+      },
+      {
+        table_name: 'crm_customers',
+        trigger_name: 'crm_customers_write_guard',
+      },
       {
         table_name: 'daily_closing_reopenings',
         trigger_name: 'daily_closing_reopenings_immutable',
