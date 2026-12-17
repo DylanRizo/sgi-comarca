@@ -1,6 +1,26 @@
 import type {
   ArchiveCrmCustomerRequest,
+  CloseCrmFollowUpRequest,
   CreateCrmCustomerRequest,
+  CreateCrmFollowUpRequest,
+  CreateCrmInteractionRequest,
+  CreateCrmOpportunityRequest,
+  CrmFollowUpListQuery,
+  CrmFollowUpSummary,
+  CrmFollowUpView,
+  CrmInteractionListQuery,
+  CrmInteractionView,
+  CrmOpportunityCard,
+  CrmOpportunityDetail,
+  CrmOpportunityListQuery,
+  CrmPipelineBoard,
+  CrmPipelineBoardQuery,
+  CrmPipelineStageView,
+  LoseCrmOpportunityRequest,
+  MoveCrmOpportunityRequest,
+  UpdateCrmFollowUpRequest,
+  UpdateCrmOpportunityRequest,
+  WinCrmOpportunityRequest,
   CrmChannelView,
   CrmCustomerDetail,
   CrmCustomerListQuery,
@@ -82,5 +102,168 @@ export const crmApi = {
     apiRequest<CrmCustomerDetail>(
       `${base}/customers/${encodeURIComponent(id)}/restore`,
       { body: input, csrfToken, idempotencyKey, method: 'POST' },
+    ),
+};
+
+function post<T>(
+  path: string,
+  body: unknown,
+  csrfToken: string,
+  idempotencyKey: string,
+  method: 'PATCH' | 'POST' = 'POST',
+) {
+  return apiRequest<T>(`${base}${path}`, {
+    body,
+    csrfToken,
+    idempotencyKey,
+    method,
+  });
+}
+
+const segment = encodeURIComponent;
+
+/** ADR-027 CRM-2: pipeline, interactions and follow-ups. */
+export const crmPipelineApi = {
+  stages: (signal?: AbortSignal) =>
+    apiRequest<readonly CrmPipelineStageView[]>(
+      `${base}/pipeline/stages`,
+      signalOption(signal),
+    ),
+  board: (query: CrmPipelineBoardQuery, signal?: AbortSignal) =>
+    apiRequest<CrmPipelineBoard>(
+      `${base}/pipeline/board${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  opportunities: (query: CrmOpportunityListQuery, signal?: AbortSignal) =>
+    apiRequest<PaginatedData<CrmOpportunityCard>>(
+      `${base}/opportunities${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  createOpportunity: (
+    input: CreateCrmOpportunityRequest,
+    csrfToken: string,
+    key: string,
+  ) => post<CrmOpportunityDetail>('/opportunities', input, csrfToken, key),
+  updateOpportunity: (
+    id: string,
+    input: UpdateCrmOpportunityRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmOpportunityDetail>(
+      `/opportunities/${segment(id)}`,
+      input,
+      csrfToken,
+      key,
+      'PATCH',
+    ),
+  move: (
+    id: string,
+    input: MoveCrmOpportunityRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmOpportunityDetail>(
+      `/opportunities/${segment(id)}/move`,
+      input,
+      csrfToken,
+      key,
+    ),
+  win: (
+    id: string,
+    input: WinCrmOpportunityRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmOpportunityDetail>(
+      `/opportunities/${segment(id)}/win`,
+      input,
+      csrfToken,
+      key,
+    ),
+  lose: (
+    id: string,
+    input: LoseCrmOpportunityRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmOpportunityDetail>(
+      `/opportunities/${segment(id)}/lose`,
+      input,
+      csrfToken,
+      key,
+    ),
+  interactions: (
+    customerId: string,
+    query: CrmInteractionListQuery,
+    signal?: AbortSignal,
+  ) =>
+    apiRequest<PaginatedData<CrmInteractionView>>(
+      `${base}/customers/${segment(customerId)}/interactions${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  recordInteraction: (
+    customerId: string,
+    input: CreateCrmInteractionRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmInteractionView>(
+      `/customers/${segment(customerId)}/interactions`,
+      input,
+      csrfToken,
+      key,
+    ),
+  followUps: (query: CrmFollowUpListQuery, signal?: AbortSignal) =>
+    apiRequest<PaginatedData<CrmFollowUpView>>(
+      `${base}/follow-ups${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  followUpSummary: (signal?: AbortSignal) =>
+    apiRequest<CrmFollowUpSummary>(
+      `${base}/follow-ups/summary`,
+      signalOption(signal),
+    ),
+  createFollowUp: (
+    input: CreateCrmFollowUpRequest,
+    csrfToken: string,
+    key: string,
+  ) => post<CrmFollowUpView>('/follow-ups', input, csrfToken, key),
+  updateFollowUp: (
+    id: string,
+    input: UpdateCrmFollowUpRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmFollowUpView>(
+      `/follow-ups/${segment(id)}`,
+      input,
+      csrfToken,
+      key,
+      'PATCH',
+    ),
+  completeFollowUp: (
+    id: string,
+    input: CloseCrmFollowUpRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmFollowUpView>(
+      `/follow-ups/${segment(id)}/complete`,
+      input,
+      csrfToken,
+      key,
+    ),
+  cancelFollowUp: (
+    id: string,
+    input: CloseCrmFollowUpRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmFollowUpView>(
+      `/follow-ups/${segment(id)}/cancel`,
+      input,
+      csrfToken,
+      key,
     ),
 };
