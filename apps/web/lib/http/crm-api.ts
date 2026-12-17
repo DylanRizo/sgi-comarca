@@ -1,5 +1,17 @@
 import type {
   ArchiveCrmCustomerRequest,
+  CreateCrmInterestRequest,
+  CrmCustomerPurchases,
+  CrmInterestListQuery,
+  CrmProductInterestView,
+  CrmProductRef,
+  CrmSaleLinkSettings,
+  CrmSaleLinkState,
+  CrmWaitlistBoard,
+  CrmWaitlistQuery,
+  LinkCrmSaleRequest,
+  RevokeCrmSaleLinkRequest,
+  TransitionCrmInterestRequest,
   CloseCrmFollowUpRequest,
   CreateCrmCustomerRequest,
   CreateCrmFollowUpRequest,
@@ -265,5 +277,85 @@ export const crmPipelineApi = {
       input,
       csrfToken,
       key,
+    ),
+};
+
+/** ADR-027 CRM-3: sale links, purchases, interests and waitlist. */
+export const crmSalesApi = {
+  settings: (signal?: AbortSignal) =>
+    apiRequest<CrmSaleLinkSettings>(
+      `${base}/sale-links/settings`,
+      signalOption(signal),
+    ),
+  saleLink: (saleId: string, signal?: AbortSignal) =>
+    apiRequest<CrmSaleLinkState>(
+      `${base}/sales/${segment(saleId)}/link`,
+      signalOption(signal),
+    ),
+  linkSale: (
+    saleId: string,
+    input: LinkCrmSaleRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmSaleLinkState>(
+      `/sales/${segment(saleId)}/link`,
+      input,
+      csrfToken,
+      key,
+    ),
+  revokeSaleLink: (
+    saleId: string,
+    input: RevokeCrmSaleLinkRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmSaleLinkState>(
+      `/sales/${segment(saleId)}/link/revoke`,
+      input,
+      csrfToken,
+      key,
+    ),
+  purchases: (
+    customerId: string,
+    query: { page?: number; pageSize?: number },
+    signal?: AbortSignal,
+  ) =>
+    apiRequest<CrmCustomerPurchases>(
+      `${base}/customers/${segment(customerId)}/sales${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  interests: (query: CrmInterestListQuery, signal?: AbortSignal) =>
+    apiRequest<PaginatedData<CrmProductInterestView>>(
+      `${base}/interests${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  createInterest: (
+    input: CreateCrmInterestRequest,
+    csrfToken: string,
+    key: string,
+  ) => post<CrmProductInterestView>('/interests', input, csrfToken, key),
+  transitionInterest: (
+    id: string,
+    transition: 'cancel' | 'fulfill' | 'notify',
+    input: TransitionCrmInterestRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmProductInterestView>(
+      `/interests/${segment(id)}/${transition}`,
+      input,
+      csrfToken,
+      key,
+    ),
+  waitlist: (query: CrmWaitlistQuery, signal?: AbortSignal) =>
+    apiRequest<CrmWaitlistBoard>(
+      `${base}/waitlist${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  products: (q: string, signal?: AbortSignal) =>
+    apiRequest<readonly CrmProductRef[]>(
+      `${base}/products${inventoryQueryString({ q })}`,
+      signalOption(signal),
     ),
 };

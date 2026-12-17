@@ -1,4 +1,7 @@
 import type {
+  CrmInterestKind,
+  CrmInterestStatus,
+  CrmSaleLinkSource,
   CrmFollowUpStatus,
   CrmInteractionDirection,
   CrmInteractionKind,
@@ -135,7 +138,7 @@ export function crmMutationError(error: unknown): string {
       case 'CRM_CONCURRENCY_CONFLICT':
         return 'Otra operación modificó la ficha al mismo tiempo. Vuelve a intentarlo.';
       case 'CRM_CUSTOMER_HAS_OPEN_WORK':
-        return 'Cierra sus oportunidades abiertas y completa o cancela sus seguimientos antes de archivarla.';
+        return 'Cierra sus oportunidades abiertas, completa o cancela sus seguimientos y cierra sus productos anotados antes de archivarla.';
       case 'CRM_OPPORTUNITY_CLOSED':
         return 'La oportunidad ya está cerrada. Recarga para ver su estado.';
       case 'CRM_OPPORTUNITY_NOT_FOUND':
@@ -150,6 +153,24 @@ export function crmMutationError(error: unknown): string {
         return 'La interacción a corregir no pertenece a esta ficha.';
       case 'CRM_MONEY_PERMISSION_DENIED':
         return 'Registrar montos estimados exige acceso financiero.';
+      case 'CRM_SALE_LINKS_NOT_ACTIVE':
+        return 'El vínculo entre el CRM y las ventas todavía no está activado.';
+      case 'CRM_SALE_NOT_FOUND':
+        return 'La venta ya no existe.';
+      case 'CRM_SALE_NOT_LINKABLE':
+        return 'Solo se vinculan ventas nuevas, registradas después de activar el CRM y no anuladas.';
+      case 'CRM_SALE_ALREADY_LINKED':
+        return 'La venta ya está vinculada a una ficha. Recarga para verla.';
+      case 'CRM_SALE_LINK_NOT_FOUND':
+        return 'La venta ya no tiene un vínculo activo. Recarga para verla.';
+      case 'CRM_PRODUCT_NOT_FOUND':
+        return 'El producto ya no existe o está inactivo.';
+      case 'CRM_INTEREST_NOT_FOUND':
+        return 'El producto anotado ya no existe.';
+      case 'CRM_INTEREST_CLOSED':
+        return 'Ese producto anotado ya está cerrado. Recarga para ver su estado.';
+      case 'CRM_INTEREST_DUPLICATE':
+        return 'La ficha ya tiene ese producto anotado y abierto.';
       default:
         break;
     }
@@ -160,4 +181,36 @@ export function crmMutationError(error: unknown): string {
       return 'Revisa el nombre, los contactos y la longitud de los textos.';
   }
   return 'No fue posible guardar el cambio. No se reintentará automáticamente.';
+}
+
+const interestKindLabels: Record<CrmInterestKind, string> = {
+  INTEREST: 'Interés',
+  WAITLIST: 'Lista de espera',
+};
+
+export function interestKindLabel(kind: CrmInterestKind): string {
+  return interestKindLabels[kind];
+}
+
+/** Tone and text always travel together. */
+export function interestStatusBadge(status: CrmInterestStatus): {
+  label: string;
+  tone: 'active' | 'cancelled' | 'completed' | 'transit';
+} {
+  switch (status) {
+    case 'NOTIFIED':
+      return { label: 'Avisado', tone: 'transit' };
+    case 'FULFILLED':
+      return { label: 'Atendido', tone: 'completed' };
+    case 'CANCELLED':
+      return { label: 'Cancelado', tone: 'cancelled' };
+    default:
+      return { label: 'En espera', tone: 'active' };
+  }
+}
+
+export function saleLinkSourceLabel(source: CrmSaleLinkSource): string {
+  return source === 'SALE_CREATION'
+    ? 'Al registrar la venta'
+    : 'Vinculada después';
 }
