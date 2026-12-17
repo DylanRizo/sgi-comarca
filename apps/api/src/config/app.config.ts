@@ -317,6 +317,9 @@ export const appConfig = registerAs('app', () => {
     databaseUrl: databaseUrl(nodeEnvironment),
     expectedHost: apiUrl.host.toLowerCase(),
     integrationKeys: parseIntegrationKeys(),
+    // ADR-026: this is a key ID, never the bearer secret. No implicit opt-in.
+    mcpLocalKeyId: process.env.MCP_LOCAL_CATALOG_KEY_ID?.trim() || null,
+    mcpChatGptEnabled: parseBoolean(process.env.MCP_CHATGPT_ENABLED),
     logLevel: process.env.LOG_LEVEL ?? 'info',
     nodeEnvironment,
     originHmacSecret: parseHmacSecret(

@@ -1,6 +1,124 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-10.
+Updated: 2026-12-17.
+
+## MCP de catálogo — ensayo privado de ChatGPT completado
+
+La rama `codex/mcp-foundation` parte de `main` en `6ef834d`. La decisión
+[ADR-026](../decisions/ADR-026-mcp.md) incorpora un módulo NestJS de consulta
+para listar productos disponibles, buscar por nombre o código y consultar una
+variante exacta. Usa una llave local de catálogo seleccionada explícitamente,
+valida permisos por solicitud y audita las consultas. Se conserva la separación
+entre las llaves de catálogo y las de sincronización de Marketplace.
+
+La [guía del piloto](../integrations/mcp.md) incluye el ensayo con el cliente
+oficial y datos sintéticos. En esta rama se aprobó preparar la conexión OAuth
+de ChatGPT por diez minutos con consentimiento y revocación en Mi cuenta.
+Los dos documentos de descubrimiento y el canje de código están desactivados
+por defecto y bloqueados en producción. Sin cambios de esquema ni concesiones.
+El ensayo terminó con los túneles cerrados y el acceso revocado. El piloto
+sigue deshabilitado en staging y producción.
+Los registros de despliegue siguientes son históricos.
+
+Verificación inicial, antes de OAuth, del 16 de diciembre de 2026 en Windows con Node 24.13.0
+y pnpm 11.18.0. Pasaron lint (9 tareas, una advertencia preexistente en
+`user-administration.controller.ts`), tipos (13 tareas), las 446 pruebas
+unitarias, las 429 pruebas de integración (incluidos los 6 casos HTTP del
+MCP), la compilación (8 tareas), la validación de Prisma y los 3 casos
+Chromium de `08-integrations`. El ensayo usó PostgreSQL 18 nativo temporal
+en loopback porque Docker Desktop no inició. El entorno de contenedor queda
+por verificar en CI. La ejecución de integración usó un trabajador, 120 s
+para preparación y 90 s por caso. Se verificó también la instalación con
+el archivo de bloqueo congelado.
+
+Verificación del flujo de ChatGPT en el mismo entorno aislado. Pasaron las
+448 pruebas unitarias y las 434 de integración en PostgreSQL 18, incluidas
+11 de MCP. Se verificó la expiración con reloj simulado, el canje de un
+solo uso con solicitudes simultáneas y el bloqueo ante revocación, cierre
+de sesión y pérdida de permiso. El documento del cliente y el retorno
+externo se simularon. El cliente oficial de MCP consultó datos sintéticos.
+Pasaron las cuatro pruebas Chromium de `08-integrations`, las nueve tareas
+de lint con la advertencia preexistente, las trece de tipos y las ocho de
+compilación. La prueba de navegador verificó también el retorno después
+del inicio de sesión, el rechazo de parámetros duplicados, la autorización
+explícita y la revocación desde Mi cuenta.
+El banco de integración emitió avisos de obsolescencia sobre consultas
+concurrentes con `pg`. No se modificaron las migraciones.
+
+Ensayo HTTPS posterior del 16 de diciembre de 2026. La cuenta de ChatGPT
+mostró la opción de agregar un servidor MCP personalizado con OAuth. La
+instancia aislada del SGI se ejecutó en loopback con un certificado temporal
+validado por el cliente de prueba, las 17 migraciones existentes, un lector
+sintético con `inventory.read` y tres productos ficticios. Esta vez la API
+consultó directamente el documento de cliente de ChatGPT. El cliente de
+ensayo interceptó el retorno OAuth en la máquina local. En esa fase no hubo
+consultas desde ChatGPT.
+
+Se verificaron las tres herramientas, el canje de un solo uso y las
+restricciones de rutas. `MCP-1` devolvió `3.75` y `MIXED`, `MCP-10`
+devolvió `5` y `300.00`, y la consulta de `MCP-0` sin saldo devolvió una
+lista vacía. Hubo tres eventos de lectura. Después de revocar se comprobó
+un 401 y se cerró la sesión sintética.
+
+Ensayo desde ChatGPT del 16 de diciembre de 2026. Se autorizaron dos
+ventanas independientes de hasta 60 minutos con Cloudflare Quick Tunnel.
+En la primera se adaptó el consentimiento a la preferencia opcional de idioma
+`ui_locales`. El canje funcionó, pero el descubrimiento de herramientas
+devolvió 400. El túnel se cerró automáticamente a las 18:02 de Managua.
+
+En la segunda ventana se preservaron las cabeceras `Mcp-Method` y `Mcp-Name`.
+Pasaron 11 comprobaciones externas de las rutas. ChatGPT completó OAuth con
+PKCE, obtuvo la lista de herramientas e hizo dos llamadas a `get_stock`.
+Las cantidades y los precios coincidieron con el ensayo local de `MCP-1`
+y `MCP-10`. La auditoría pasó de tres lecturas a cinco. Tras revocar en
+Mi cuenta, la tercera llamada recibió 401, ChatGPT solicitó reconexión y
+el contador siguió en cinco. Se rechazó la reconexión, se cerró la sesión
+sintética y se detuvo el túnel a las 22:01. No quedaron sesiones activas.
+Se retiraron la base desechable, las credenciales y el software temporal del
+ensayo. Con aprobación del responsable se eliminaron ambos registros de
+prueba y sus conexiones. La búsqueda de SGI en los complementos instalados
+quedó sin resultados.
+
+La verificación posterior pasó los 12 casos de integración de MCP en
+PostgreSQL 18, incluida la regresión para la versión `2026-07-28`, y los
+cuatro casos Chromium de `08-integrations` con el idioma opcional. Pasaron
+también las 448 pruebas unitarias, las 9 tareas de lint con la misma
+advertencia previa, las 13 de tipos y las 8 de compilación. La última
+ejecución de integración se centró en MCP. Los 434 casos de la suite
+completa corresponden a la ejecución anterior a la nueva regresión.
+
+### Laboratorio para un origen estable — 17 de diciembre de 2026
+
+El [procedimiento del laboratorio](../deployment/mcp-catalog-lab.md)
+describe el arranque separado en `apps/api/src/mcp/lab` y el empaquetado de
+`deploy/mcp-lab`. Utiliza el monolito, las migraciones existentes, una
+base desechable y un lector ficticio. El arranque normal del SGI no importa
+la entrada del ensayo. El modo de prueba de la web requiere una compilación
+explícita y el servicio rechaza una web sin el rótulo de ensayo.
+
+El ensayo local por HTTPS pasó 16 comprobaciones de rutas. Chromium inició
+sesión con el lector de prueba y abrió el consentimiento. Un cliente de
+prueba interceptó localmente el retorno OAuth, realizó el canje con PKCE
+y consultó `MCP-1` y `MCP-10` durante la autorización de diez minutos.
+Tras revocar, la siguiente solicitud devolvió 401. Quedaron dos consultas
+auditadas y cero sesiones activas tras cerrar sesión. Se rechazó la carga
+repetida de datos ficticios sin cambiar los recuentos. La prueba del día
+17 no registró otra aplicación en ChatGPT.
+
+La verificación general del 17 de diciembre pasó las 450 pruebas unitarias
+y las 435 de integración en PostgreSQL 18, los cuatro casos de Chromium de
+`08-integrations`, las 9 tareas de lint (una advertencia previa), las 13
+de tipos y las 8 de compilación. Se verificó que el formulario de acceso
+de la compilación habitual no muestra el rótulo del laboratorio. Pasaron
+la revisión de formato y las comprobaciones de sintaxis de los scripts.
+
+La autorización de publicación se limita a `codex/mcp-foundation` y a la
+[verificación de la imagen en Linux](../../.github/workflows/mcp-lab.yml).
+El resultado se debe comprobar para el commit que se vaya a utilizar.
+La revisión de solo lectura del espacio confirmado de Render encontró dos
+servicios web gratuitos asociados a `codex/staging-pilot`, sin vistas previas.
+No se habilitó una URL externa, no se abrió otro túnel y no se usaron
+datos operativos.
 
 ## Tesorería T1 — liberada en staging
 

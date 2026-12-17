@@ -1,6 +1,26 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-10.
+Updated: 2026-12-17.
+
+## MCP de catálogo — siguiente decisión
+
+El [ensayo privado con ChatGPT](../integrations/mcp.md) validó dos consultas
+del catálogo sintético y el bloqueo inmediato tras revocar. Las dos ventanas
+de [ADR-026](../decisions/ADR-026-mcp.md) terminaron. Se eliminaron los dos
+registros de prueba de ChatGPT. Una nueva conexión requiere una URL vigente.
+
+El [laboratorio de catálogo](../deployment/mcp-catalog-lab.md) ya pasó el
+ensayo HTTPS local. Comprobar el resultado de GitHub Actions para la revisión
+publicada en `codex/mcp-foundation`. El espacio confirmado de Render solo
+está autorizado para consulta. Verificar el margen de horas, compilación y
+transferencia antes de proponer un servicio separado. Una vez autorizado
+el despliegue, validar la URL real y las rutas permitidas, repetir la
+consulta y revocar desde Mi cuenta. Ante riesgos de costo o de suspensión
+del SGI actual, mantener el ensayo local.
+
+Para cualquier acceso operativo habrá que revisar por separado el bloqueo
+de producción y bases externas, los permisos y la revocación. Mantener
+separadas las decisiones de CRM, Tesorería y control del bot.
 
 ## Tesorería T1 — apertura operativa pendiente
 

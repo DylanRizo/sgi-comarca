@@ -1,5 +1,6 @@
 'use client';
 
+import { chatGptLinkPath } from '@sgi/contracts';
 import type { Route } from 'next';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -15,10 +16,14 @@ export function PrivateRoute({ children }: Readonly<{ children: ReactNode }>) {
   useEffect(() => {
     if (state.kind !== 'anonymous') return;
     if (state.reason === 'logout' || state.reason === 'password-change') return;
+    const destination =
+      pathname === chatGptLinkPath
+        ? pathname + window.location.search
+        : pathname;
     router.replace(
       (state.reason === 'expired'
         ? '/session-expired'
-        : `/login?next=${encodeURIComponent(pathname)}`) as Route,
+        : `/login?next=${encodeURIComponent(destination)}`) as Route,
     );
   }, [pathname, router, state]);
 

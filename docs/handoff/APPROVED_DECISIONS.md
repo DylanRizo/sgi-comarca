@@ -6,6 +6,25 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
+- [ADR-026](../decisions/ADR-026-mcp.md) records approval for a disabled-by-default
+  ChatGPT catalog pilot. The owner approved two OAuth discovery
+  documents and one code exchange, SGI session consent, revocation and ten
+  minutes of read-only access to available products. Fields are code, name,
+  total quantity, selling price and price issue. Subsequent authorization
+  covers an isolated HTTPS trial with synthetic data and testing a private
+  ChatGPT connection. Two separately approved Cloudflare Quick Tunnel windows
+  of up to 60 minutes each ended on 2026-12-16. The owner approved removing
+  both temporary ChatGPT registrations and their connections after revocation.
+  On 2026-12-17 the owner authorized continuing with a stable HTTPS trial
+  for the isolated synthetic catalog. The owner also approved committing
+  and pushing the MCP, tests, docs and Linux image check to the public
+  branch `codex/mcp-foundation` and running the check on standard GitHub
+  Actions. The [lab procedure](../deployment/mcp-catalog-lab.md) limits
+  Render to a read-only workspace and capacity review. No image publication,
+  merge or deployment was authorized. Any further tunnel needs fresh approval. No staging
+  or production change, real data, paid service, schema change or new
+  permission was approved.
+
 - ADR-024 adds the owner-approved Marketplace bot monitor. The bot sends
   installation-bound commercial snapshots over outbound HTTPS with its own
   `marketplace-bot.sync` credential. Catalog credentials keep `inventory.read`.
@@ -227,7 +246,7 @@ See [authorization-matrix.md](../architecture/authorization-matrix.md) and
   idle expiry cannot move backwards, while idle expiry remains bounded by the
   absolute expiry. Concurrency must not weaken revocation, active-user checks,
   or effective-permission evaluation.
-- Routes are private by default. The public routes are health, readiness,
+- Routes are private by default. The public production routes are health, readiness,
   activation, login and the bounded Alexa OAuth token exchange enumerated in
   `AGENTS.md`.
 - Authenticated mutations use session-derived CSRF protection. Host, Origin,
@@ -247,7 +266,7 @@ See [authorization-matrix.md](../architecture/authorization-matrix.md) and
   2026-09-12 uses one-hour access tokens, rotating 180-day refresh tokens and a
   non-extending 60-second reuse grace for a just-rotated refresh token;
   persistence remains SHA-256-only for codes/tokens.
-- The only new public route is `POST /api/v1/alexa/oauth/token`, protected as a
+- The only new public route for Alexa is `POST /api/v1/alexa/oauth/token`, protected as a
   server-to-server route by exact Host plus OAuth client authentication. Voice
   requests use a dedicated bearer-token guard and revalidate current user,
   credential and RBAC state.

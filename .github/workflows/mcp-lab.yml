@@ -1,0 +1,34 @@
+name: MCP catalog lab
+
+on:
+  push:
+    branches:
+      - codex/mcp-foundation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify isolated catalog image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Linux image and run its isolated checks
+        run: |
+          docker buildx build --platform linux/amd64 --load \
+            --file deploy/mcp-lab/Dockerfile --tag sgi-mcp-lab:verification .
+      - name: Verify the final image with a disposable database and no network
+        run: |
+          test "$(docker image inspect --format '{{.Config.User}}' sgi-mcp-lab:verification)" = postgres
+          docker run --rm --network none --read-only --memory 512m \
+            --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=192m \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/deploy/mcp-lab/check.mjs,dst=/lab/check.mjs,readonly" \
+            --entrypoint node sgi-mcp-lab:verification /lab/check.mjs
