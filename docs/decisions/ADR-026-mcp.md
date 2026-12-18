@@ -44,7 +44,17 @@ El responsable autorizó por separado dos ventanas de Cloudflare Quick Tunnel de
 
 El 17 de diciembre de 2026 el responsable autorizó avanzar con un origen HTTPS estable para el mismo catálogo ficticio. El [procedimiento de despliegue](../deployment/mcp-catalog-lab.md) propone un servicio aislado de una sola instancia, una base local desechable y un lector exclusivo del ensayo. Esta autorización conserva el alcance de lectura, consentimiento, caducidad y revocación.
 
-Ese mismo día el responsable autorizó commit y push a la rama pública `codex/mcp-foundation` solo para el MCP, sus pruebas, documentación y verificación de la imagen en un ejecutor Linux estándar de GitHub Actions. También confirmó el espacio de Render exclusivamente para consultar los recursos y el margen gratuito. Siguen fuera del alcance crear o modificar servicios, publicar la imagen, fusionar, desplegar, adquirir capacidad de pago o vincular datos operativos.
+Ese mismo día el responsable autorizó commit y push a la rama pública `codex/mcp-foundation` solo para el MCP, sus pruebas, documentación y verificación de la imagen en un ejecutor Linux estándar de GitHub Actions. También confirmó el espacio de Render para consultar los recursos y el margen gratuito.
+
+## Ventana en Render del 17 de diciembre de 2026
+
+Después de verificar la imagen y el margen de uso, el responsable aprobó un único ensayo de hasta una hora en Render. La autorización cubre crear y suspender exclusivamente `sgi-comarca-mcp-lab`, con una instancia gratuita, HTTPS del proveedor, despliegues automáticos desactivados y datos ficticios. La ventana incluye la construcción y termina como máximo a las 16:36:48 de Managua. Al cerrar, comprobar que el recurso deja de responder y retirar la clave temporal. No se autoriza reanudarlo pasado el plazo, publicar la imagen en un registro público, fusionar, cambiar otros servicios, adquirir capacidad de pago ni vincular datos operativos.
+
+## Segunda ventana de Render y cliente real
+
+El 17 de diciembre de 2026 el responsable autorizó otra ventana de hasta una hora en el mismo servicio gratuito de Render para probar el MCP directamente desde su ChatGPT con datos ficticios. El plazo comenzó a las 21:54:08 de Managua y termina como máximo a las 22:54:08. El registro privado se limita al catálogo del ensayo. Cada autorización de lectura caduca a los diez minutos y puede revocarse antes desde Mi cuenta. Continúan fuera del alcance el catálogo operativo, otros servicios, cualquier gasto y una conexión permanente. Al terminar se suspende el laboratorio.
+
+La autorización se agotó el 17 a las 22:54:08. La [suspensión tardía](../handoff/CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio) del 18 fue un incumplimiento del plazo. No se concedió prórroga.
 
 ## Decisiones posteriores
 

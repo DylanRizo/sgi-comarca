@@ -1,8 +1,24 @@
 # Laboratorio HTTPS de catálogo para ChatGPT
 
-**Estado al 17 de diciembre de 2026.** El flujo de la nueva entrada se verificó por HTTPS local. No hay una URL pública activa para esta fase. Los dos túneles del 16 de diciembre caducaron y se eliminaron los complementos correspondientes. La validación de la imagen en Linux y la publicación tienen controles independientes.
+**Ensayo del 17 de diciembre de 2026.** Tras verificar el flujo por HTTPS local y la imagen [en Linux](https://github.com/DylanRizo/sgi-comarca/actions/runs/50156541542), se autorizó una única ventana de hasta una hora con la revisión `fc161fc`. Se usó un lector temporal exclusivo del ensayo y se interceptó el retorno OAuth en el cliente de prueba local. Las consultas reales desde ChatGPT del 16 de diciembre correspondieron a los túneles ya cerrados. Ver [resultados y alcance](../handoff/CURRENT_STATE.md).
 
-## Alcance y destino propuesto
+**Primer cierre verificado.** El laboratorio quedó suspendido el 17 de diciembre a las 16:35:22 de Managua. La dirección asignada al servicio no ofrece el MCP mientras esté suspendido. La autorización de esa ventana terminó.
+
+**Segunda ventana con autorización independiente.** Tras comprobar las cuotas, la revisión y el estado suspendido, la ventana comenzó a las 21:54:08 de Managua. Se rotó la credencial del lector y se reanudó el mismo servicio para una prueba directa desde ChatGPT. El consentimiento se hizo en el SGI del laboratorio y el canje se completó en ChatGPT. Ver [resultados de la prueba directa](../handoff/CURRENT_STATE.md).
+
+**Cierre fuera de plazo.** El límite era el 17 de diciembre a las 22:54:08 de Managua. Render confirmó la suspensión el 18 a las 14:33:35. El último proceso se detuvo a las 22:41:48 del día 17, pero el recurso aún podía despertar. El complemento privado quedó sin permiso. Después de suspender se comprobó el bloqueo de MCP, OAuth e inicio de sesión. Ver la [cronología](../handoff/CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio).
+
+## Corte de acceso y suspensión del servicio
+
+El laboratorio exige un límite propio. La revisión `fc161fc` que quedó suspendida en Render carece de él. Mantenerla suspendida. La prueba de Linux de esa revisión no valida la corrección.
+
+Para cada ensayo autorizado, fijar una sola vez `MCP_LAB_EXPIRES_AT` antes de iniciar la ventana. Usar el instante de cierre en UTC con formato `YYYY-MM-DDTHH:mm:ss.sssZ`. Incluir en el plazo la construcción, el despliegue y las pruebas. No recalcular el valor al reiniciar, rotar la clave o salir de la pausa.
+
+- El contenedor valida la fecha antes de iniciar PostgreSQL. Se rechaza una fecha ausente, no canónica, vencida o a más de una hora. La aplicación la valida de nuevo antes de preparar el catálogo.
+- Al vencer, el proceso del laboratorio termina y el script de arranque detiene PostgreSQL. La pasarela comprueba el reloj en cada solicitud y antes de entregar respuestas pendientes de la API o la sesión. Un arranque posterior con la fecha vencida no abre el acceso.
+- **La suspensión administrativa es independiente.** El corte del proceso no cambia el estado de Render ni impide reintentos del proveedor. Antes de abrir otra ventana, verificar un mecanismo de suspensión que funcione aunque se interrumpa la sesión de trabajo. Si no está disponible, mantener el servicio suspendido. No proporcionar credenciales de administración de Render al contenedor.
+
+## Alcance y destino del ensayo
 
 Un servicio web Docker independiente, llamado `sgi-comarca-mcp-lab`, con el dominio HTTPS que [Render asigna al servicio](https://render.com/docs/web-services). El destino de OAuth siempre se deriva del origen verificado. Nunca se toma del nombre de host enviado por un cliente. No se cambia el DNS de La Comarca, la rama de staging, el Blueprint existente ni Neon.
 
@@ -20,9 +36,16 @@ docker build --platform linux/amd64 --file deploy/mcp-lab/Dockerfile --tag sgi-m
 ```
 
 3. Confirmar el éxito de la prueba integrada en `deploy/mcp-lab/check.mjs`. La construcción aplica las migraciones versionadas a un clúster nuevo y vacío dentro de la imagen de construcción. La plantilla final no contiene usuarios del SGI, datos del negocio ni contraseñas. La prueba crea una copia en memoria sin red externa, comprueba las páginas, el acceso, las cookies y la política de rutas, y descarta esa copia. Un fallo detiene la construcción. [MCP catalog lab](../../.github/workflows/mcp-lab.yml) automatiza esta comprobación en cada push de la rama del piloto. Repite la prueba sobre la imagen final en Linux, con 512 MiB, sistema de archivos de solo lectura y almacenamiento temporal. Verificar la ejecución de la revisión exacta antes de proponer un despliegue. El flujo no publica imágenes, abre puertos ni usa credenciales de despliegue.
-4. Solo después de comprobar capacidad y autorizaciones, crear un servicio nuevo, plan Free, región acordada, una instancia, despliegue automático desactivado, contexto del repositorio en la raíz y archivo `deploy/mcp-lab/Dockerfile`. Usar la revisión verificada. No conectar discos, grupos de variables, bases de otros entornos ni dominios existentes. Usar la comprobación TCP predeterminada y verificar la aplicación desde fuera antes de habilitar una conexión.
-5. Configurar `MCP_LAB_MODE=synthetic-only` y el secreto de ejecución `MCP_LAB_READER_HASH`. Este último debe ser un resumen Argon2id de una clave aleatoria exclusiva del ensayo, generado con `Argon2PasswordHasher` del proyecto. El responsable conserva la clave original en su gestor de contraseñas. No usar una contraseña del negocio ni pasarla por la línea de comandos, un chat o un registro de compilación. El contenedor genera su propia credencial interna de PostgreSQL y claves de sesión. No configurar `DATABASE_URL`, `API_PUBLIC_URL`, `WEB_ORIGINS` ni credenciales de Alexa o Marketplace.
+4. Confirmar el servicio autorizado, la revisión exacta con el corte horario, el plan Free, la región, una sola instancia, despliegue automático desactivado, contexto en la raíz y archivo `deploy/mcp-lab/Dockerfile`. No conectar discos, grupos de variables, bases de otros entornos ni dominios existentes. No arrancar una revisión anterior para actualizarla. Verificar la suspensión independiente antes de iniciar la ventana.
+5. Fijar `MCP_LAB_EXPIRES_AT` según el [límite aprobado](#corte-de-acceso-y-suspensión-del-servicio), `MCP_LAB_MODE=synthetic-only` y el secreto de ejecución `MCP_LAB_READER_HASH`. Este último debe ser un resumen Argon2id de una clave aleatoria exclusiva del ensayo, generado con `Argon2PasswordHasher` del proyecto. Guardar la clave temporal de forma segura hasta el cierre. No usar una contraseña del negocio ni pasarla por la línea de comandos, un chat o un registro de compilación. El contenedor genera su propia credencial interna de PostgreSQL y claves de sesión. No configurar `DATABASE_URL`, `API_PUBLIC_URL`, `WEB_ORIGINS` ni credenciales de Alexa o Marketplace.
 6. El contenedor exige las [variables del proveedor](https://render.com/docs/environment-variables) y admite exclusivamente el dominio asignado con nombre `sgi-comarca-mcp-lab` y su eventual sufijo de Render. Esperar el estado activo y comprobar el origen real anunciado. Si cambia el dominio, repetir la verificación antes de reconectar. La dirección de conexión termina en `/api/v1/mcp/chatgpt`.
+7. Verificar la aplicación desde fuera antes de habilitar una conexión. Un permiso de lectura de diez minutos no amplía la ventana del laboratorio.
+
+## Prueba de reinicio en Linux
+
+El flujo de GitHub Actions ejecuta `check.mjs --verify-restart` sobre la imagen final, sin acceso a la red exterior, con 512 MiB de memoria y 256 MiB de espacio temporal. Fija una hora de cierre a 60 segundos del inicio. Arranca el laboratorio, comprueba el acceso y lo detiene. Con la misma fecha de corte vuelve a arrancar con una base desechable, rechaza la sesión anterior, admite un inicio de sesión nuevo y exige autorización en el recurso de ChatGPT. Después espera sin tráfico hasta que el proceso sale solo. Comprueba que el puerto está cerrado y que la fecha vencida impide otro arranque.
+
+Esta prueba no utiliza credenciales de Render ni ejecuta ChatGPT. La suspensión del proveedor y la reconexión desde ChatGPT requieren verificaciones independientes.
 
 ## Verificación sin credenciales
 
@@ -42,8 +65,10 @@ Ejecutar las consultas contra el origen exacto verificado, sin seguir redireccio
 - Abrir `/login` y comprobar el rótulo de ensayo antes de introducir la clave del lector `piloto`. Una navegación a la pantalla de consentimiento sin sesión redirige al formulario del mismo origen. Solo se admite el retorno a Mi cuenta o al consentimiento.
 - Registrar el servidor privado en ChatGPT con OAuth. Verificar el cliente, el retorno fijo de ChatGPT, PKCE S256 y el único alcance `mcp.catalog.read`. Confirmar los cinco campos y los diez minutos de lectura. No publicar el complemento para otros usuarios.
 - Consultar `MCP-1` y `MCP-10` con `get_stock`. Comparar con la [tabla del ensayo](../integrations/mcp.md). Revocar en Mi cuenta y solicitar una llamada nueva. Debe recibir 401 y no debe sumar una lectura. Rechazar la reconexión y cerrar la sesión.
+- Para verificar la caducidad, abrir una autorización de prueba distinta y comprobar `data.connection.phase` en la respuesta de `GET /api/v1/mcp/chatgpt/status`. Debe indicar `connected`. Verificar la lista de herramientas antes del vencimiento y volver a consultar tras los diez minutos. El MCP debe responder 401 y el estado de la cuenta debe devolver `data.connection` nulo. Cerrar la sesión del lector y confirmar el rechazo de cualquier consulta posterior con esa sesión.
+- Para evaluar un arranque en frío, cerrar la sesión y dejar el servicio sin tráfico durante más de 15 minutos. Medir el tiempo hasta recibir el documento JSON correcto del emisor. Un HTTP 200 con una pantalla de espera del proveedor no es una respuesta OAuth válida. Verificar otra vez las rutas, el catálogo y la revocación. Registrar por separado las mediciones de un cliente de prueba y las de ChatGPT.
 - La pasarela no registra cuerpos, cadenas de consulta, cookies ni portadores. La API se ejecuta con registros silenciosos. El proveedor termina TLS y puede conservar metadatos de infraestructura. Revisar su política y acceso antes de activar. El evento interno conserva la herramienta, la página y el número de resultados. Los datos y eventos del laboratorio se pierden al recrear la instancia. Un reinicio invalida las autorizaciones.
-- Para retirar el servicio, revocar primero y comprobar el bloqueo. Suspender únicamente el laboratorio en Render y comprobar que su recurso dejó de responder. No eliminar una aplicación permanente, otro servicio ni ninguna base de staging como parte del cierre. La eliminación de registros en ChatGPT requiere autorización para los registros concretos.
+- Reservar tiempo antes del límite para revocar, comprobar el bloqueo, cerrar la sesión y suspender únicamente el laboratorio. Verificar el evento `service_suspended` de Render, la hora, el estado y el bloqueo externo del MCP, el emisor y el inicio de sesión. Retirar la clave temporal. La inactividad y la salida del proceso no demuestran la suspensión. No eliminar una aplicación permanente, otro servicio ni ninguna base de staging como parte del cierre. La eliminación de registros en ChatGPT requiere autorización para los registros concretos.
 
 ## Límites
 

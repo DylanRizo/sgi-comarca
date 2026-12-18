@@ -19,9 +19,15 @@ ADR, architecture document, migration, and tests.
   for the isolated synthetic catalog. The owner also approved committing
   and pushing the MCP, tests, docs and Linux image check to the public
   branch `codex/mcp-foundation` and running the check on standard GitHub
-  Actions. The [lab procedure](../deployment/mcp-catalog-lab.md) limits
-  Render to a read-only workspace and capacity review. No image publication,
-  merge or deployment was authorized. Any further tunnel needs fresh approval. No staging
+  Actions. After the workspace review, the owner authorized one Render
+  [lab window](../deployment/mcp-catalog-lab.md) of up to one hour on
+  2026-12-17, including build, synthetic tests and suspension of the
+  isolated free service. The owner then authorized one further window
+  of up to one hour on the same free service for direct testing in the
+  owner's ChatGPT with synthetic data. Both windows have expired. The
+  [delayed suspension](CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio)
+  was outside the authorized period. Any later reactivation, new tunnel, public image
+  publication or merge needs separate approval. No staging
   or production change, real data, paid service, schema change or new
   permission was approved.
 

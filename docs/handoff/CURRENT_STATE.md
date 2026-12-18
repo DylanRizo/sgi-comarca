@@ -1,6 +1,6 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-17.
+Updated: 2026-12-18.
 
 ## MCP de catálogo — ensayo privado de ChatGPT completado
 
@@ -112,13 +112,107 @@ de tipos y las 8 de compilación. Se verificó que el formulario de acceso
 de la compilación habitual no muestra el rótulo del laboratorio. Pasaron
 la revisión de formato y las comprobaciones de sintaxis de los scripts.
 
-La autorización de publicación se limita a `codex/mcp-foundation` y a la
-[verificación de la imagen en Linux](../../.github/workflows/mcp-lab.yml).
-El resultado se debe comprobar para el commit que se vaya a utilizar.
-La revisión de solo lectura del espacio confirmado de Render encontró dos
-servicios web gratuitos asociados a `codex/staging-pilot`, sin vistas previas.
-No se habilitó una URL externa, no se abrió otro túnel y no se usaron
-datos operativos.
+Se publicó el piloto en `codex/mcp-foundation`. Tras corregir los permisos
+de la copia de PostgreSQL y la detección de OpenSSL, la [verificación en
+Linux](https://github.com/DylanRizo/sgi-comarca/actions/runs/50156541542)
+pasó para `fc161fc`, incluida una ejecución sin red, con 512 MiB y una
+base desechable. La rama de staging siguió asociada a sus dos servicios.
+
+Con la aprobación posterior de una ventana de una hora, se creó un único
+servicio de ensayo gratuito en Virginia con despliegues automáticos
+desactivados. La ventana comenzó a las 15:36:48 de Managua. La revisión
+`fc161fc` quedó activa a las 15:40:53. Pasaron 16 comprobaciones HTTPS.
+El cliente de prueba utilizó Chromium y capturó localmente el retorno
+OAuth. Se verificaron las tres herramientas de lectura, el filtro por
+existencias, el aviso de precios distintos y el rechazo 401 tras revocar.
+Se cerró la sesión del lector. La prueba de Render no añadió un complemento
+a ChatGPT ni utilizó el SGI operativo.
+
+La repetición con reloj real confirmó la autorización a los 9 minutos y
+30 segundos. A los 10 minutos y 6 segundos una llamada nueva a `get_stock`
+recibió 401 y `data.connection` era nulo en el estado de la cuenta. El
+cierre devolvió 204 y una nueva lectura de la sesión recibió 401.
+
+Después de más de 16 minutos sin tráfico, el primer descubrimiento OAuth
+respondió con metadatos válidos y HTTP 200 en 42,8 segundos. Render registró
+un segundo arranque. Pasaron de nuevo las 16 comprobaciones, la consulta
+de existencias, la revocación y el cierre. Se retiró la clave local de
+prueba. La latencia registrada corresponde a un solo arranque en frío.
+
+Se confirmó la suspensión a las 16:35:22 de Managua, tras 58 minutos y
+34 segundos desde el inicio de la ventana. El recurso MCP, el documento
+del emisor y la página de acceso devolvieron HTTP 503 desde fuera. Quedó
+el servicio de prueba suspendido, sin despliegue automático. Los dos
+servicios de staging conservaron su rama y su estado activo. La autorización
+de esta ventana quedó agotada.
+
+### Segunda ventana de Render — ChatGPT como cliente
+
+El 17 de diciembre la ventana comenzó a las 21:54:08 de Managua con
+aprobación por un máximo de una hora. Render registró la reanudación
+a las 21:54:10. La revisión `fc161fc` con credencial
+rotada pasó las 16 comprobaciones externas. Se registró en ChatGPT el
+complemento privado **SGI Comarca Render** con OAuth. Se verificaron el
+cliente, el retorno, el recurso exacto, el único alcance de catálogo y PKCE
+S256. Mi cuenta mostró el permiso con vencimiento a las 22:08:39.
+
+En un chat temporal nuevo se seleccionó ese complemento. Los mensajes no
+incluían los saldos ni los precios esperados. Las dos filas coincidieron
+con los cinco campos del [catálogo de prueba](../integrations/mcp.md).
+El listado dio `MCP-1` y `MCP-10`, la búsqueda «verde» dio solo `MCP-10`
+y `MCP-0` no devolvió resultados. Antes del vencimiento se revocó el acceso.
+Una nueva consulta provocó una solicitud de reconexión. Se rechazó y
+ChatGPT indicó que no pudo ejecutar la lectura. El SGI confirmó el estado
+revocado y se cerró la sesión. Esta evidencia procede de ambas interfaces.
+Los registros de solicitudes de Render no permitieron confirmar un código
+HTTP ni contar llamadas individuales de ChatGPT.
+
+### Arranque en frío y suspensión tardía del laboratorio
+
+Todas las horas corresponden a Managua. Tras rotar la clave de prueba y
+repetir los 16 controles, el proceso dejó de ejecutarse a las 22:21:20
+del 17 de diciembre. Al pedir la reconexión en ChatGPT a las 22:25:58
+apareció la página de espera de Render. La aplicación registró el catálogo
+listo a las 22:26:40, unos 42 segundos después. No se confirmó un nuevo
+consentimiento ni una lectura desde ChatGPT después de esa espera.
+
+**Se excedió la ventana autorizada.** El plazo venció el 17 a las 22:54:08.
+El cierre dependía de la continuidad de la sesión de trabajo. Render registró
+`service_suspended` el 18 a las 14:33:35, con 15 h 39 min 27 s de retraso.
+La última salida del proceso figura a las 22:41:48 del día 17. No aparecen
+otros arranques, registros de aplicación ni muestras de CPU o memoria
+entre el vencimiento y la suspensión. El recurso dormido podía reactivarse
+ante una petición. No hay registros HTTP suficientes para excluir tráfico.
+
+Se comprobó desde fuera que el MCP, los metadatos del emisor y el acceso
+devolvían 503. Se retiró la clave local temporal. El complemento privado
+**SGI Comarca Render** se conserva con el permiso revocado. El laboratorio
+quedó suspendido y sin despliegue automático. Los dos servicios de staging
+conservaron su plan, rama y estado. No se habilitaron datos operativos.
+
+### Corrección local del límite de acceso — 18 de diciembre de 2026
+
+La pasarela y el arranque del [laboratorio](../deployment/mcp-catalog-lab.md)
+exigen un corte absoluto en UTC mediante `MCP_LAB_EXPIRES_AT`. Las pruebas
+cubren configuración inválida, límite de una hora, reinicio, solicitudes al
+vencer y respuestas demoradas. Este cambio no altera el SGI operativo.
+
+Se ejecutó el proceso compilado en loopback con PostgreSQL 18 temporal, las
+17 migraciones y páginas HTML mínimas para aislar el control de tiempo. Se
+fijó el corte a 30 segundos. Una consulta sin autorización recibió 401 y
+el proceso salió sin más tráfico. El cliente observó la salida 233 ms
+después del instante de corte. Se rechazó la conexión al puerto y el
+reinicio con la misma fecha vencida. Es una medición local de una ejecución.
+
+Pasaron `pnpm lint` (9 tareas, una advertencia previa en la API),
+`pnpm typecheck` (13), `pnpm test` (452 casos), `pnpm test:integration`
+(435 casos con un trabajador y PostgreSQL 18.3 nativo en loopback),
+`pnpm test:e2e 08-integrations --project=chromium` (4 casos) y
+`pnpm build` (8 tareas). Se verificaron también Prettier en los archivos
+de TypeScript y JavaScript modificados, la sintaxis de `start.sh` y
+`check.mjs` y la limpieza de las bases temporales. Docker no estaba
+disponible. Queda verificar la imagen Linux corregida. El servicio de
+Render sigue suspendido en la revisión anterior.
 
 ## Tesorería T1 — liberada en staging
 

@@ -1,4 +1,5 @@
 import { assertLabTarget } from './catalog.js';
+import { labDeadline } from './deadline.js';
 
 export function labConfig(env: NodeJS.ProcessEnv) {
   const databaseUrl = env.MCP_LAB_DATABASE_URL ?? '';
@@ -32,6 +33,7 @@ export function labConfig(env: NodeJS.ProcessEnv) {
   if (new URL(origin).origin !== origin) throw new Error('Invalid lab origin.');
   assertLabTarget(databaseUrl, passwordHash);
   return {
+    expiresAt: labDeadline(env.MCP_LAB_EXPIRES_AT),
     origin,
     databaseUrl,
     passwordHash,

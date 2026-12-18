@@ -1,22 +1,26 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-17.
+Updated: 2026-12-18.
 
 ## MCP de catálogo — siguiente decisión
 
-El [ensayo privado con ChatGPT](../integrations/mcp.md) validó dos consultas
-del catálogo sintético y el bloqueo inmediato tras revocar. Las dos ventanas
-de [ADR-026](../decisions/ADR-026-mcp.md) terminaron. Se eliminaron los dos
-registros de prueba de ChatGPT. Una nueva conexión requiere una URL vigente.
+Las dos ventanas de túnel y las dos de Render de
+[ADR-026](../decisions/ADR-026-mcp.md) terminaron. Se eliminaron los
+registros de los túneles. El complemento privado **SGI Comarca Render**
+probó las tres herramientas con datos ficticios y solicitó reconexión tras
+revocar el permiso. El [laboratorio](../deployment/mcp-catalog-lab.md)
+está suspendido. Ver el [incidente de cierre](CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio).
 
-El [laboratorio de catálogo](../deployment/mcp-catalog-lab.md) ya pasó el
-ensayo HTTPS local. Comprobar el resultado de GitHub Actions para la revisión
-publicada en `codex/mcp-foundation`. El espacio confirmado de Render solo
-está autorizado para consulta. Verificar el margen de horas, compilación y
-transferencia antes de proponer un servicio separado. Una vez autorizado
-el despliegue, validar la URL real y las rutas permitidas, repetir la
-consulta y revocar desde Mi cuenta. Ante riesgos de costo o de suspensión
-del SGI actual, mantener el ensayo local.
+1. Verificar la imagen Linux con el corte horario absoluto. La revisión
+   desplegada `fc161fc` carece de ese control. No reanudar esa versión.
+2. Antes de otra ventana, comprobar que la suspensión administrativa puede
+   ejecutarse a tiempo aunque se interrumpa la sesión de trabajo. Solicitar
+   autorización específica y verificar revisión, destino, cuotas compartidas
+   con staging, hora de corte UTC y credencial nueva.
+3. Si se autoriza, comprobar en ChatGPT la reconexión completa tras un
+   arranque en frío y repetir la revocación. El primer cliente de prueba
+   tardó 42,8 segundos en recibir los metadatos. En ChatGPT solo se llegó
+   a observar la espera del segundo arranque. Evitar tráfico de mantenimiento.
 
 Para cualquier acceso operativo habrá que revisar por separado el bloqueo
 de producción y bases externas, los permisos y la revocación. Mantener

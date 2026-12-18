@@ -315,6 +315,7 @@ export function chatGptPilotTests(
       const connection = (await status()).connection!;
       const version = '2026-07-28';
       const ingress = createLabIngress({
+        expiresAt: Date.now() + 60000,
         origin: url.origin.replace('http:', 'https:'),
         apiPort: Number(url.port),
       });

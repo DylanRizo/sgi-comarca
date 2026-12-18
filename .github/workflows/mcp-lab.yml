@@ -25,10 +25,10 @@ jobs:
         run: |
           docker buildx build --platform linux/amd64 --load \
             --file deploy/mcp-lab/Dockerfile --tag sgi-mcp-lab:verification .
-      - name: Verify the final image with a disposable database and no network
+      - name: Verify isolated restart, sign-in and automatic cutoff
         run: |
           test "$(docker image inspect --format '{{.Config.User}}' sgi-mcp-lab:verification)" = postgres
           docker run --rm --network none --read-only --memory 512m \
-            --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=192m \
+            --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=256m \
             --mount "type=bind,src=$GITHUB_WORKSPACE/deploy/mcp-lab/check.mjs,dst=/lab/check.mjs,readonly" \
-            --entrypoint node sgi-mcp-lab:verification /lab/check.mjs
+            --entrypoint node sgi-mcp-lab:verification /lab/check.mjs --verify-restart

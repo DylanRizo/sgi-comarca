@@ -8,6 +8,11 @@ test -n "${MCP_LAB_READER_HASH:-}"
 test -z "${DATABASE_URL:-}"
 test -z "${MCP_LAB_DATABASE_URL:-}"
 test -n "${RENDER_EXTERNAL_URL:-}"
+# A platform restart after the window must fail before creating a database.
+node --input-type=module -e '
+  import { labDeadline } from "./apps/api/dist/mcp/lab/deadline.js";
+  labDeadline(process.env.MCP_LAB_EXPIRES_AT);
+'
 export NODE_ENV=test MCP_LAB_ORIGIN="$RENDER_EXTERNAL_URL"
 PGDATA="$(mktemp -d)"
 export PGDATA PGPORT=55432

@@ -11,6 +11,9 @@ import { loadLabSite } from './site.js';
 // the operational bootstrap until the isolated environment has been set.
 async function serve() {
   const config = labConfig(process.env);
+  // This disposable process owns both HTTP listeners. Terminate even pending
+  // requests at the cutoff. The container's EXIT trap then stops PostgreSQL.
+  setTimeout(() => process.exit(0), config.expiresAt - Date.now()).unref();
   const site = loadLabSite(resolve('apps/web/.next'));
   delete process.env.MCP_LAB_READER_HASH;
   delete process.env.MCP_LAB_DATABASE_URL;
@@ -38,6 +41,7 @@ async function serve() {
     await import('../../auth/application/session.service.js');
   const sessions = app.get(SessionService);
   const server = createLabIngress({
+    expiresAt: config.expiresAt,
     origin: config.origin,
     apiPort,
     site,

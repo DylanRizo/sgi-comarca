@@ -2,15 +2,35 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { Argon2PasswordHasher } from '../../auth/infrastructure/argon2-password-hasher.js';
 import { labConfig } from './config.js';
+import { labDeadline } from './deadline.js';
 import { createLabIngress } from './ingress.js';
 
 const host = 'sgi-comarca-mcp-lab.onrender.com';
 const origin = 'https://' + host;
 const resource = '/api/v1/mcp/chatgpt';
+
+it('preserves the absolute cutoff across restarts and rejects invalid or expired windows', () => {
+  const start = Date.parse('2026-12-18T03:54:08.000Z');
+  const end = start + 3600000;
+  const cutoff = new Date(end).toISOString();
+  expect(labDeadline(cutoff, start)).toBe(end);
+  expect(labDeadline(cutoff, end - 1)).toBe(end);
+  for (const now of [start - 1, end, end + 1])
+    expect(() => labDeadline(cutoff, now)).toThrow();
+  for (const raw of [
+    undefined,
+    '',
+    '3600',
+    cutoff.slice(0, -1),
+    cutoff.replace('Z', '+00:00'),
+    cutoff + '\n',
+  ])
+    expect(() => labDeadline(raw, start)).toThrow();
+});
 
 it('accepts only the dedicated lab, SGI password encoding and the loopback test database', async () => {
   const hash = await new Argon2PasswordHasher().hash(
@@ -22,6 +42,7 @@ it('accepts only the dedicated lab, SGI password encoding and the loopback test 
     '@127.0.0.1:55432/mcp_lab_catalog';
   const env = {
     MCP_LAB_MODE: 'synthetic-only',
+    MCP_LAB_EXPIRES_AT: new Date(Date.now() + 60000).toISOString(),
     MCP_LAB_ORIGIN: origin,
     RENDER_EXTERNAL_URL: origin,
     RENDER: 'true',
@@ -39,6 +60,8 @@ it('accepts only the dedicated lab, SGI password encoding and the loopback test 
     }).bind,
   ).toBe('127.0.0.1');
   for (const change of [
+    { MCP_LAB_EXPIRES_AT: undefined },
+    { MCP_LAB_EXPIRES_AT: new Date(Date.now()).toISOString() },
     { MCP_LAB_MODE: 'true' },
     { NODE_ENV: 'production' },
     { NODE_ENV: 'staging' },
@@ -82,6 +105,7 @@ it('isolates SGI cookies from bearer requests and drops all unapproved routes an
   };
   await start(upstream);
   const proxy = createLabIngress({
+    expiresAt: Date.now() + 60000,
     origin,
     apiPort: (upstream.address() as AddressInfo).port,
     hasSession: async (cookie) => cookie === 'test=active',
@@ -173,4 +197,58 @@ it('isolates SGI cookies from bearer requests and drops all unapproved routes an
     expect.arrayContaining(['origin', 'cookie', 'x-csrf-token']),
   );
   expect(forwarded).toEqual([resource, resource + '/authorize']);
+});
+
+it('blocks every lab route at the cutoff including pending session and MCP responses', async ({
+  onTestFinished,
+}) => {
+  const clock = vi.spyOn(Date, 'now');
+  onTestFinished(() => {
+    clock.mockRestore();
+  });
+  const expiresAt = Date.now() + 60000;
+  const expire = () => clock.mockReturnValue(expiresAt);
+  const page = vi.fn(() => false);
+  const session = vi.fn(async () => {
+    expire();
+    return true;
+  });
+  const forwarded: string[] = [];
+  const upstream = createServer((req, res) => {
+    forwarded.push(req.url ?? '');
+    expire();
+    res.end('late response');
+  });
+  await new Promise<void>((resolve, reject) =>
+    upstream.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  onTestFinished(
+    () => new Promise<void>((resolve) => upstream.close(() => resolve())),
+  );
+  const options = {
+    expiresAt,
+    origin,
+    apiPort: (upstream.address() as AddressInfo).port,
+    hasSession: session,
+    site: page,
+  };
+  const http = request(createLabIngress(options));
+  const get = (path: string) => http.get(path).set('Host', host);
+  const post = (path: string) => http.post(path).set('Host', host);
+  await post(resource).expect(503, '');
+  clock.mockReturnValue(expiresAt - 1);
+  await get('/account').set('Cookie', 'test=active').expect(503, '');
+  expect(() => createLabIngress(options)).toThrow();
+  for (const path of [
+    '/.well-known/oauth-authorization-server',
+    '/account/chatgpt',
+    '/login',
+    '/_next/static/test/sample.js',
+  ])
+    await get(path).set('Cookie', 'test=active').expect(503, '');
+  for (const path of [resource, resource + '/token', '/api/v1/auth/login'])
+    await post(path).expect(503, '');
+  expect(session).toHaveBeenCalledTimes(1);
+  expect(page).not.toHaveBeenCalled();
+  expect(forwarded).toEqual([resource]);
 });

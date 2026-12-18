@@ -33,6 +33,7 @@ const revoke = /^\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/revoke$/u;
 
 type Upstream = 'machine' | 'session';
 type Options = {
+  expiresAt: number;
   origin: string;
   apiPort: number;
   site?: LabSite;
@@ -87,12 +88,15 @@ function finish(res: ServerResponse, status: number) {
 
 // Dedicated entry point for a disposable synthetic lab. The normal API never starts this listener.
 export function createLabIngress({
+  expiresAt,
   origin,
   apiPort,
   site,
   hasSession,
 }: Options) {
   const target = new URL(origin);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())
+    throw new Error('Invalid or expired lab deadline.');
   if (
     target.protocol !== 'https:' ||
     target.origin !== origin ||
@@ -108,6 +112,8 @@ export function createLabIngress({
   return createServer(
     { requestTimeout: 15000, headersTimeout: 10000 },
     (req, res) => {
+      // The wall clock also guards the interval before a delayed timer runs.
+      if (Date.now() >= expiresAt) return finish(res, 503);
       const { headers, method = '', url = '' } = req;
       res.setHeader('Cache-Control', 'no-store, no-transform');
       res.setHeader('Referrer-Policy', 'no-referrer');
@@ -135,6 +141,7 @@ export function createLabIngress({
             : Promise.resolve(false);
         void session
           .then((allowed) => {
+            if (Date.now() >= expiresAt) return finish(res, 503);
             if (allowed) {
               if (!site?.(url, res)) finish(res, 404);
               return;
@@ -197,7 +204,7 @@ export function createLabIngress({
           loginPending = false;
         });
       }
-      forward(req, res, kind, apiPort, target.host);
+      forward(req, res, kind, apiPort, target.host, expiresAt);
     },
   );
 }
@@ -208,6 +215,7 @@ function forward(
   kind: Upstream,
   port: number,
   host: string,
+  expiresAt: number,
 ) {
   const headers = headersFor(kind, host, req.headers);
   if (req.headers['content-length'])
@@ -222,6 +230,10 @@ function forward(
       timeout: 15000,
     },
     (upstream) => {
+      if (Date.now() >= expiresAt) {
+        upstream.destroy();
+        return finish(res, 503);
+      }
       const output: OutgoingHttpHeaders = {};
       for (const name of [
         'content-type',
