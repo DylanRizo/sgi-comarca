@@ -4,6 +4,26 @@ Updated: 2026-12-20.
 
 ## MCP de catálogo — preparación de lectura de inventario
 
+### Piloto cerrado y revocación verificada — 21 de diciembre de 2026
+
+La versión de cinco códigos se desplegó en staging con el MCP apagado.
+Después de probar la conexión de lectura se configuró TLS con
+`verify-full`. En la primera ventana coincidieron las cinco consultas
+con el SGI. Se comprobó la caducidad del permiso y el bloqueo después del
+corte. En la segunda ventana la auditoría registró conexión, una lectura
+y revocación en menos de un minuto. La misma consulta recibió un error de
+autorización antes de cerrar la sesión. Se apagó el MCP y se retiraron
+los tres parámetros privados del servicio. Verificar siempre el estado
+actual antes de operar.
+
+El [catálogo disponible](../integrations/mcp-inventory-pilot.md#preparación-local-de-catálogo-disponible)
+se preparó con el MCP apagado. Pasaron lint, tipos, compilación, 458 pruebas
+unitarias, 440 de integración con PostgreSQL 18 local aislado y la prueba
+Playwright de consentimiento y revocación con intercambio simulado.
+El responsable autorizó la publicación del código y, si pasa la validación
+completa, la fusión y el despliegue en staging con el MCP apagado. No se
+autorizó ampliar el acceso ni abrir una nueva ventana.
+
 ### Ventana de lectura en revisión — 20 de diciembre de 2026
 
 Se preparó la [configuración acotada de staging](../integrations/mcp-inventory-pilot.md#condiciones-para-una-ventana-autorizada)

@@ -654,6 +654,37 @@ export function chatGptPilotTests(
       });
       await expect(form()).rejects.toMatchObject({ status: 404 });
       now = start;
+      const expanded = new ChatGptAccessService(
+        db,
+        {
+          ...config,
+          mcpChatGptProducts: 'staging-available',
+          mcpChatGptStagingWindow: JSON.stringify({
+            databaseHost,
+            startsAt: new Date(start).toISOString(),
+            endsAt: new Date(end).toISOString(),
+            catalog: 'available',
+          }),
+        },
+        new EffectivePermissionsService(db),
+        async () => true,
+        { now: () => new Date(now) },
+      );
+      expect(await expanded.status(readerId)).toEqual({
+        enabled: true,
+        availableCatalog: true,
+        connection: null,
+      });
+      await expect(
+        expanded.decide(actor, request, origin),
+      ).rejects.toMatchObject({ status: 403 });
+      const expandedRequest = { ...request, availableCatalog: true };
+      await expect(
+        access.decide(actor, expandedRequest, origin),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        expanded.decide(actor, expandedRequest, origin),
+      ).resolves.toHaveProperty('redirectUrl');
       await expect(
         access.decide(
           actor,
