@@ -28,15 +28,18 @@ Para el [piloto de lectura](../integrations/mcp-inventory-pilot.md) ya se
 fijaron cinco códigos en una consulta de solo lectura a staging. No repetir
 la selección para sustituir códigos. El titular activó el lector y se
 verificó su único permiso, `inventory.read`. La invitación se consumió.
-Revisar la [propuesta para staging](../integrations/mcp-inventory-pilot.md#propuesta-para-staging).
-REQUIRES_HUMAN_APPROVAL para habilitar el acceso operativo, desplegar
-o compartir datos reales con ChatGPT. Confirmar la custodia,
+Las dos ventanas de cinco códigos terminaron. Se verificaron el bloqueo
+por caducidad y la revocación anticipada. La siguiente revisión corresponde
+al [catálogo disponible](../integrations/mcp-inventory-pilot.md#preparación-local-de-catálogo-disponible).
+El responsable autorizó la fusión y el despliegue en staging con el MCP
+apagado si pasa la validación completa. REQUIRES_HUMAN_APPROVAL para habilitar
+el acceso operativo o compartir datos reales con ChatGPT. Confirmar la custodia,
 revisar el alcance de la sesión interactiva, confirmar la fuente, verificar
 ambas identidades y acordar la ventana de acceso.
 La implementación local admite una ventana acotada solo en el destino de
 staging. Producción sigue bloqueada. Mantener aislado el laboratorio.
 Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
-antes de solicitar un despliegue con el MCP apagado.
+antes del despliegue. Verificar después el cierre de las rutas del MCP.
 Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
 ## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-3

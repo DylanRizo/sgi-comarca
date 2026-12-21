@@ -32,6 +32,7 @@ export function ChatGptConsent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [availableCatalog, setAvailableCatalog] = useState(false);
   // ChatGPT may send a language preference. Only the OAuth fields reach the API.
   const locales = search.getAll('ui_locales');
   const query = Object.fromEntries(
@@ -63,7 +64,10 @@ export function ChatGptConsent() {
     void chatGptApi
       .status()
       .then((result) => {
-        if (!ignore) setEnabled(result.enabled);
+        if (!ignore) {
+          setAvailableCatalog(result.availableCatalog === true);
+          setEnabled(result.enabled);
+        }
       })
       .catch(() => {
         if (!ignore) setEnabled(false);
@@ -84,6 +88,7 @@ export function ChatGptConsent() {
         query,
         approved,
         await getCsrfToken(),
+        availableCatalog,
       );
       const target = new URL(result.redirectUrl);
       if (
@@ -125,6 +130,14 @@ export function ChatGptConsent() {
   return (
     <div className="auth-form" aria-busy={busy}>
       <h2>Consultar productos disponibles</h2>
+      {availableCatalog && (
+        <p>
+          <strong>Todo el catálogo disponible</strong>. ChatGPT podrá listar
+          todos los productos activos con existencias, buscar por nombre o
+          código y consultar cada variante. Cada página muestra hasta 25
+          productos.
+        </p>
+      )}
       <p>
         Vas a compartir con ChatGPT los datos del catálogo que puede consultar{' '}
         <strong>{state.session.displayName}</strong>.

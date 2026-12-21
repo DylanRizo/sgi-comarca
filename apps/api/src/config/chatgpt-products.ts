@@ -1,11 +1,11 @@
-export type ChatGptProducts = 'synthetic-all' | readonly string[];
+export type ChatGptProducts =
+  'synthetic-all' | 'staging-available' | readonly string[];
 
-// Only the isolated synthetic trial needs unrestricted discovery. A missing
-// or malformed selection must never turn into a full catalog.
+// The staging selection also requires a matching, bounded window.
 export function chatGptProducts(
   raw: string | undefined,
 ): ChatGptProducts | null {
-  if (raw === 'synthetic-all') return raw;
+  if (raw === 'synthetic-all' || raw === 'staging-available') return raw;
   if (!raw) return null;
   try {
     const codes: unknown = JSON.parse(raw);
