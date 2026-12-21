@@ -451,7 +451,9 @@ export class AuthenticationDatabase {
    * before the next suite.
    */
   async grantCrm(
-    codes: readonly ('crm.manage' | 'crm.read' | 'crm.sales.link')[],
+    codes: readonly (
+      'crm.export' | 'crm.manage' | 'crm.read' | 'crm.sales.link'
+    )[],
     identifier = 'dylan',
   ): Promise<void> {
     const user = await this.client.user.findUniqueOrThrow({
@@ -506,7 +508,11 @@ export class AuthenticationDatabase {
    * carries its number, audit and command like any other. The actor must
    * already be active and hold crm.manage.
    */
-  async createCrmCustomer(name: string, identifier = 'dylan'): Promise<string> {
+  async createCrmCustomer(
+    name: string,
+    identifier = 'dylan',
+    details: { locality?: string; notes?: string } = {},
+  ): Promise<string> {
     const user = await this.client.user.findUniqueOrThrow({
       select: { id: true },
       where: { loginIdentifier: identifier },
@@ -514,9 +520,20 @@ export class AuthenticationDatabase {
     const customer = await new CrmCustomerCommandService(this.client).create(
       { userId: user.id, via: 'WEB' },
       randomBytes(16).toString('hex'),
-      { displayName: name, kind: 'PERSON' },
+      { displayName: name, kind: 'PERSON', ...details },
     );
     return customer.id;
+  }
+
+  /** ADR-027 CRM-4: how many audited exports a segment has. */
+  async crmExportAudits(segmentName: string): Promise<number> {
+    const segment = await this.client.crmSegment.findFirstOrThrow({
+      select: { id: true },
+      where: { name: segmentName },
+    });
+    return this.client.auditLog.count({
+      where: { action: 'crm.segment.exported', entityId: segment.id },
+    });
   }
 
   /**
