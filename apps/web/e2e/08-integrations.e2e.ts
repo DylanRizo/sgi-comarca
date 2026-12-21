@@ -75,6 +75,7 @@ test.describe('Integration keys', () => {
     const id = randomUUID();
     let connected = false;
     const decisions: boolean[] = [];
+    let availableCatalog = false;
     // Stub only the OAuth exchange and the external callback. Never send the browser to ChatGPT.
     await page.route('https://chatgpt.com/**', (route) =>
       route.fulfill({
@@ -99,7 +100,14 @@ test.describe('Integration keys', () => {
           : null;
         return route.fulfill({
           headers,
-          json: { data: { enabled: true, connection }, meta },
+          json: {
+            data: {
+              enabled: true,
+              connection,
+              ...(availableCatalog ? { availableCatalog: true } : {}),
+            },
+            meta,
+          },
         });
       }
       expect(Boolean(req.headers()['x-csrf-token'])).toBe(true);
@@ -107,6 +115,9 @@ test.describe('Integration keys', () => {
         const decision = req.postDataJSON() as { approved: boolean };
         expect(decision).toMatchObject(Object.fromEntries(query));
         expect(decision).not.toHaveProperty('ui_locales');
+        if (availableCatalog)
+          expect(decision).toHaveProperty('availableCatalog', true);
+        else expect(decision).not.toHaveProperty('availableCatalog');
         decisions.push(decision.approved);
         connected = decision.approved;
         const params = new URLSearchParams({
@@ -142,9 +153,13 @@ test.describe('Integration keys', () => {
       ).toHaveCount(0);
     }
     for (const name of ['Rechazar', 'Permitir lectura por 10 minutos']) {
+      availableCatalog = name !== 'Rechazar';
       await page.goto(name === 'Rechazar' ? url : url + '&ui_locales=es-419');
       await expect(page.getByText(/Precio de venta o un aviso/u)).toBeVisible();
       await expect(page.getByText(/Cantidad total disponible/u)).toBeVisible();
+      await expect(page.getByText('Todo el catálogo disponible')).toHaveCount(
+        availableCatalog ? 1 : 0,
+      );
       await page.getByRole('button', { name, exact: true }).click();
       await expect(page.getByText('Retorno simulado')).toBeVisible();
     }

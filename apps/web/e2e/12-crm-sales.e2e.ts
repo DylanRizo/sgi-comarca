@@ -194,7 +194,9 @@ test.describe('ADR-027 CRM sale links and waitlist', () => {
       .getByRole('link', { name: 'Lista de espera' })
       .click();
     await expect(page).toHaveURL('/crm/waitlist');
-    await page.getByLabel('Producto').fill(multiWarehouseCode);
+    await page
+      .getByRole('searchbox', { name: 'Producto' })
+      .fill(multiWarehouseCode);
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     const group = page.getByRole('region', {
       name: new RegExp(multiWarehouseCode, 'u'),

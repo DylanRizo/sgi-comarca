@@ -55,7 +55,9 @@ export function createCatalogServer(
   authorization: CatalogAccess = 'local',
 ): McpServer {
   const codes =
-    authorization !== 'local' && authorization.products !== 'synthetic-all'
+    authorization !== 'local' &&
+    authorization.products !== 'synthetic-all' &&
+    authorization.products !== 'staging-available'
       ? new Set(authorization.products)
       : null;
   const security =
