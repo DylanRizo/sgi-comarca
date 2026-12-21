@@ -6,7 +6,6 @@ import type {
   CrmCustomerListQuery,
   CrmCustomerSummary,
   CrmPersonRef,
-  CrmRelationship,
   PaginatedData,
 } from '@sgi/contracts';
 import { crmLimits, crmRelationships } from '@sgi/contracts';
@@ -17,7 +16,14 @@ import { pageOffset, pageResult } from '../../common/pagination.js';
 import { requireUuid } from '../domain/crm-customer-input.js';
 import { foldForSearch } from '../domain/crm-text.js';
 import { CrmError } from '../domain/crm.errors.js';
+import { storedSegmentFilters } from '../domain/crm-segment-input.js';
 import { assertActorPermission, normalizeActor } from './crm-command-runner.js';
+import {
+  literalSearch,
+  purchaseLink,
+  relationshipFilter,
+  segmentWhere,
+} from './crm-segment-scope.js';
 
 const person = { select: { id: true, displayName: true } } as const;
 
@@ -35,16 +41,6 @@ const activeContacts = {
     createdAt: true,
   },
 } as const satisfies Prisma.CrmCustomer$contactPointsArgs;
-
-/**
- * What makes a record a customer (owner decision of 2026-12-17): an active
- * link to a sale that is not cancelled. Revoking the link or cancelling the
- * sale turns it back into a prospect; nothing is stored.
- */
-const purchaseLink = {
-  revokedAt: null,
-  sale: { status: { not: 'CANCELLED' } },
-} as const satisfies Prisma.CrmSaleLinkWhereInput;
 
 const summarySelect = {
   id: true,
@@ -141,19 +137,6 @@ function mapDetail(record: DetailRecord): CrmCustomerDetail {
   };
 }
 
-/** `LIKE` wildcards in user input are literal text, not patterns. */
-function literalSearch(value: string): string {
-  return value.replace(/[\\%_]/gu, '');
-}
-
-function relationshipFilter(
-  relationship: CrmRelationship | undefined,
-): Prisma.CrmCustomerWhereInput {
-  if (relationship === 'CUSTOMER') return { saleLinks: { some: purchaseLink } };
-  if (relationship === 'PROSPECT') return { saleLinks: { none: purchaseLink } };
-  return {};
-}
-
 export class CrmCustomerReadService {
   private readonly permissions: EffectivePermissionsService;
 
@@ -193,6 +176,21 @@ export class CrmCustomerReadService {
     const and: Prisma.CrmCustomerWhereInput[] = [
       relationshipFilter(query.relationship),
     ];
+    if (query.segmentId) {
+      const segment = await this.client.crmSegment.findUnique({
+        select: { archivedAt: true, filters: true },
+        where: { id: requireUuid(query.segmentId) },
+      });
+      if (!segment) throw new CrmError('CRM_SEGMENT_NOT_FOUND');
+      if (segment.archivedAt) throw new CrmError('CRM_SEGMENT_ARCHIVED');
+      and.push(
+        await segmentWhere(
+          this.client,
+          storedSegmentFilters(segment.filters),
+          new Date(),
+        ),
+      );
+    }
     if (!query.includeArchived) and.push({ archivedAt: null });
     if (query.channelId) {
       and.push({ sourceChannelId: requireUuid(query.channelId) });

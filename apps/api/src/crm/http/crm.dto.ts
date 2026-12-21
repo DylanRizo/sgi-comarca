@@ -138,6 +138,10 @@ export class CrmCustomerQueryDto extends PaginationQueryDto {
   q?: string;
 
   @IsOptional()
+  @IsUUID()
+  segmentId?: string;
+
+  @IsOptional()
   @IsIn(crmRelationships)
   relationship?: CrmRelationship;
 

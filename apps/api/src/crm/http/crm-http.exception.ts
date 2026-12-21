@@ -114,6 +114,31 @@ const statuses: Record<CrmPublicErrorCode, [HttpStatus, string]> = {
     HttpStatus.CONFLICT,
     'El cliente ya tiene ese producto anotado y abierto.',
   ],
+  CRM_SEGMENT_NOT_FOUND: [HttpStatus.NOT_FOUND, 'El segmento no existe.'],
+  CRM_SEGMENT_ARCHIVED: [
+    HttpStatus.CONFLICT,
+    'El segmento está archivado y ya no se modifica ni se consulta.',
+  ],
+  CRM_SEGMENT_NAME_TAKEN: [
+    HttpStatus.CONFLICT,
+    'Ya existe un segmento activo con ese nombre.',
+  ],
+  CRM_SEGMENT_FILTER_FORBIDDEN: [
+    HttpStatus.FORBIDDEN,
+    'Los filtros de compras exigen además acceso a ventas.',
+  ],
+  CRM_EXPORT_TOO_LARGE: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'El segmento supera el máximo exportable. Acótalo con más filtros.',
+  ],
+  CRM_RANGE_INVALID: [
+    HttpStatus.BAD_REQUEST,
+    'El rango de fechas no es válido.',
+  ],
+  CRM_RANGE_TOO_WIDE: [
+    HttpStatus.BAD_REQUEST,
+    'El rango de fechas supera el máximo permitido.',
+  ],
   CRM_STALE_UPDATE: [
     HttpStatus.CONFLICT,
     'El registro cambió desde que lo abriste. Recargalo y volvé a intentar.',
