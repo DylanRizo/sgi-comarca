@@ -13,14 +13,21 @@ import { projectCatalogItem } from './integration-catalog.projection.js';
 export class IntegrationCatalogService {
   constructor(private readonly inventory: InventoryReadService) {}
 
-  async list(input: PageInput): Promise<PaginatedData<IntegrationCatalogItem>> {
+  async list(
+    input: PageInput,
+    filter?: { search: string } | { code: string },
+  ): Promise<PaginatedData<IntegrationCatalogItem>> {
     const query = Object.assign(new InventoryListQueryDto(), {
       active: true,
       availableOnly: true,
       page: input.page,
       pageSize: input.pageSize,
+      ...(filter && 'search' in filter ? { search: filter.search } : {}),
     });
-    const page = await this.inventory.list(query);
+    const page = await this.inventory.list(
+      query,
+      filter && 'code' in filter ? filter.code : undefined,
+    );
     return {
       items: page.items.map(projectCatalogItem),
       pagination: page.pagination,

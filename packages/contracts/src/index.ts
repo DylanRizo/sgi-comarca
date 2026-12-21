@@ -200,3 +200,4 @@ export {
   type ProductSpecificationsAccessView,
 } from './product-specifications.js';
 export * from './treasury.js';
+export * from './chatgpt.js';

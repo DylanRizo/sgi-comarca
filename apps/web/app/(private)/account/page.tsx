@@ -3,6 +3,9 @@
 import Link from 'next/link';
 import { useAuth } from '@/providers/auth-provider';
 import { AlexaLinkStatus } from '@/components/auth/alexa-link-status';
+import { ChatGptStatus } from '@/components/auth/chatgpt-status';
+import { LogoutButton } from '@/components/auth/logout-button';
+import { catalogLab } from '@/lib/environment';
 
 const labels: Record<string, string> = {
   'inventory.read': 'Consultar productos y existencias',
@@ -52,9 +55,13 @@ export default function AccountPage() {
             {session.displayName} · {session.identifier}
           </p>
         </div>
-        <Link className="primary-button" href="/account/change-password">
-          Cambiar contraseña
-        </Link>
+        {catalogLab ? (
+          <LogoutButton />
+        ) : (
+          <Link className="primary-button" href="/account/change-password">
+            Cambiar contraseña
+          </Link>
+        )}
       </header>
       <section className="detail-section">
         <h2>Acciones disponibles</h2>
@@ -66,7 +73,8 @@ export default function AccountPage() {
           ))}
         </ul>
       </section>
-      <AlexaLinkStatus />
+      {!catalogLab && <AlexaLinkStatus />}
+      <ChatGptStatus />
       <details className="detail-section">
         <summary>Detalles de la sesión</summary>
         <dl className="session-details">
