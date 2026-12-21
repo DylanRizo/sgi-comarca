@@ -47,6 +47,16 @@ function view(balances: InventoryBalanceView[]): ProductInventoryView {
 }
 
 describe('projectCatalogItem', () => {
+  it('keeps distinct cents at the upper end of NUMERIC(18,2)', () => {
+    const a = balance({ currentUnitPrice: '9999999999999999.98' });
+    const b = balance({ currentUnitPrice: '9999999999999999.99' });
+    expect(projectCatalogItem(view([a])).unitPrice).toBe('9999999999999999.98');
+    expect(projectCatalogItem(view([a, b]))).toMatchObject({
+      unitPrice: null,
+      priceIssue: 'MIXED',
+    });
+  });
+
   it('publishes the single price every stocked warehouse agrees on', () => {
     const item = projectCatalogItem(
       view([balance(), balance({ currentUnitPrice: '300' })]),

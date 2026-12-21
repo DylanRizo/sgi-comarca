@@ -7,6 +7,7 @@ import type {
   LoginRequest,
 } from '@sgi/contracts';
 
+import { catalogLab } from '@/lib/environment';
 import { apiRequest } from './api-client';
 
 export const authApi = {
@@ -29,6 +30,8 @@ export const authApi = {
     }),
   logout: (csrfToken: string) =>
     apiRequest<void>('/api/v1/auth/logout', {
+      // Keep a definite body length through the temporary lab tunnel.
+      body: catalogLab ? {} : undefined,
       csrfToken,
       method: 'POST',
     }),

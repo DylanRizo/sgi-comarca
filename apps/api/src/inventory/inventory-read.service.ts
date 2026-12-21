@@ -43,6 +43,7 @@ export class InventoryReadService {
 
   async list(
     input: InventoryListQueryDto,
+    exactProductCode?: string,
   ): Promise<PaginatedData<ProductInventoryView>> {
     const search = input.search?.trim();
     const balanceWhere = {
@@ -50,6 +51,7 @@ export class InventoryReadService {
       ...(input.availableOnly ? { quantity: { gt: 0 } } : {}),
     };
     const productWhere = {
+      ...(exactProductCode === undefined ? {} : { code: exactProductCode }),
       ...(input.active === undefined ? {} : { active: input.active }),
       ...(search
         ? {

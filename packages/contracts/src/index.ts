@@ -201,3 +201,4 @@ export {
 } from './product-specifications.js';
 export * from './treasury.js';
 export * from './crm.js';
+export * from './chatgpt.js';
