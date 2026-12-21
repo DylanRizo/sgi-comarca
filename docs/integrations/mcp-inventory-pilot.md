@@ -1,11 +1,42 @@
 # Piloto de lectura de inventario desde ChatGPT
 
-**Selección verificada · 20 de diciembre de 2026.** El responsable aprobó
-el piloto para cinco variantes y su selección automática de solo lectura.
-La conexión de ChatGPT al inventario sigue desactivada. El código local
-incluye una opción exclusiva para staging, pendiente de revisión y despliegue.
-Producción permanece bloqueada. El laboratorio
-solo admite datos sintéticos. Se conserva [ADR-026](../decisions/ADR-026-mcp.md).
+## Preparación local de catálogo disponible
+
+Se autorizó desplegar el código en staging apagado tras la validación
+completa. La ventana de cinco códigos conserva su alcance. Para ensayar el catálogo
+disponible en staging se requiere otra aprobación explícita. El modo ampliado
+exige simultáneamente `MCP_CHATGPT_PRODUCT_CODES=staging-available` y
+`"catalog":"available"` dentro de `MCP_CHATGPT_STAGING_WINDOW`. Si falta
+uno de los dos ajustes o hay una lista de códigos junto al modo ampliado,
+la configuración se rechaza. Se mantienen el lector único, la comprobación
+TLS, la ventana máxima de una hora y los permisos revocables de hasta diez
+minutos. El modo de laboratorio sigue separado.
+
+Antes de activar, desplegar la web y la API con la integración apagada.
+El consentimiento debe mencionar el catálogo completo de productos activos
+con existencias y las consultas por nombre y código. Una pantalla anterior
+que omita la confirmación del alcance ampliado no puede autorizarlo.
+Probar listado y búsqueda de hasta 25 filas por página, consulta exacta,
+auditoría, revocación y cierre. El tope por página permite recorrer todo
+el catálogo en varias consultas. No habilitar en producción.
+
+## Resultado de la primera ventana de cinco variantes
+
+El responsable aprobó el piloto de solo lectura y la selección automática.
+El 20 de diciembre de 2026 se verificaron cinco lecturas por código exacto
+en ChatGPT privado. Coincidieron código, nombre, cantidad y precio. La
+muestra no incluyó precios en revisión. Tras caducar el permiso, ChatGPT
+pidió reconectar y la auditoría siguió en cinco lecturas. El 21 de diciembre,
+después del corte, ambas rutas de descubrimiento, el canje y el recurso
+MCP devolvieron 404. La salud y disponibilidad de la API devolvieron 200.
+En otra ventana de cinco códigos se revocó el permiso desde Mi cuenta
+menos de un minuto después de la conexión. El complemento rechazó la
+misma consulta antes del cierre de sesión. La auditoría solo registró
+la lectura previa. Se retiraron los tres parámetros privados de Render
+y se volvió a verificar el bloqueo del MCP.
+La evidencia detallada se conserva fuera de Git. Producción permanece
+bloqueada y el laboratorio solo admite datos sintéticos.
+Se conserva [ADR-026](../decisions/ADR-026-mcp.md).
 
 ## Alcance preparado
 
@@ -93,7 +124,7 @@ registros de ejecución.
 
 ## Propuesta para staging
 
-Implementada localmente, pendiente de autorización operativa. Activar el
+La versión de cinco códigos se probó y se cerró en staging. Activar el
 lector o cambiar únicamente `MCP_CHATGPT_ENABLED` no habilita staging.
 No se agregaron rutas ni cambios en la base de datos para esta etapa.
 
@@ -120,8 +151,9 @@ el origen de Render del servicio API de [ADR-014](../decisions/ADR-014-staging-c
 el emisor HTTPS de staging y el dominio web principal en primera posición.
 Se admite como segundo origen del SGI solo el respaldo de Render de la web.
 Únicamente el dominio principal puede enviar el consentimiento. El servidor
-rechaza una llave MCP local configurada y exige exactamente cinco códigos
-distintos. No cambiar las variables del laboratorio.
+rechaza una llave MCP local configurada. El piloto desplegado exige
+exactamente cinco códigos distintos. La ampliación local se describe al
+inicio de esta guía. No cambiar las variables del laboratorio.
 
 Además del lector, los códigos y la habilitación explícita, la API requiere
 `MCP_CHATGPT_STAGING_WINDOW`, un objeto JSON privado con tres campos.

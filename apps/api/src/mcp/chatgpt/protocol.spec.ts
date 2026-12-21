@@ -86,6 +86,36 @@ describe('ChatGPT pilot boundary', () => {
       /^https:\/\/sgi\.lacomarcanic\.com\//u,
     );
     expect(JSON.stringify(endpoints)).not.toContain(databaseHost);
+    const expanded = {
+      ...config,
+      mcpChatGptProducts: chatGptProducts('staging-available'),
+      mcpChatGptStagingWindow: JSON.stringify({
+        ...pilot,
+        catalog: 'available',
+      }),
+    };
+    expect(chatGptEndpoints(expanded)?.window.endsAt).toBe(
+      Date.parse(pilot.endsAt),
+    );
+    for (const change of [
+      { mcpChatGptProducts: config.mcpChatGptProducts },
+      { mcpChatGptProducts: null },
+      { mcpChatGptProducts: 'synthetic-all' as const },
+      { mcpChatGptStagingWindow: config.mcpChatGptStagingWindow },
+      {
+        mcpChatGptStagingWindow: JSON.stringify({
+          ...pilot,
+          catalog: 'available',
+          endsAt: '2026-12-20T11:00:00.001Z',
+        }),
+      },
+      {
+        nodeEnvironment: 'test',
+        mcpChatGptStagingWindow: undefined,
+        databaseUrl: 'postgresql://localhost/test',
+      },
+    ])
+      expect(chatGptEndpoints({ ...expanded, ...change })).toBeNull();
     for (const change of [
       { mcpChatGptEnabled: false },
       { mcpChatGptStagingWindow: undefined },

@@ -76,6 +76,7 @@ const client = {
 export const decisionSchema = z.strictObject({
   ...client,
   approved: z.boolean(),
+  availableCatalog: z.literal(true).optional(),
   state: z
     .string()
     .min(1)
