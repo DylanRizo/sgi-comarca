@@ -4,10 +4,11 @@ import type {
   ProductInventoryView,
 } from '@sgi/contracts';
 
-// Money is NUMERIC(18,2), so two decimals compare prices exactly: "300" and
-// "300.00" are the same price, not a disagreement between warehouses.
+// Prisma supplies canonical NUMERIC(18,2) strings. Converting to a JS number
+// here could collapse distinct prices from two warehouses into one quote.
 function normalizedPrice(value: string): string {
-  return Number(value).toFixed(2);
+  const [whole, fraction = ''] = value.split('.');
+  return `${whole}.${fraction.padEnd(2, '0')}`;
 }
 
 /**

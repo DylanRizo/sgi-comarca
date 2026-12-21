@@ -64,5 +64,10 @@ import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.
     },
     IntegrationKeyGuard,
   ],
+  exports: [
+    IntegrationKeyService,
+    IntegrationCatalogService,
+    IntegrationKeyGuard,
+  ],
 })
 export class IntegrationsModule {}
