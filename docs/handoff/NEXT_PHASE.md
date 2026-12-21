@@ -1,6 +1,43 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-10.
+Updated: 2026-12-20.
+
+## MCP de catálogo — siguiente decisión
+
+Las tres ventanas de túnel y las dos de Render de
+[ADR-026](../decisions/ADR-026-mcp.md) terminaron. Se eliminaron los dos
+primeros registros de túnel. El tercero quedó sin permiso y con el túnel
+cerrado. El complemento privado de Render probó las tres herramientas.
+ChatGPT completó la [reconexión y la segunda revocación](CURRENT_STATE.md#reconexión-desde-chatgpt-con-un-túnel-temporal)
+con un reinicio local y una espera simulada de 43 segundos. El
+[laboratorio de Render](../deployment/mcp-catalog-lab.md) está suspendido.
+Ver el [incidente de cierre](CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio).
+
+1. La [imagen de `31f5a4b`](https://github.com/DylanRizo/sgi-comarca/actions/runs/50403956340)
+   pasó el reinicio y el corte absoluto en Linux. La revisión suspendida
+   `fc161fc` carece de ese control. No reanudar esa versión.
+2. Antes de otra ventana en Render, comprobar que la suspensión administrativa puede
+   ejecutarse a tiempo aunque se interrumpa la sesión de trabajo. Solicitar
+   autorización específica y verificar revisión, destino, cuotas compartidas
+   con staging, hora de corte UTC y credencial nueva.
+3. Si se requiere medir el arranque real de Render, usar otra ventana
+   autorizada y datos ficticios. Medir por separado el descubrimiento,
+   la autorización y la lectura. Evitar tráfico de mantenimiento.
+
+Para el [piloto de lectura](../integrations/mcp-inventory-pilot.md) ya se
+fijaron cinco códigos en una consulta de solo lectura a staging. No repetir
+la selección para sustituir códigos. El titular activó el lector y se
+verificó su único permiso, `inventory.read`. La invitación se consumió.
+Revisar la [propuesta para staging](../integrations/mcp-inventory-pilot.md#propuesta-para-staging).
+REQUIRES_HUMAN_APPROVAL para habilitar el acceso operativo, desplegar
+o compartir datos reales con ChatGPT. Confirmar la custodia,
+revisar el alcance de la sesión interactiva, confirmar la fuente, verificar
+ambas identidades y acordar la ventana de acceso.
+La implementación local admite una ventana acotada solo en el destino de
+staging. Producción sigue bloqueada. Mantener aislado el laboratorio.
+Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
+antes de solicitar un despliegue con el MCP apagado.
+Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
 ## Tesorería T1 — apertura operativa pendiente
 

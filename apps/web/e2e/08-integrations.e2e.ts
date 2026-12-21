@@ -4,13 +4,25 @@ import {
   type APIRequestContext,
   type Page,
 } from '@playwright/test';
+import {
+  chatGptCallback,
+  chatGptClientId,
+  chatGptLinkPath,
+  chatGptResourcePath,
+  chatGptScope,
+} from '@sgi/contracts';
+import { randomUUID } from 'node:crypto';
 import { AuthenticationDatabase } from './support/authentication-database.js';
 
 const apiUrl = process.env.SGI_E2E_API_URL ?? 'http://localhost:3101';
 const webUrl = process.env.SGI_E2E_WEB_URL ?? 'http://localhost:3100';
 const database = new AuthenticationDatabase();
 
-async function login(request: APIRequestContext, page: Page) {
+async function login(
+  request: APIRequestContext,
+  page: Page,
+  returnUrl?: string,
+) {
   const token = await database.createInvitation();
   expect(
     (
@@ -20,11 +32,11 @@ async function login(request: APIRequestContext, page: Page) {
       })
     ).status(),
   ).toBe(201);
-  await page.goto('/login');
+  await page.goto(returnUrl ?? '/login');
   await page.getByLabel('Usuario').fill('dylan');
   await page.getByLabel('Contraseña').fill('calm river orchard lantern');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await expect(page).toHaveURL('/app');
+  await expect(page).toHaveURL(returnUrl ?? '/app');
 }
 
 const readCatalog = (request: APIRequestContext, secret: string) =>
@@ -38,6 +50,112 @@ test.describe('Integration keys', () => {
   });
 
   test.afterAll(async () => database.disconnect());
+
+  test('ChatGPT shows the catalog limits, requires a decision and allows revocation', async ({
+    page,
+    request,
+  }) => {
+    const resource = apiUrl + chatGptResourcePath;
+    const state = randomUUID();
+    const query = new URLSearchParams({
+      client_id: chatGptClientId,
+      redirect_uri: chatGptCallback,
+      resource,
+      scope: chatGptScope,
+      response_type: 'code',
+      code_challenge: 'A'.repeat(43),
+      code_challenge_method: 'S256',
+      state,
+    });
+    const url = chatGptLinkPath + '?' + query.toString();
+    await login(request, page, url);
+    await expect(
+      page.getByText('La conexión con ChatGPT no está disponible.'),
+    ).toBeVisible();
+    const id = randomUUID();
+    let connected = false;
+    const decisions: boolean[] = [];
+    // Stub only the OAuth exchange and the external callback. Never send the browser to ChatGPT.
+    await page.route('https://chatgpt.com/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<p>Retorno simulado</p>',
+      }),
+    );
+    await page.route(resource + '/**', async (route) => {
+      const req = route.request();
+      const headers = {
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Origin': webUrl,
+      };
+      const meta = { requestId: randomUUID() };
+      if (req.url() === resource + '/status') {
+        const connection = connected
+          ? {
+              id,
+              phase: 'connected',
+              expiresAt: new Date(Date.now() + 600000).toISOString(),
+            }
+          : null;
+        return route.fulfill({
+          headers,
+          json: { data: { enabled: true, connection }, meta },
+        });
+      }
+      expect(Boolean(req.headers()['x-csrf-token'])).toBe(true);
+      if (req.url() === resource + '/authorize') {
+        const decision = req.postDataJSON() as { approved: boolean };
+        expect(decision).toMatchObject(Object.fromEntries(query));
+        expect(decision).not.toHaveProperty('ui_locales');
+        decisions.push(decision.approved);
+        connected = decision.approved;
+        const params = new URLSearchParams({
+          iss: apiUrl,
+          state,
+          ...(connected ? { code: 'synthetic' } : { error: 'access_denied' }),
+        });
+        return route.fulfill({
+          headers,
+          json: {
+            data: { redirectUrl: chatGptCallback + '?' + params.toString() },
+            meta,
+          },
+        });
+      }
+      expect(req.url()).toBe(resource + '/' + id + '/revoke');
+      connected = false;
+      return route.fulfill({ headers, status: 204 });
+    });
+    for (const extra of [
+      '&scope=extra',
+      '&ui_locales=es-419&scope=extra',
+      '&ui_locales=es&ui_locales=en',
+      '&ui_locales=es-419&unknown=value',
+      '&ui_locales=invalid%0Avalue',
+    ]) {
+      await page.goto(url + extra);
+      await expect(
+        page.getByText(/No se puede autorizar esta solicitud/u),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /Permitir lectura/u }),
+      ).toHaveCount(0);
+    }
+    for (const name of ['Rechazar', 'Permitir lectura por 10 minutos']) {
+      await page.goto(name === 'Rechazar' ? url : url + '&ui_locales=es-419');
+      await expect(page.getByText(/Precio de venta o un aviso/u)).toBeVisible();
+      await expect(page.getByText(/Cantidad total disponible/u)).toBeVisible();
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page.getByText('Retorno simulado')).toBeVisible();
+    }
+    expect(decisions).toEqual([false, true]);
+    await page.goto('/account');
+    await page
+      .getByRole('button', { name: 'Revocar acceso de ChatGPT' })
+      .click();
+    await expect(page.getByText('Acceso de ChatGPT revocado.')).toBeVisible();
+    expect(connected).toBe(false);
+  });
 
   test('shows a key once, lets a program read with it and stops it on revocation', async ({
     page,
