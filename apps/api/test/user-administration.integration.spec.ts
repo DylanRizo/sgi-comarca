@@ -538,7 +538,11 @@ describe.sequential('BLOQUE 7A user administration HTTP endpoints', () => {
       const locks = await client.$queryRaw<Array<{ count: bigint }>>`
         SELECT COUNT(*)::bigint AS count
         FROM pg_locks
-        WHERE locktype = 'advisory' AND granted
+        WHERE locktype = 'advisory'
+          AND granted
+          AND database = (
+            SELECT oid FROM pg_database WHERE datname = current_database()
+          )
       `;
       if ((locks[0]?.count ?? 0n) > 0n) break;
       await new Promise((resolve) => setTimeout(resolve, 10));

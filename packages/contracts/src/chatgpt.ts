@@ -12,5 +12,6 @@ export type ChatGptConnection = {
 };
 export type ChatGptStatus = {
   enabled: boolean;
+  availableCatalog?: true;
   connection: ChatGptConnection | null;
 };

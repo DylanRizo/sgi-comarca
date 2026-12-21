@@ -8,6 +8,7 @@ const staging = z.strictObject({
     .regex(/^ep-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.us-east-1\.aws\.neon\.tech$/u),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
+  catalog: z.literal('available').optional(),
 });
 
 // A staging deployment runs Node in production mode. Only the designated
@@ -41,6 +42,7 @@ export function pilotWindow(config: ReturnType<typeof appConfig>) {
   const raw = config.mcpChatGptStagingWindow;
   if (raw === undefined) {
     if (
+      config.mcpChatGptProducts === 'staging-available' ||
       !['development', 'test'].includes(config.nodeEnvironment) ||
       !['127.0.0.1', 'localhost', '[::1]'].includes(db.hostname) ||
       db.searchParams.has('host') ||
@@ -57,14 +59,21 @@ export function pilotWindow(config: ReturnType<typeof appConfig>) {
     config.apiOrigin !== 'https://api-sgi.lacomarcanic.com' ||
     web[0] !== stagingWeb ||
     !(web.length === 1 || (web.length === 2 && web[1] === backupWeb)) ||
-    config.mcpLocalKeyId ||
-    !Array.isArray(config.mcpChatGptProducts) ||
-    config.mcpChatGptProducts.length !== 5 ||
-    new Set(config.mcpChatGptProducts).size !== 5
+    config.mcpLocalKeyId
   )
     return null;
   try {
     const input = staging.parse(JSON.parse(raw));
+    const selection = config.mcpChatGptProducts;
+    if (input.catalog === 'available') {
+      if (selection !== 'staging-available') return null;
+    } else if (
+      !Array.isArray(selection) ||
+      selection.length !== 5 ||
+      new Set(selection).size !== 5
+    ) {
+      return null;
+    }
     const startsAt = Date.parse(input.startsAt);
     const endsAt = Date.parse(input.endsAt);
     if (

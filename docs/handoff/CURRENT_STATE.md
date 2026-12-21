@@ -4,6 +4,26 @@ Updated: 2026-12-20.
 
 ## MCP de catálogo — preparación de lectura de inventario
 
+### Piloto cerrado y revocación verificada — 21 de diciembre de 2026
+
+La versión de cinco códigos se desplegó en staging con el MCP apagado.
+Después de probar la conexión de lectura se configuró TLS con
+`verify-full`. En la primera ventana coincidieron las cinco consultas
+con el SGI. Se comprobó la caducidad del permiso y el bloqueo después del
+corte. En la segunda ventana la auditoría registró conexión, una lectura
+y revocación en menos de un minuto. La misma consulta recibió un error de
+autorización antes de cerrar la sesión. Se apagó el MCP y se retiraron
+los tres parámetros privados del servicio. Verificar siempre el estado
+actual antes de operar.
+
+El [catálogo disponible](../integrations/mcp-inventory-pilot.md#preparación-local-de-catálogo-disponible)
+se preparó con el MCP apagado. Pasaron lint, tipos, compilación, 458 pruebas
+unitarias, 440 de integración con PostgreSQL 18 local aislado y la prueba
+Playwright de consentimiento y revocación con intercambio simulado.
+El responsable autorizó la publicación del código y, si pasa la validación
+completa, la fusión y el despliegue en staging con el MCP apagado. No se
+autorizó ampliar el acceso ni abrir una nueva ventana.
+
 ### Ventana de lectura en revisión — 20 de diciembre de 2026
 
 Se preparó la [configuración acotada de staging](../integrations/mcp-inventory-pilot.md#condiciones-para-una-ventana-autorizada)
@@ -413,6 +433,36 @@ CRM-0/CRM-1 se publicaron después en el PR borrador
 `20261218120000_crm_pipeline` (cinco tablas, cinco funciones y diez triggers),
 sin permisos nuevos, montos solo con `finances.read`, archivado bloqueado con
 trabajo abierto y comando de etapas con dry-run. Nada se aplicó en staging.
+
+## Integration flake — invitation lock probe scoped, 2026-12-17
+
+A full `pnpm test:integration` run once failed
+`user-administration.integration.spec.ts` › "returns one explicit conflict for
+overlapping invitation generation" with HTTP 500 instead of 409, plus an
+unhandled Prisma `P2028` from the test's blocker transaction (default 5 s
+timeout). The file alone and a full rerun passed. The test waits until the
+first invitation command holds its advisory lock before sending the
+conflicting one, but it polled `pg_locks` across the whole cluster. Advisory
+locks held by suites running in parallel in other temporary databases (for
+example the suite-long `pg_advisory_xact_lock(3200203)` in `last-admin-policy`,
+`authentication-services` and `admin-recovery`) could end that wait early. The
+second request could then take the invitation lock first and queue behind the
+blocker's row lock until both transactions expired.
+
+The probe now counts only advisory locks in the suite's own database
+(`pg_locks.database` equal to `current_database()`). No product code, timeout,
+poll window or assertion changed. A direct check confirmed that a lock held in
+another database satisfies the old probe and not the new one.
+
+Local evidence against the Docker Compose `postgres:18.4-alpine` container with
+Node 24, using temporary databases only (none left behind): the file alone
+12/12; five runs together with the three lock-holding suites, 36/36 each; two
+consecutive full integration runs, 38 files / 423 tests each, with no unhandled
+error; unit 83 files / 442 tests; lint 9/9 with only the known unused-disable
+warning; typecheck 13/13; build 8/8. Five targeted runs with the unmodified
+probe also passed, so this evidence shows the mechanism and the absence of
+regressions rather than a reproduced failure. Nothing was committed, deployed
+or run against staging.
 
 ## Tesorería T1 — liberada en staging
 

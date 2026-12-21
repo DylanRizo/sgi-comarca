@@ -34,6 +34,65 @@ describe('MCP local pilot', () => {
     }
   });
 
+  it('offers only paginated read tools for the available staging catalog', async () => {
+    const list = vi.fn(async () => ({
+      items: [
+        {
+          code: 'A',
+          name: 'Example',
+          description: 'not for export',
+          totalQuantity: '1',
+          unitPrice: null,
+          priceIssue: 'REVIEW' as const,
+        },
+      ],
+      pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
+    }));
+    const audit = vi.fn(async () => {});
+    const server = createCatalogServer({ list }, audit, {
+      products: 'staging-available',
+    });
+    const client = new Client({ name: 'test', version: '1' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(a);
+      await client.connect(b);
+      const { tools } = await client.listTools();
+      expect(tools.map((t) => t.name).sort()).toEqual([
+        'get_available_products',
+        'get_stock',
+        'search_products',
+      ]);
+      expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
+      const result = await client.callTool({
+        name: 'get_available_products',
+        arguments: { pageSize: 25 },
+      });
+      expect(result.structuredContent).toMatchObject({
+        items: [{ code: 'A', priceIssue: 'REVIEW', unitPrice: null }],
+      });
+      expect(JSON.stringify(result)).not.toContain('not for export');
+      expect(audit).toHaveBeenCalledWith('get_available_products', 1, 1);
+      await client.callTool({
+        name: 'get_available_products',
+        arguments: { pageSize: 26 },
+      });
+      expect(list).toHaveBeenCalledOnce();
+      await client.callTool({
+        name: 'search_products',
+        arguments: { query: 'test', page: 2, pageSize: 25 },
+      });
+      expect(list).toHaveBeenLastCalledWith(
+        { page: 2, pageSize: 25 },
+        { search: 'test' },
+      );
+      expect(audit).toHaveBeenCalledWith('search_products', 2, 1);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('never looks up an unapproved code or returns a mismatched catalog row', async () => {
     const list = vi.fn(async () => ({
       items: [
