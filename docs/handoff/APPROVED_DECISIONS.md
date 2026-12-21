@@ -6,6 +6,13 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
+- On 2026-12-20 and 2026-12-21 the owner approved the five-code staging
+  promotion with MCP disabled, verified TLS, a 60-minute read-only window
+  in private ChatGPT and a separate 30-minute maximum revocation test
+  with cleanup. Both windows are closed. The owner subsequently authorized
+  commit, push, PR and full validation of the wider catalog. Merge and staging
+  deployment are conditional on passing validation and keeping MCP disabled.
+  No new window, wider data access or production access was approved.
 - [ADR-026](../decisions/ADR-026-mcp.md) records approval for a disabled-by-default
   ChatGPT catalog pilot. The owner approved two OAuth discovery
   documents and one code exchange, SGI session consent, revocation and ten

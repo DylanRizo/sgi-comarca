@@ -152,10 +152,18 @@ export class ChatGptAccessService {
     if (!this.isOpen() || userId !== this.readerId)
       return { enabled: false, connection: null };
     const grant = this.active().get(userId);
-    if (!grant || !(await this.validGrant(grant)))
-      return { enabled: await this.eligibleReader(userId), connection: null };
+    const scope =
+      this.products === 'staging-available'
+        ? { availableCatalog: true as const }
+        : {};
+    if (!grant || !(await this.validGrant(grant))) {
+      if (!(await this.eligibleReader(userId)))
+        return { enabled: false, connection: null };
+      return { enabled: true, ...scope, connection: null };
+    }
     return {
       enabled: true,
+      ...scope,
       connection: {
         id: grant.id,
         phase: grant.accessHash ? 'connected' : 'pending',
@@ -173,6 +181,12 @@ export class ChatGptAccessService {
     if (!parsed.success || parsed.data.resource !== endpoints.resource)
       throw new BadRequestException();
     const decision = parsed.data;
+    if (
+      decision.approved &&
+      (decision.availableCatalog === true) !==
+        (this.products === 'staging-available')
+    )
+      throw new ForbiddenException();
     const redirect = new URL(chatGptCallback);
     redirect.searchParams.set('state', decision.state);
     redirect.searchParams.set('iss', endpoints.authorizationServer.issuer);

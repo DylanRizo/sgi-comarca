@@ -11,10 +11,15 @@ export const chatGptApi = {
     query: Record<string, string>,
     approved: boolean,
     csrfToken: string,
+    availableCatalog: boolean,
   ) =>
     apiRequest<{ redirectUrl: string }>(path + '/authorize', {
       method: 'POST',
-      body: { ...query, approved },
+      body: {
+        ...query,
+        approved,
+        ...(availableCatalog ? { availableCatalog: true } : {}),
+      },
       csrfToken,
     }),
   revoke: (id: string, csrfToken: string) =>
