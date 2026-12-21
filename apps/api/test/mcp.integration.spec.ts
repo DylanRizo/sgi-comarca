@@ -1,0 +1,293 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
+import { createDatabaseClient, type DatabaseClient } from '@sgi/database';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { runBootstrap } from '../../../packages/database/src/bootstrap/run-bootstrap.js';
+import { createIntegrationDatabase } from '../../../packages/database/test/integration-global-setup.js';
+import { EffectivePermissionsService } from '../src/auth/application/effective-permissions.service.js';
+import { createApplication } from '../src/bootstrap.js';
+import { appConfig } from '../src/config/app.config.js';
+import { IntegrationKeyService } from '../src/integrations/integration-key.service.js';
+import { chatGptPilotTests } from './chatgpt-pilot.js';
+
+const endpoint = '/api/v1/mcp';
+const list = { jsonrpc: '2.0', method: 'tools/list', id: 1 };
+
+describe.sequential('Local MCP catalog over Streamable HTTP', () => {
+  let isolated: Awaited<ReturnType<typeof createIntegrationDatabase>>;
+  let db: DatabaseClient;
+  let app: Awaited<ReturnType<typeof createApplication>>;
+  let keys: IntegrationKeyService;
+  let owner: string;
+  let keyId: string;
+  let token: string;
+  let url: URL;
+  const client = new Client({ name: 'sgi-test', version: '1.0.0' });
+
+  const post = (bearer = token) =>
+    request(app.getHttpServer())
+      .post(endpoint)
+      .set('Host', url.host)
+      .set('Accept', 'application/json, text/event-stream')
+      .set('Authorization', 'Bearer ' + bearer);
+
+  beforeAll(async () => {
+    const source = process.env.DATABASE_URL;
+    if (
+      !source ||
+      !/^\/sgi_integration_\d+_[a-f0-9]+$/u.test(new URL(source).pathname)
+    )
+      throw new Error('Expected an isolated integration database.');
+    isolated = await createIntegrationDatabase(new URL(source));
+    vi.stubEnv('DATABASE_URL', isolated.databaseUrl);
+    vi.stubEnv('INTEGRATION_KEYS_ENABLED', 'true');
+    vi.stubEnv('MCP_CHATGPT_ENABLED', 'false');
+    vi.stubEnv('API_PUBLIC_URL', 'http://127.0.0.1:3001');
+    vi.stubEnv('TRUST_PROXY_HOPS', '0');
+    vi.stubEnv('LOG_LEVEL', 'silent');
+    db = createDatabaseClient(isolated.databaseUrl);
+    await runBootstrap(db);
+    const user = await db.user.findUniqueOrThrow({
+      where: { loginIdentifier: 'dylan' },
+    });
+    owner = user.id;
+    const activatedAt = new Date(Date.now() - 86_400_000);
+    await db.user.update({
+      where: { id: owner },
+      data: {
+        activatedAt,
+        status: 'ACTIVE',
+        passwordCredential: {
+          create: {
+            passwordHash: 'synthetic',
+            createdAt: activatedAt,
+            passwordChangedAt: activatedAt,
+          },
+        },
+      },
+    });
+    const warehouses = await db.warehouse.findMany({
+      take: 2,
+      orderBy: { code: 'asc' },
+    });
+    const product = async (code: string, quantity: string, active = true) =>
+      db.product.create({
+        data: {
+          code,
+          name: 'Camiseta ' + code,
+          active,
+          description: 'Texto privado que nunca debe enviarse.',
+          inventoryBalances: {
+            create: {
+              warehouseId: warehouses[0]!.id,
+              quantity,
+              currentUnitCost: '171.35',
+              currentUnitPrice: '300.00',
+            },
+          },
+        },
+      });
+    const mixed = await product('MCP-1', '2.25');
+    await db.inventoryBalance.create({
+      data: {
+        productId: mixed.id,
+        warehouseId: warehouses[1]!.id,
+        quantity: '1.5',
+        currentUnitPrice: '301.00',
+      },
+    });
+    await product('MCP-10', '5');
+    await product('EMPTY', '0');
+    await product('HIDDEN', '2', false);
+    const initial = await db.inventoryBalance.findMany({
+      where: { quantity: { gt: 0 } },
+    });
+    await db.inventoryMovement.createMany({
+      data: initial.map(({ warehouseId, productId, quantity }) => ({
+        warehouseId,
+        productId,
+        type: 'INITIAL_BALANCE' as const,
+        sourceType: 'MCP_TEST',
+        balanceBefore: '0',
+        balanceAfter: quantity,
+        quantityDelta: quantity,
+        occurredAt: new Date(),
+      })),
+    });
+    keys = new IntegrationKeyService(
+      db,
+      appConfig(),
+      new EffectivePermissionsService(db),
+    );
+    const issued = await keys.create(owner, {
+      name: 'Synthetic MCP',
+      expiresInDays: 1,
+    });
+    token = issued.secret;
+    keyId = issued.key.id;
+    vi.stubEnv('MCP_LOCAL_CATALOG_KEY_ID', keyId);
+    app = await createApplication();
+    await app.listen(0, '127.0.0.1');
+    url = new URL(endpoint, await app.getUrl());
+    // The OS selects the port. Keep the exact Host check on the test listener.
+    app.get<ReturnType<typeof appConfig>>(appConfig.KEY).expectedHost =
+      url.host;
+    await client.connect(
+      new StreamableHTTPClientTransport(url, {
+        requestInit: { headers: { Authorization: 'Bearer ' + token } },
+      }),
+    );
+  }, 120_000);
+
+  afterAll(async () => {
+    await client.close();
+    if (app) await app.close();
+    if (db) await db.$disconnect();
+    if (isolated) await isolated.dispose();
+    vi.unstubAllEnvs();
+  }, 60_000);
+
+  it('discovers only the three read-only tools with a real SDK client', async () => {
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'get_available_products',
+      'get_stock',
+      'search_products',
+    ]);
+    expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+  });
+
+  it('projects safe consolidated quantities, prices and audit metadata even on page two', async () => {
+    const stock = await client.callTool({
+      name: 'get_stock',
+      arguments: { code: 'MCP-1' },
+    });
+    expect(stock.structuredContent).toEqual({
+      items: [
+        {
+          code: 'MCP-1',
+          name: 'Camiseta MCP-1',
+          totalQuantity: '3.75',
+          unitPrice: null,
+          priceIssue: 'MIXED',
+        },
+      ],
+      pagination: { page: 1, pageSize: 1, totalItems: 1, totalPages: 1 },
+    });
+    const result = await client.callTool({
+      name: 'search_products',
+      arguments: {
+        query: 'camiseta',
+        page: 2,
+        pageSize: 1,
+      },
+    });
+    expect(result.structuredContent).toMatchObject({
+      items: [{ code: 'MCP-10', unitPrice: '300.00', priceIssue: null }],
+      pagination: { page: 2, totalItems: 2 },
+    });
+    const available = await client.callTool({
+      name: 'get_available_products',
+      arguments: {},
+    });
+    expect(available.structuredContent).toMatchObject({
+      pagination: { totalItems: 2 },
+    });
+    expect(JSON.stringify([stock, result, available])).not.toMatch(
+      /171\.35|warehouse|cost|privado|HIDDEN|EMPTY/iu,
+    );
+    const events = await db.auditLog.findMany({
+      where: { entityId: keyId, action: 'INTEGRATION_MCP_CATALOG_READ' },
+    });
+    expect(events).toHaveLength(3);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        actorUserId: owner,
+        metadata: { tool: 'search_products', page: 2, itemCount: 1 },
+      }),
+    );
+    expect(JSON.stringify(events)).not.toContain(token);
+    expect(JSON.stringify(events)).not.toMatch(/camiseta|MCP-10/iu);
+  });
+
+  it('does not substitute a partial match, a hidden product or a wildcard', async () => {
+    for (const code of ['MCP', 'HIDDEN', 'EMPTY']) {
+      const result = await client.callTool({
+        name: 'get_stock',
+        arguments: { code },
+      });
+      expect(result.structuredContent).toMatchObject({ items: [] });
+    }
+    const result = await client.callTool({
+      name: 'search_products',
+      arguments: { query: '%' },
+    });
+    expect(result.structuredContent).toMatchObject({ items: [] });
+  });
+
+  it('rejects invalid requests without executing a read', async () => {
+    const count = () => db.auditLog.count({ where: { entityId: keyId } });
+    const before = await count();
+    for (const args of [
+      { query: ' ' },
+      { query: 'MCP', pageSize: 26 },
+      { query: 'MCP', includeCost: true },
+    ]) {
+      const result = await client.callTool({
+        name: 'search_products',
+        arguments: args,
+      });
+      expect(result.isError).toBe(true);
+    }
+    await post().send([list, list]).expect(400);
+    expect(await count()).toBe(before);
+  });
+
+  it('blocks unauthenticated, browser and unselected integration requests', async () => {
+    await post().unset('Authorization').send(list).expect(401);
+    await post().set('Origin', 'https://example.org').send(list).expect(403);
+    await post().set('Cookie', 'sgi_session=invalid').send(list).expect(403);
+    await post().set('Host', 'example.org').send(list).expect(403);
+    const other = await keys.create(owner, { name: 'Other', expiresInDays: 1 });
+    await post(other.secret).send(list).expect(403);
+    const bot = await keys.create(owner, {
+      name: 'Bot',
+      expiresInDays: 1,
+      marketplaceBotInstanceKey: randomUUID(),
+    });
+    await post(bot.secret).send(list).expect(403);
+  });
+
+  chatGptPilotTests(() => ({
+    db,
+    owner,
+    localApp: app,
+    localUrl: url,
+    localKey: token,
+  }));
+
+  it('rechecks DENY and revocation on every request of an already connected client', async () => {
+    const permission = await db.permission.findUniqueOrThrow({
+      where: { code: 'inventory.read' },
+    });
+    const denied = await db.userPermission.create({
+      data: { userId: owner, permissionId: permission.id, effect: 'DENY' },
+    });
+    await post().send(list).expect(403);
+    await db.userPermission.update({
+      where: { id: denied.id },
+      data: { revokedAt: new Date() },
+    });
+    await post()
+      .send(list)
+      .expect(200)
+      .expect('Cache-Control', /no-store/u);
+    await keys.revoke(owner, keyId);
+    await post().send(list).expect(401);
+  });
+});

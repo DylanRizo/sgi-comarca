@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryCountsModule } from './inventory-counts/inventory-counts.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { McpModule } from './mcp/mcp.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SalesModule } from './sales/sales.module.js';
@@ -59,6 +60,7 @@ import { StockReceiptsModule } from './stock-receipts/stock-receipts.module.js';
     AuthModule,
     AlexaModule,
     IntegrationsModule,
+    McpModule,
     HealthModule,
     ProductsModule,
     StockReceiptsModule,
