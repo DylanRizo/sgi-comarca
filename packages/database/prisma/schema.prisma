@@ -216,6 +216,8 @@ model User {
   crmInterestsNotified        CrmProductInterest[]         @relation("CrmInterestNotifier")
   crmInterestsClosed          CrmProductInterest[]         @relation("CrmInterestCloser")
   crmInterestsCreated         CrmProductInterest[]         @relation("CrmInterestCreator")
+  crmSegmentsCreated          CrmSegment[]                 @relation("CrmSegmentCreator")
+  crmSegmentsArchived         CrmSegment[]                 @relation("CrmSegmentArchiver")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -1707,4 +1709,26 @@ model CrmProductInterest {
   @@index([productId, kind, status, createdAt], map: "crm_product_interests_waitlist_idx")
   @@index([customerId, status], map: "crm_product_interests_customer_idx")
   @@map("crm_product_interests")
+}
+
+/// ADR-027 CRM-4. A named, team-wide set of allowlisted filters; members are
+/// computed on every read and never stored.
+model CrmSegment {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String    @db.VarChar(80)
+  description      String?   @db.VarChar(300)
+  filters          Json
+  filterVersion    Int       @default(1) @map("filter_version") @db.SmallInt
+  version          Int       @default(1)
+  createdByUserId  String    @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  archivedByUserId String?   @map("archived_by_user_id") @db.Uuid
+
+  createdBy  User  @relation("CrmSegmentCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archivedBy User? @relation("CrmSegmentArchiver", fields: [archivedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([archivedAt, name], map: "crm_segments_archived_name_idx")
+  @@map("crm_segments")
 }

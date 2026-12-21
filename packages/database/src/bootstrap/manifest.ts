@@ -175,6 +175,13 @@ export const bootstrapPermissions = [
     description:
       'Crear, editar, archivar y restaurar fichas de clientes y prospectos del CRM.',
   },
+  // ADR-027 CRM-4. Also declared without grants: exporting takes personal data
+  // out of the SGI, so it is assigned on its own.
+  {
+    code: 'crm.export',
+    description:
+      'Exportar a CSV las fichas de un segmento del CRM, con sus contactos primarios; cada exportación queda auditada.',
+  },
   // ADR-027 CRM-3. Also declared without grants.
   {
     code: 'crm.sales.link',

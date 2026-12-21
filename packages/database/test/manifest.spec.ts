@@ -36,6 +36,7 @@ describe('FASE 3B bootstrap manifest', () => {
         'closings.create',
         'closings.read',
         'closings.reopen',
+        'crm.export',
         'crm.manage',
         'crm.read',
         'crm.sales.link',
@@ -143,7 +144,7 @@ describe('FASE 3B bootstrap manifest', () => {
         permissionCode: 'products.specifications.manage',
       },
     ]);
-    expect(bootstrapPermissions).toHaveLength(34);
+    expect(bootstrapPermissions).toHaveLength(35);
     expect(bootstrapUserRoles).toHaveLength(11);
     expect(bootstrapRolePermissions).toHaveLength(30);
     expect(bootstrapUserPermissions).toHaveLength(3);
