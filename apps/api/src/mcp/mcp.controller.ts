@@ -27,7 +27,11 @@ import {
   IntegrationKeyService,
   type ValidIntegrationKey,
 } from '../integrations/integration-key.service.js';
-import { createCatalogServer, type AuditRead } from './catalog-server.js';
+import {
+  createCatalogServer,
+  type AuditRead,
+  type CatalogAccess,
+} from './catalog-server.js';
 import { McpLocalGuard } from './mcp-local.guard.js';
 
 @Controller({ path: 'mcp', version: '1' })
@@ -72,7 +76,7 @@ export async function serveCatalog(
   response: Response,
   catalog: IntegrationCatalogService,
   audit: AuditRead,
-  authorization: 'local' | 'oauth',
+  authorization: CatalogAccess,
 ) {
   if (!request.is('application/json'))
     throw new UnsupportedMediaTypeException();

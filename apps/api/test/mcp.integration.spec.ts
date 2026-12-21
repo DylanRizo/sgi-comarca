@@ -104,6 +104,21 @@ describe.sequential('Local MCP catalog over Streamable HTTP', () => {
     await product('MCP-10', '5');
     await product('EMPTY', '0');
     await product('HIDDEN', '2', false);
+    const initial = await db.inventoryBalance.findMany({
+      where: { quantity: { gt: 0 } },
+    });
+    await db.inventoryMovement.createMany({
+      data: initial.map(({ warehouseId, productId, quantity }) => ({
+        warehouseId,
+        productId,
+        type: 'INITIAL_BALANCE' as const,
+        sourceType: 'MCP_TEST',
+        balanceBefore: '0',
+        balanceAfter: quantity,
+        quantityDelta: quantity,
+        occurredAt: new Date(),
+      })),
+    });
     keys = new IntegrationKeyService(
       db,
       appConfig(),

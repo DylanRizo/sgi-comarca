@@ -1,6 +1,8 @@
 import { registerAs } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 
+import { chatGptProducts } from './chatgpt-products.js';
+
 const developmentDatabaseUrl =
   'postgresql://sgi_dev:sgi_dev_password@localhost:5433/sgi_comarca_dev?schema=public';
 const developmentAlexaClientId = 'sgi-alexa-development';
@@ -320,6 +322,14 @@ export const appConfig = registerAs('app', () => {
     // ADR-026: this is a key ID, never the bearer secret. No implicit opt-in.
     mcpLocalKeyId: process.env.MCP_LOCAL_CATALOG_KEY_ID?.trim() || null,
     mcpChatGptEnabled: parseBoolean(process.env.MCP_CHATGPT_ENABLED),
+    mcpChatGptStagingWindow: process.env.MCP_CHATGPT_STAGING_WINDOW,
+    mcpChatGptRenderOrigin:
+      process.env.RENDER === 'true'
+        ? process.env.RENDER_EXTERNAL_URL
+        : undefined,
+    mcpChatGptProducts: chatGptProducts(process.env.MCP_CHATGPT_PRODUCT_CODES),
+    mcpChatGptReaderId:
+      process.env.MCP_CHATGPT_READER_ID?.trim().toLowerCase() || null,
     logLevel: process.env.LOG_LEVEL ?? 'info',
     nodeEnvironment,
     originHmacSecret: parseHmacSecret(

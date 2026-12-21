@@ -21,7 +21,7 @@ export async function prepareSyntheticCatalog(
   assertLabTarget(databaseUrl, passwordHash);
   const db = createDatabaseClient(databaseUrl);
   try {
-    await db.$transaction(
+    return await db.$transaction(
       async (tx) => {
         const [target] = await tx.$queryRaw<{ isolated: boolean }[]>`
         SELECT current_database()='mcp_lab_catalog' AND current_user='mcp_lab'
@@ -36,7 +36,8 @@ export async function prepareSyntheticCatalog(
       `;
         if (!target?.isolated)
           throw new Error('Refusing a nonempty or unexpected database.');
-        await tx.user.create({
+        const reader = await tx.user.create({
+          select: { id: true },
           data: {
             loginIdentifier: 'piloto',
             displayName: 'Catálogo de prueba',
@@ -104,6 +105,7 @@ export async function prepareSyntheticCatalog(
             },
           },
         });
+        return reader.id;
       },
       { isolationLevel: 'Serializable', timeout: 15000 },
     );

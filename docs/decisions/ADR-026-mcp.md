@@ -56,9 +56,66 @@ El 17 de diciembre de 2026 el responsable autorizó otra ventana de hasta una ho
 
 La autorización se agotó el 17 a las 22:54:08. La [suspensión tardía](../handoff/CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio) del 18 fue un incumplimiento del plazo. No se concedió prórroga.
 
+## Reconexión en un túnel temporal
+
+El 18 de diciembre de 2026 el responsable autorizó una ventana adicional de
+Cloudflare Quick Tunnel de hasta 60 minutos para comprobar la reconexión
+desde ChatGPT. Solo se admite el catálogo ficticio del laboratorio y un
+complemento privado temporal. El tiempo se cuenta desde el inicio del túnel.
+El proceso local controla el cierre. Mantener Render suspendido y excluir
+staging, las bases operativas y cualquier dato real.
+
+La ventana se consumió el 18 de diciembre entre las 19:01:45 y las
+19:22:09 de Managua. Se ordenó el cierre una vez comprobada la segunda
+revocación. El [registro del ensayo](../handoff/CURRENT_STATE.md#reconexión-desde-chatgpt-con-un-túnel-temporal)
+distingue el reinicio real del proceso local de la demora simulada.
+Otra exposición requiere autorización específica.
+
+## Preparación del piloto de inventario del 19 de diciembre de 2026
+
+El responsable autorizó preparar el acceso de solo lectura al inventario
+real. En esa primera fase se bloqueó producción y toda base externa. Se
+implementaron controles locales para limitar OAuth a un lector identificado
+y a códigos de producto concretos. Las tres herramientas del ensayo
+completo siguen disponibles en el laboratorio sintético. Ver
+[alcance y verificación](../integrations/mcp-inventory-pilot.md).
+
+La autorización inicial de preparación local excluyó conexiones operativas,
+concesiones, cambios en staging y publicación de servicios.
+
+## Selección aprobada el 19 de diciembre de 2026
+
+El responsable aprobó el piloto por código exacto para cinco variantes y
+autorizó elegir automáticamente las primeras cinco activas con stock en
+orden ascendente de código. Se aplicó el criterio una vez en una lectura
+de staging el día 20, hora de Managua. El alcance se fija por código.
+Queda excluido ampliar la lista, sustituir productos automáticamente o
+permitir que ChatGPT explore el resto del catálogo.
+
+## Lector de staging aprobado el 20 de diciembre de 2026
+
+El responsable autorizó dar de alta un lector dedicado en staging y
+concederle únicamente `inventory.read`. Se verificó el alta pendiente
+de activación, sin roles y con esa única concesión directa. El límite de
+cinco variantes se aplica en el MCP. El permiso del SGI permite leer el
+inventario general desde una sesión interactiva. La autorización no cubre
+emitir invitaciones, activar la cuenta ni compartir datos con ChatGPT.
+
+En una decisión posterior del mismo día el responsable autorizó emitir
+una invitación de activación para ese lector. Se verificó la emisión.
+El titular define la contraseña y completa la activación en privado.
+El acceso de ChatGPT al inventario real sigue pendiente de aprobación.
+
+## Opción de staging en revisión
+
+Se preparó localmente una [ventana limitada para staging](../integrations/mcp-inventory-pilot.md#condiciones-para-una-ventana-autorizada).
+Permanece apagada por defecto. Esta propuesta técnica no autoriza
+despliegues, aperturas, cambios de configuración ni entrega de datos.
+El laboratorio continúa limitado a datos ficticios y PostgreSQL local.
+
 ## Decisiones posteriores
 
-`REQUIRES_HUMAN_APPROVAL` para abrir otro túnel de terceros, publicar un dominio permanente, ampliar el despliegue o consultar datos reales. Antes de aceptar el consentimiento remoto hay que verificar el emisor y el retorno exactos que presenta ChatGPT, proteger las rutas contra abuso y revisar el manejo de registros en el proxy. Una instalación con varias réplicas necesitaría una estrategia compartida de caducidad y revocación. El ensayo actual bloquea producción y bases externas.
+`REQUIRES_HUMAN_APPROVAL` para abrir otro túnel de terceros, publicar un dominio permanente, ampliar el despliegue o consultar datos reales. Antes de aceptar el consentimiento remoto hay que verificar el emisor y el retorno exactos que presenta ChatGPT, proteger las rutas contra abuso y revisar el manejo de registros en el proxy. Una instalación con varias réplicas necesitaría una estrategia compartida de caducidad y revocación. Producción permanece bloqueada.
 
 La consulta de bodegas, alertas, analítica, CRM y finanzas necesita una revisión de permisos y proyecciones por herramienta. La preparación y ejecución de operaciones requiere una decisión independiente sobre aprobación humana autenticada, vinculación al contenido, caducidad, revalidación, idempotencia y auditoría. Cada cambio de staging requiere su propia autorización, verificación del destino y respaldo cuando corresponda.
 

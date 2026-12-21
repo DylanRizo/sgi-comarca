@@ -2,7 +2,11 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { chatGptScope } from '@sgi/contracts';
 import { z } from 'zod';
 
+import { pageResult } from '../common/pagination.js';
+import type { ChatGptProducts } from '../config/chatgpt-products.js';
 import type { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
+
+export type CatalogAccess = 'local' | { products: ChatGptProducts };
 
 type CatalogTool = 'get_available_products' | 'search_products' | 'get_stock';
 export type AuditRead = (
@@ -48,10 +52,14 @@ const outputSchema = z.strictObject({
 export function createCatalogServer(
   catalog: Pick<IntegrationCatalogService, 'list'>,
   audit: AuditRead,
-  authorization: 'local' | 'oauth' = 'local',
+  authorization: CatalogAccess = 'local',
 ): McpServer {
+  const codes =
+    authorization !== 'local' && authorization.products !== 'synthetic-all'
+      ? new Set(authorization.products)
+      : null;
   const security =
-    authorization === 'oauth'
+    authorization !== 'local'
       ? {
           _meta: {
             securitySchemes: [{ type: 'oauth2', scopes: [chatGptScope] }],
@@ -72,7 +80,20 @@ export function createCatalogServer(
     filter?: { search: string } | { code: string },
   ) {
     try {
-      const result = await catalog.list({ page, pageSize }, filter);
+      const exact = filter && 'code' in filter ? filter.code : undefined;
+      // Never query inventory for an unapproved code. Its response matches
+      // an unavailable product, including pagination and the audit event.
+      const result =
+        codes && (!exact || !codes.has(exact))
+          ? pageResult([], 0, { page, pageSize })
+          : await catalog.list({ page, pageSize }, filter);
+      if (
+        codes &&
+        (result.items.some((item) => item.code !== exact) ||
+          result.items.length > 1 ||
+          result.pagination.totalItems !== result.items.length)
+      )
+        throw new Error('Unexpected exact match.');
       const data = outputSchema.parse({
         items: result.items.map(
           ({ code, name, totalQuantity, unitPrice, priceIssue }) => ({
@@ -104,35 +125,37 @@ export function createCatalogServer(
     }
   }
 
-  server.registerTool(
-    'get_available_products',
-    {
-      description:
-        'Listá productos disponibles con cantidad total y precio publicable, por página.',
-      ...security,
-      annotations,
-      inputSchema: paging,
-      outputSchema,
-    },
-    (input) => read('get_available_products', input),
-  );
+  if (!codes) {
+    server.registerTool(
+      'get_available_products',
+      {
+        description:
+          'Listá productos disponibles con cantidad total y precio publicable, por página.',
+        ...security,
+        annotations,
+        inputSchema: paging,
+        outputSchema,
+      },
+      (input) => read('get_available_products', input),
+    );
 
-  server.registerTool(
-    'search_products',
-    {
-      description: 'Buscá productos disponibles por parte del código o nombre.',
-      ...security,
-      annotations,
-      inputSchema: paging.extend({ query: term }),
-      outputSchema,
-    },
-    ({ query, ...page }) =>
-      read('search_products', page, {
-        // Prisma "contains" uses ILIKE on PostgreSQL. Treat user wildcards literally.
-        search: query.replace(/[\\%_]/gu, '\\$&'),
-      }),
-  );
-
+    server.registerTool(
+      'search_products',
+      {
+        description:
+          'Buscá productos disponibles por parte del código o nombre.',
+        ...security,
+        annotations,
+        inputSchema: paging.extend({ query: term }),
+        outputSchema,
+      },
+      ({ query, ...page }) =>
+        read('search_products', page, {
+          // Prisma "contains" uses ILIKE on PostgreSQL. Treat user wildcards literally.
+          search: query.replace(/[\\%_]/gu, '\\$&'),
+        }),
+    );
+  }
   server.registerTool(
     'get_stock',
     {

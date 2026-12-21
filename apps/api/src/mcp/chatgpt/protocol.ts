@@ -5,9 +5,11 @@ import {
   chatGptResourcePath,
   chatGptScope,
 } from '@sgi/contracts';
+import { isUUID } from 'class-validator';
 import { z } from 'zod';
 
 import type { appConfig } from '../../config/app.config.js';
+import { pilotWindow } from './pilot-window.js';
 
 export const resourceMetadataPath =
   '.well-known/oauth-protected-resource' + chatGptResourcePath;
@@ -17,15 +19,16 @@ export const issuerMetadataPath = '.well-known/oauth-authorization-server';
 export function chatGptEndpoints(config: ReturnType<typeof appConfig>) {
   const issuer = config.apiOrigin;
   const web = config.webOrigins[0];
-  const db = URL.parse(config.databaseUrl);
+  const window = pilotWindow(config);
   if (
     !config.mcpChatGptEnabled ||
-    !['development', 'test'].includes(config.nodeEnvironment) ||
-    !db ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(db.hostname) ||
-    db.searchParams.has('host') ||
+    !config.mcpChatGptProducts ||
+    (config.mcpChatGptProducts === 'synthetic-all' &&
+      config.nodeEnvironment !== 'test') ||
+    !config.mcpChatGptReaderId ||
+    !isUUID(config.mcpChatGptReaderId, '4') ||
+    !window ||
     !issuer.startsWith('https://') ||
-    config.webOrigins.length !== 1 ||
     !web?.startsWith('https://')
   )
     return null;
@@ -33,6 +36,7 @@ export function chatGptEndpoints(config: ReturnType<typeof appConfig>) {
   const resource = issuer + chatGptResourcePath;
   const scopes_supported = [chatGptScope];
   return {
+    window,
     resource,
     challenge:
       'Bearer resource_metadata="' +

@@ -73,7 +73,11 @@ export class ChatGptController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return readSuccess(await this.access.decide(actor, req.body), req, res);
+    return readSuccess(
+      await this.access.decide(actor, req.body, req.headers.origin),
+      req,
+      res,
+    );
   }
 
   @Post(':id/revoke')
@@ -118,8 +122,10 @@ export class ChatGptController {
     )
       throw new ForbiddenException();
     try {
-      const audit = await this.access.authenticate(req.header('authorization'));
-      await serveCatalog(req, res, this.catalog, audit, 'oauth');
+      const { audit, products } = await this.access.authenticate(
+        req.header('authorization'),
+      );
+      await serveCatalog(req, res, this.catalog, audit, { products });
     } catch (error) {
       if (error instanceof UnauthorizedException)
         res.set('WWW-Authenticate', challenge);

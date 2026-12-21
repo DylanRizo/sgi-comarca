@@ -7,6 +7,15 @@ export function labConfig(env: NodeJS.ProcessEnv) {
   const origin = env.MCP_LAB_ORIGIN ?? '';
   const port = Number(env.PORT);
   const local = /^https:\/\/127\.0\.0\.1:[1-9][0-9]{3,4}$/u.test(origin);
+  // Only the local supervisor can opt in, after it receives the exact HTTPS
+  // origin from the temporary tunnel. Never infer the issuer from headers.
+  const tunnel =
+    env.RENDER === undefined &&
+    env.RENDER_EXTERNAL_URL === undefined &&
+    env.MCP_LAB_TUNNEL_ORIGIN === origin &&
+    /^https:\/\/[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.trycloudflare\.com$/u.test(
+      origin,
+    );
   const render =
     env.RENDER === 'true' &&
     env.RENDER_EXTERNAL_URL === origin &&
@@ -16,7 +25,7 @@ export function labConfig(env: NodeJS.ProcessEnv) {
   if (
     env.MCP_LAB_MODE !== 'synthetic-only' ||
     env.NODE_ENV !== 'test' ||
-    (!local && !render) ||
+    (env.MCP_LAB_TUNNEL_ORIGIN !== undefined ? !tunnel : !local && !render) ||
     !Number.isInteger(port) ||
     port < 1024 ||
     port > 65535 ||

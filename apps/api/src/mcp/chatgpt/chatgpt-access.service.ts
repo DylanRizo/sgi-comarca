@@ -24,6 +24,7 @@ import {
   type IntegrationAuditAction,
 } from '../../integrations/integration-audit.service.js';
 import type { AuditRead } from '../catalog-server.js';
+import { stagingWeb } from './pilot-window.js';
 import {
   chatGptEndpoints,
   decisionSchema,
@@ -43,7 +44,6 @@ type Grant = Actor & {
 };
 
 const accessSeconds = 600;
-const maxGrants = 100;
 
 // Single-process, ephemeral pilot. A new approval supersedes the owner's previous
 // grant. A process restart revokes every grant. Neither cookies nor raw tokens
@@ -53,23 +53,35 @@ export class ChatGptAccessService {
   private readonly tokens = new AuthTokenService();
   private readonly audit = new IntegrationAuditService();
   private readonly endpoints;
+  private readonly readerId: string | null;
+  private readonly products: ReturnType<typeof appConfig>['mcpChatGptProducts'];
 
   constructor(
     private readonly db: DatabaseClient,
     config: ReturnType<typeof appConfig>,
     private readonly permissions: Pick<
       EffectivePermissionsService,
-      'hasPermission'
+      'listPermissions'
     >,
     private readonly verifyClient = verifyChatGptClient,
     private readonly clock = new SystemClock(),
   ) {
     this.endpoints = chatGptEndpoints(config);
+    this.readerId = config.mcpChatGptReaderId;
+    this.products = config.mcpChatGptProducts;
   }
 
   discovery() {
-    if (!this.endpoints) throw new NotFoundException();
+    if (!this.endpoints || !this.isOpen()) throw new NotFoundException();
     return this.endpoints;
+  }
+
+  private isOpen() {
+    const window = this.endpoints?.window;
+    const now = this.now();
+    if (window && now >= window.startsAt && now < window.endsAt) return true;
+    this.grants.clear();
+    return false;
   }
 
   private now() {
@@ -77,6 +89,7 @@ export class ChatGptAccessService {
   }
 
   private active() {
+    if (!this.isOpen()) return this.grants;
     const now = this.now();
     for (const [owner, grant] of this.grants) {
       if (grant.expires <= now) this.grants.delete(owner);
@@ -84,7 +97,16 @@ export class ChatGptAccessService {
     return this.grants;
   }
 
+  // The configured identity is a restriction, never a permission grant.
+  // A broader role or direct grant disqualifies even the selected reader.
+  private async eligibleReader(userId: string) {
+    if (userId !== this.readerId) return false;
+    const effective = await this.permissions.listPermissions(userId);
+    return effective.length === 1 && effective[0] === 'inventory.read';
+  }
+
   private async validActor(actor: Actor) {
+    if (actor.userId !== this.readerId) return false;
     const now = this.clock.now();
     const session = await this.db.session.findFirst({
       where: {
@@ -93,14 +115,14 @@ export class ChatGptAccessService {
         revokedAt: null,
         idleExpiresAt: { gt: now },
         absoluteExpiresAt: { gt: now },
-        user: { status: 'ACTIVE' },
+        user: {
+          status: 'ACTIVE',
+          passwordCredential: { is: { revokedAt: null } },
+        },
       },
       select: { id: true },
     });
-    return (
-      Boolean(session) &&
-      this.permissions.hasPermission(actor.userId, 'inventory.read')
-    );
+    return Boolean(session) && this.eligibleReader(actor.userId);
   }
 
   private async validGrant(grant: Grant) {
@@ -127,10 +149,11 @@ export class ChatGptAccessService {
   }
 
   async status(userId: string): Promise<ChatGptStatus> {
-    if (!this.endpoints) return { enabled: false, connection: null };
+    if (!this.isOpen() || userId !== this.readerId)
+      return { enabled: false, connection: null };
     const grant = this.active().get(userId);
     if (!grant || !(await this.validGrant(grant)))
-      return { enabled: true, connection: null };
+      return { enabled: await this.eligibleReader(userId), connection: null };
     return {
       enabled: true,
       connection: {
@@ -141,8 +164,11 @@ export class ChatGptAccessService {
     };
   }
 
-  async decide(actor: Actor, input: unknown) {
+  async decide(actor: Actor, input: unknown, origin?: string) {
     const endpoints = this.discovery();
+    if (endpoints.window.staging && origin !== stagingWeb)
+      throw new ForbiddenException();
+    if (actor.userId !== this.readerId) throw new ForbiddenException();
     const parsed = decisionSchema.safeParse(input);
     if (!parsed.success || parsed.data.resource !== endpoints.resource)
       throw new BadRequestException();
@@ -159,10 +185,8 @@ export class ChatGptAccessService {
       redirect.searchParams.set('error', 'access_denied');
       return { redirectUrl: redirect.href };
     }
-    if (!(await this.verifyClient())) throw new ServiceUnavailableException();
     if (!(await this.validActor(actor))) throw new ForbiddenException();
-    if (this.active().size >= maxGrants && !this.grants.has(actor.userId))
-      throw new ServiceUnavailableException();
+    if (!(await this.verifyClient())) throw new ServiceUnavailableException();
     const code = this.tokens.generate();
     const grant: Grant = {
       id,
@@ -170,11 +194,13 @@ export class ChatGptAccessService {
       sessionId: actor.sessionId,
       codeHash: code.tokenHash,
       challenge: decision.code_challenge,
-      expires: this.now() + 60_000,
+      expires: Math.min(this.now() + 60_000, endpoints.window.endsAt),
       windowStart: this.now(),
       requests: 0,
     };
     await this.record(grant, 'INTEGRATION_CHATGPT_APPROVED');
+    if (!this.isOpen() || this.now() >= grant.expires)
+      throw new ForbiddenException();
     this.grants.set(actor.userId, grant);
     redirect.searchParams.set('code', code.secret.revealOnce());
     return { redirectUrl: redirect.href };
@@ -216,19 +242,29 @@ export class ChatGptAccessService {
     await this.record(grant, 'INTEGRATION_CHATGPT_CONNECTED');
     if (this.active().get(grant.userId) !== grant)
       return { error: 'invalid_grant' } as const;
+    const now = this.now();
+    const seconds = Math.min(
+      accessSeconds,
+      Math.floor((endpoints.window.endsAt - now) / 1000),
+    );
+    if (seconds < 1) {
+      this.grants.delete(grant.userId);
+      return { error: 'invalid_grant' } as const;
+    }
     const access = this.tokens.generate();
     grant.accessHash = access.tokenHash;
-    grant.expires = this.now() + accessSeconds * 1000;
+    grant.expires = now + seconds * 1000;
     return {
       access_token: access.secret.revealOnce(),
       token_type: 'Bearer',
-      expires_in: accessSeconds,
+      expires_in: seconds,
       scope: chatGptScope,
     } as const;
   }
 
-  async authenticate(header: string | undefined): Promise<AuditRead> {
+  async authenticate(header: string | undefined) {
     this.discovery();
+    if (!this.products) throw new NotFoundException();
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/iu.exec(header ?? '')?.[1];
     const hash = token && this.tokens.hashValidatedToken(token);
     const grant =
@@ -245,7 +281,7 @@ export class ChatGptAccessService {
     if (++grant.requests > 60)
       throw new HttpException('Rate limit exceeded.', 429);
     if (!(await this.validGrant(grant))) throw new UnauthorizedException();
-    return async (tool, page, itemCount) => {
+    const audit: AuditRead = async (tool, page, itemCount) => {
       if (!(await this.validGrant(grant))) throw new UnauthorizedException();
       await this.record(grant, 'INTEGRATION_MCP_CATALOG_READ', {
         tool,
@@ -255,5 +291,6 @@ export class ChatGptAccessService {
       if (this.active().get(grant.userId) !== grant)
         throw new UnauthorizedException();
     };
+    return { audit, products: this.products };
   }
 }

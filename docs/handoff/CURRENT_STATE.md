@@ -1,8 +1,130 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-18.
+Updated: 2026-12-20.
 
-## MCP de catálogo — ensayo privado de ChatGPT completado
+## MCP de catálogo — preparación de lectura de inventario
+
+### Ventana de lectura en revisión — 20 de diciembre de 2026
+
+Se preparó la [configuración acotada de staging](../integrations/mcp-inventory-pilot.md#condiciones-para-una-ventana-autorizada)
+en la API. Exige el servicio de staging, una base y un host verificados,
+los orígenes previstos y cinco códigos distintos. El consentimiento solo se
+acepta desde la web principal. El límite técnico de una hora no autoriza
+ninguna ventana. Los permisos de hasta diez minutos se acortan al tiempo
+restante. El cierre bloquea también las respuestas pendientes de auditoría.
+
+Pasaron 457 pruebas unitarias y 17 de integración del MCP contra PostgreSQL
+18 local, incluidas las verificaciones de vencimiento y reinicio. Pasaron
+tipos, compilación y lint, con una advertencia previa. El ensayo usó una
+configuración de destino simulada con un cliente local y datos ficticios.
+Queda verificar en privado la compatibilidad de la configuración desplegada.
+No se cambió staging, no se habilitó producción ni se compartió inventario
+con ChatGPT durante esta etapa.
+
+### Activación verificada en staging — 20 de diciembre de 2026
+
+Tras la confirmación del titular, una lectura en staging verificó una
+cuenta activa con credencial vigente, sin roles y con una sola concesión
+directa de `inventory.read`. La única invitación se consumió dentro del
+plazo y no queda ninguna válida. El actor, el usuario y la hora de
+`AUTH_ACTIVATION_SUCCEEDED` coinciden con la activación. Se comprobó el
+formato del identificador que exige OAuth sin publicarlo. Los accesos
+de las demás cuentas conservaron la huella anterior.
+
+Pasaron 24 pruebas locales de permisos, administración de usuarios,
+protocolo y catálogo. La comprobación no consultó saldos. La cuenta
+activa permite iniciar sesión en el SGI. El MCP sigue desconectado.
+Ver la [propuesta para staging](../integrations/mcp-inventory-pilot.md#propuesta-para-staging).
+
+### Invitación del lector en staging — 20 de diciembre de 2026
+
+Tras autorización específica se emitió una invitación desde el panel
+del SGI. Se abrió el formulario para el titular y se cerró la sesión
+administrativa. La lectura posterior confirmó una invitación vigente de
+un solo uso por 24 horas, un evento `ADMIN_INVITATION_CREATED` con el
+administrador correspondiente y ninguna invitación reemplazada.
+El lector seguía pendiente de activación, sin credenciales ni sesiones,
+con solo `inventory.read`. Los accesos de las demás cuentas no cambiaron.
+El enlace queda fuera de la documentación. Comprobar de nuevo el estado
+antes de continuar. ChatGPT sigue desconectado del inventario real.
+
+### Alta del lector en staging — 20 de diciembre de 2026
+
+El responsable autorizó crear una cuenta dedicada con lectura de inventario.
+Se verificó el destino y se guardó un respaldo privado fuera de Git.
+La restauración de prueba en PostgreSQL 18.3 requirió omitir 53 sentencias
+de configuración de columna `pg_attver` de la versión 18.7 únicamente en
+el SQL temporal. Se restauraron 54 tablas y se verificó la huella de los
+datos de acceso. El respaldo original se conserva intacto.
+
+El panel invita a usuarios existentes. Tras ensayar el alta y su reversión
+en la copia aislada, se creó el lector en una transacción serializable en
+staging. Se registró `MCP_READER_PROVISIONED` con el operador técnico en
+los metadatos. Desde el panel de administración se concedió únicamente
+`inventory.read`. Se verificó el actor administrador del evento
+`ADMIN_USER_PERMISSIONS_CHANGED` y se cerró la sesión administrativa.
+
+La comprobación posterior de solo lectura confirmó una cuenta en
+`PENDING_ACTIVATION`, sin roles, con una sola concesión directa, sin
+credenciales, invitaciones ni sesiones. Se verificaron ambos eventos y
+la huella de usuarios, roles y permisos de las demás cuentas. La evidencia
+se conserva en privado. Siguen pendientes la activación y la conexión
+operativa a ChatGPT. Ver [próximos pasos](NEXT_PHASE.md).
+
+### Selección de solo lectura previa al alta del 20 de diciembre
+
+Se corroboró que los servicios web y API de staging apuntaban a
+`codex/staging-pilot` y que el laboratorio seguía suspendido. En Neon se
+verificaron el proyecto y la rama principal previstos. La consulta usó
+una conexión con verificación TLS del servidor, la base y el rol esperados,
+PostgreSQL 18 y una transacción `REPEATABLE READ READ ONLY` con reversión
+al terminar. Se observaron 17 migraciones terminadas y ninguna fallida
+pendiente. Se comprobó actividad de inventario sin extraer el historial.
+Este control no certifica la vigencia física del saldo.
+
+Se fijaron cinco códigos según [el criterio aprobado](../integrations/mcp-inventory-pilot.md).
+El archivo está cifrado para el usuario local de Windows, ignorado por Git
+y ausente del laboratorio. No se exportaron nombres, cantidades ni precios.
+El modo exacto rechaza más de cinco códigos. No se halló un lector activo
+elegible. Durante esa selección no se modificó staging.
+
+Se verificó la selección cifrada con la compilación local, el cliente MCP
+en memoria y una fuente de datos simulada. Las cinco consultas autorizadas
+llegaron al simulador. Un sexto código ajeno quedó fuera y una configuración
+de seis se rechazó. Solo se anunció `get_stock`. No se consultaron saldos
+reales mediante el MCP. Pasaron 456 pruebas unitarias, 16 de integración
+del MCP con PostgreSQL local, tipos, lint (una advertencia previa) y build.
+
+### Preparación local del 19 de diciembre
+
+El 19 de diciembre de 2026 se preparó en `codex/mcp-foundation` el
+[piloto de inventario](../integrations/mcp-inventory-pilot.md).
+La verificación del alcance se hizo en la máquina local, con el SDK de MCP,
+PostgreSQL 18 desechable y el cliente OAuth de ChatGPT simulado. Los ensayos
+anteriores desde la interfaz de ChatGPT usaron el catálogo ficticio completo.
+No se consultó ni se compartió información operativa.
+
+El servidor OAuth exige un lector seleccionado por UUID, sesión válida,
+credencial vigente y solo `inventory.read` como permiso efectivo. Una lista
+explícita de códigos limita el descubrimiento y las llamadas a `get_stock`.
+En ausencia de selección válida, el piloto queda desactivado. El modo
+`synthetic-all` requiere el entorno de prueba. El cliente por llave local
+continúa separado. El laboratorio genera su propio lector y catálogo.
+
+Pasaron 16 pruebas de integración MCP. Se comprobó que otro lector con
+idénticos permisos no puede conectar, que un permiso de ajuste invalida
+el acceso y que el token no se recupera al retirar ese permiso. Un código
+fuera de la selección y uno desconocido devuelven resultados vacíos.
+Se comprobó el registro de las lecturas sin códigos ni resultados. En el
+ensayo completo se compararon saldos y movimientos antes y después de las
+tres lecturas y el intento de invocar una herramienta de ajuste inexistente.
+Pasaron también los cuatro casos de integraciones de Chromium. La
+verificación local final incluyó 456 pruebas unitarias, 13 tareas de tipos,
+9 de lint (una advertencia previa en la API), 8 de compilación y Prettier.
+Se detuvieron y retiraron las bases desechables. Estos cambios son locales,
+posteriores a la imagen Linux verificada de `31f5a4b`.
+
+### Antecedentes del catálogo sintético
 
 La rama `codex/mcp-foundation` parte de `main` en `6ef834d`. La decisión
 [ADR-026](../decisions/ADR-026-mcp.md) incorpora un módulo NestJS de consulta
@@ -190,7 +312,7 @@ devolvían 503. Se retiró la clave local temporal. El complemento privado
 quedó suspendido y sin despliegue automático. Los dos servicios de staging
 conservaron su plan, rama y estado. No se habilitaron datos operativos.
 
-### Corrección local del límite de acceso — 18 de diciembre de 2026
+### Corrección del límite de acceso — 18 de diciembre de 2026
 
 La pasarela y el arranque del [laboratorio](../deployment/mcp-catalog-lab.md)
 exigen un corte absoluto en UTC mediante `MCP_LAB_EXPIRES_AT`. Las pruebas
@@ -211,8 +333,64 @@ Pasaron `pnpm lint` (9 tareas, una advertencia previa en la API),
 `pnpm build` (8 tareas). Se verificaron también Prettier en los archivos
 de TypeScript y JavaScript modificados, la sintaxis de `start.sh` y
 `check.mjs` y la limpieza de las bases temporales. Docker no estaba
-disponible. Queda verificar la imagen Linux corregida. El servicio de
-Render sigue suspendido en la revisión anterior.
+disponible en Windows. El [trabajo Linux](https://github.com/DylanRizo/sgi-comarca/actions/runs/50403956340)
+verificó la imagen de `31f5a4b` el 18 de diciembre. En el contenedor final
+sin red pública se comprobó el rechazo de la cookie anterior al reinicio,
+el ingreso con una sesión nueva, la exigencia de autorización MCP y la
+salida en reposo con la misma fecha de corte. El puerto dejó de escuchar
+y la fecha vencida impidió un nuevo arranque. El servicio de Render sigue
+suspendido en `fc161fc`. El trabajo no publicó la imagen ni usó credenciales
+del proveedor.
+
+### Ensayo de reconexión local — 18 de diciembre de 2026
+
+Se compiló la interfaz exclusiva del laboratorio y se verificó el cambio
+entre dos procesos con bases desechables distintas en PostgreSQL 18.
+El cliente local usó OAuth con PKCE y el documento público de ChatGPT.
+Se interceptó el retorno en memoria. La primera llamada a `get_stock` de
+`MCP-10` devolvió la fila esperada. El proceso siguiente rechazó la cookie
+y el token anteriores con 401. Tras iniciar otra sesión, consentir y canjear
+otro código, se recuperó la misma fila. Se revocó y se comprobó otro 401.
+Esta prueba usó un cliente de ensayo en la máquina local.
+
+### Reconexión desde ChatGPT con un túnel temporal
+
+El 18 de diciembre de 2026 se probó la interfaz de ChatGPT con un
+complemento privado y un catálogo ficticio aislado. El túnel de Cloudflare
+duró de 19:01:45 a 19:22:09, hora de Managua. Se programó un corte local a
+los 54 minutos y se ordenó el cierre anticipado tras completar el ensayo.
+
+1. Con el primer consentimiento, `get_stock` devolvió `MCP-1`, Camiseta de
+   prueba azul, cantidad 3.75, precio nulo y aviso `MIXED`. Los POST sin
+   cuerpo de revocación y cierre de sesión devolvieron 400 en el túnel.
+   Se repitieron con JSON vacío desde un cliente de prueba con el mismo
+   lector, se obtuvo 204 en ambos y se comprobó la ausencia del permiso.
+   La consulta de `MCP-10` recibió 401 y ChatGPT ofreció reconectar.
+2. Se detuvo el proceso y se preparó una base desechable nueva.
+   El botón **Reconectar** inició la espera a las 19:17:27. El proceso
+   quedó listo en 25,5 segundos. El supervisor demoró la respuesta hasta
+   completar 43,009 segundos para simular la espera observada en Render.
+   ChatGPT completó el flujo con una sesión nueva, consentimiento y canje
+   de código. El servidor registró una lectura correcta a las 19:18:59.
+3. Al volver del consentimiento el chat temporal estaba vacío. Se repitió
+   la consulta para comprobar el resultado visible. ChatGPT devolvió
+   `MCP-10`, Camiseta de prueba verde, cantidad 5, precio 300.00 y aviso
+   nulo. En **Mi cuenta**, con la interfaz corregida del laboratorio,
+   se revocó el permiso a las 19:21:11 y se cerró sesión a las 19:21:18.
+   Ambas operaciones devolvieron 204. A las 19:21:39, otra solicitud de
+   `MCP-1` dio 401 y ChatGPT pidió reconectar. Se rechazó la reconexión.
+4. Tras detener el túnel, el recurso MCP, el descubrimiento del servidor
+   OAuth y el inicio de sesión devolvieron 530 desde fuera. Se detuvieron
+   los procesos, se descartó PostgreSQL y se retiró la clave temporal.
+   Render permaneció suspendido. No se probó el reinicio del proveedor.
+
+Tras el ajuste pasaron las 12 pruebas de integración MCP sobre PostgreSQL
+18 local y las cuatro pruebas de integraciones en Chromium. El 19 se
+verificaron ambos modos del cliente HTTP dentro de las 454 pruebas
+unitarias. Pasaron Prettier, lint (una advertencia previa en la API),
+tipos y compilación normal. El HTML generado para el ingreso mostró la
+pantalla habitual, sin el aviso del laboratorio. El ensayo no habilita
+el SGI real.
 
 ## Tesorería T1 — liberada en staging
 

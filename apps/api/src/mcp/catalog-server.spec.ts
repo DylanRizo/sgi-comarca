@@ -34,6 +34,45 @@ describe('MCP local pilot', () => {
     }
   });
 
+  it('never looks up an unapproved code or returns a mismatched catalog row', async () => {
+    const list = vi.fn(async () => ({
+      items: [
+        {
+          code: 'OTHER',
+          name: 'Private row',
+          description: null,
+          totalQuantity: '5',
+          unitPrice: '100.00',
+          priceIssue: null,
+        },
+      ],
+      pagination: { page: 1, pageSize: 1, totalItems: 1, totalPages: 1 },
+    }));
+    const audit = vi.fn(async () => {});
+    const server = createCatalogServer({ list }, audit, {
+      products: ['ALLOWED'],
+    });
+    const client = new Client({ name: 'test', version: '1' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(a);
+      await client.connect(b);
+      const lookup = (code: string) =>
+        client.callTool({ name: 'get_stock', arguments: { code } });
+      const outside = await lookup('OTHER');
+      expect(outside.structuredContent).toMatchObject({ items: [] });
+      expect(list).not.toHaveBeenCalled();
+      expect(audit).toHaveBeenCalledWith('get_stock', 1, 0);
+      const wrongRow = await lookup('ALLOWED');
+      expect(list).toHaveBeenCalledOnce();
+      expect(wrongRow.isError).toBe(true);
+      expect(JSON.stringify(wrongRow)).not.toContain('Private row');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it.each(['read', 'audit'])(
     'withholds results and internal details after a failed %s',
     async (failure) => {

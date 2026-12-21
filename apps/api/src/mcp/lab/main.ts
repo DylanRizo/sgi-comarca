@@ -25,6 +25,7 @@ async function serve() {
     AUTH_ORIGIN_HMAC_SECRET_BASE64: randomBytes(32).toString('base64'),
     SESSION_COOKIE_NAME: 'sgi_catalog_lab',
     MCP_CHATGPT_ENABLED: 'true',
+    MCP_CHATGPT_PRODUCT_CODES: 'synthetic-all',
     MCP_LOCAL_CATALOG_KEY_ID: '',
     INTEGRATION_KEYS_ENABLED: 'false',
     ALEXA_INTEGRATION_ENABLED: 'false',
@@ -32,7 +33,11 @@ async function serve() {
     TRUST_PROXY_HOPS: '0',
     LOG_LEVEL: 'silent',
   });
-  await prepareSyntheticCatalog(config.databaseUrl, config.passwordHash);
+  // Always bind to the synthetic account created in this process.
+  process.env.MCP_CHATGPT_READER_ID = await prepareSyntheticCatalog(
+    config.databaseUrl,
+    config.passwordHash,
+  );
   const { createApplication } = await import('../../bootstrap.js');
   const app = await createApplication();
   await app.listen(0, '127.0.0.1');

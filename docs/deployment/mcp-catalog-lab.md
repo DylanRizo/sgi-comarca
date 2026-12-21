@@ -41,6 +41,25 @@ docker build --platform linux/amd64 --file deploy/mcp-lab/Dockerfile --tag sgi-m
 6. El contenedor exige las [variables del proveedor](https://render.com/docs/environment-variables) y admite exclusivamente el dominio asignado con nombre `sgi-comarca-mcp-lab` y su eventual sufijo de Render. Esperar el estado activo y comprobar el origen real anunciado. Si cambia el dominio, repetir la verificación antes de reconectar. La dirección de conexión termina en `/api/v1/mcp/chatgpt`.
 7. Verificar la aplicación desde fuera antes de habilitar una conexión. Un permiso de lectura de diez minutos no amplía la ventana del laboratorio.
 
+## Ensayo con un origen temporal
+
+La variante local para el ensayo del 18 requiere la autorización específica
+de [ADR-026](../decisions/ADR-026-mcp.md). Solo se admite el origen HTTPS
+exacto que entrega el túnel en `MCP_LAB_TUNNEL_ORIGIN` y `MCP_LAB_ORIGIN`,
+sin variables de Render. El laboratorio solo escucha en loopback. Este modo
+conserva el límite temporal, el catálogo sintético, el lector de prueba y
+las mismas restricciones de rutas. Ningún servicio de staging interviene.
+
+La ventana del 18 ya terminó. Para verificar el cierre en otra prueba
+autorizada, usar **Mi cuenta** en la interfaz compilada para el laboratorio.
+Revocar y cerrar sesión deben devolver 204. En este túnel, ambas peticiones
+POST sin cuerpo devolvían 400. El cliente del laboratorio envía ahora
+`{}` con el tipo de contenido JSON y conserva el encabezado CSRF.
+La compilación habitual mantiene ambas peticiones sin cuerpo.
+Confirmar un 401 al solicitar una nueva lectura con el permiso revocado.
+Cerrar el túnel y comprobar desde fuera que ya no responden el catálogo,
+el descubrimiento ni el inicio de sesión. Descartar la base y la clave.
+
 ## Prueba de reinicio en Linux
 
 El flujo de GitHub Actions ejecuta `check.mjs --verify-restart` sobre la imagen final, sin acceso a la red exterior, con 512 MiB de memoria y 256 MiB de espacio temporal. Fija una hora de cierre a 60 segundos del inicio. Arranca el laboratorio, comprueba el acceso y lo detiene. Con la misma fecha de corte vuelve a arrancar con una base desechable, rechaza la sesión anterior, admite un inicio de sesión nuevo y exige autorización en el recurso de ChatGPT. Después espera sin tráfico hasta que el proceso sale solo. Comprueba que el puerto está cerrado y que la fecha vencida impide otro arranque.

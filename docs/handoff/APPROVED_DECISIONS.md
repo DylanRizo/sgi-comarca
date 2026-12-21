@@ -26,10 +26,32 @@ ADR, architecture document, migration, and tests.
   of up to one hour on the same free service for direct testing in the
   owner's ChatGPT with synthetic data. Both windows have expired. The
   [delayed suspension](CURRENT_STATE.md#arranque-en-frío-y-suspensión-tardía-del-laboratorio)
-  was outside the authorized period. Any later reactivation, new tunnel, public image
+  was outside the authorized period. On 2026-12-18 the owner approved
+  one additional Cloudflare Quick Tunnel of up to 60 minutes, with a
+  temporary private ChatGPT plugin, synthetic data and automatic local
+  cutoff. The tunnel closed on the same day after 20 minutes and 24 seconds.
+  Both grants were revoked. Render must remain suspended. Any further window, public image
   publication or merge needs separate approval. No staging
   or production change, real data, paid service, schema change or new
   permission was approved.
+  On 2026-12-19 the owner authorized preparing a read-only inventory
+  pilot. Local controls and synthetic verification are in scope. Selecting
+  operational identities, granting permissions, sharing real data with
+  ChatGPT and deployment remain separate decisions. See the
+  [inventory pilot plan](../integrations/mcp-inventory-pilot.md).
+  The owner then approved exact-code lookups for five variants and automatic selection
+  of the first five active, in-stock variants by ascending code. The
+  selection was frozen in private storage on 2026-12-20. No permission
+  changes, new accounts or external connections were authorized by that
+  selection.
+  On 2026-12-20 the owner separately approved one dedicated staging
+  reader with only `inventory.read`. Provisioning and the direct grant
+  were audited and verified. The account is pending activation. Invitations,
+  activation, deployment and ChatGPT access to real inventory remain
+  outside this approval.
+  Later on 2026-12-20 the owner authorized issuing one activation
+  invitation. Issuance was verified. The owner sets the password privately.
+  No authorization for deployment or ChatGPT access was added.
 
 - ADR-024 adds the owner-approved Marketplace bot monitor. The bot sends
   installation-bound commercial snapshots over outbound HTTPS with its own

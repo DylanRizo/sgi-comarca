@@ -52,6 +52,28 @@ it('accepts only the dedicated lab, SGI password encoding and the loopback test 
     MCP_LAB_READER_HASH: hash,
   };
   expect(labConfig(env).bind).toBe('0.0.0.0');
+  const temporary = 'https://lab-catalog-test.trycloudflare.com';
+  const tunnel = {
+    ...env,
+    RENDER: undefined,
+    RENDER_EXTERNAL_URL: undefined,
+    MCP_LAB_ORIGIN: temporary,
+    MCP_LAB_TUNNEL_ORIGIN: temporary,
+  };
+  expect(labConfig(tunnel).bind).toBe('127.0.0.1');
+  for (const change of [
+    { MCP_LAB_TUNNEL_ORIGIN: undefined },
+    { MCP_LAB_TUNNEL_ORIGIN: 'https://different.trycloudflare.com' },
+    { RENDER: 'true' },
+    { RENDER_EXTERNAL_URL: temporary },
+    { MCP_LAB_ORIGIN: 'https://127.0.0.1:55321' },
+    ...[
+      'http://test.trycloudflare.com',
+      temporary + '.example',
+      temporary + '/login',
+    ].map((value) => ({ MCP_LAB_ORIGIN: value, MCP_LAB_TUNNEL_ORIGIN: value })),
+  ])
+    expect(() => labConfig({ ...tunnel, ...change })).toThrow();
   expect(
     labConfig({
       ...env,
@@ -63,6 +85,7 @@ it('accepts only the dedicated lab, SGI password encoding and the loopback test 
     { MCP_LAB_EXPIRES_AT: undefined },
     { MCP_LAB_EXPIRES_AT: new Date(Date.now()).toISOString() },
     { MCP_LAB_MODE: 'true' },
+    { MCP_LAB_TUNNEL_ORIGIN: temporary },
     { NODE_ENV: 'production' },
     { NODE_ENV: 'staging' },
     { RENDER: undefined },

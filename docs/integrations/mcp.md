@@ -4,6 +4,10 @@ El [ADR-026](../decisions/ADR-026-mcp.md) describe dos formas de ensayar el cat�
 
 El [laboratorio HTTPS de catálogo](../deployment/mcp-catalog-lab.md) documenta el paquete de prueba para un origen estable, sus controles de aislamiento, el procedimiento de verificación y el cierre. El ensayo local del 17 de diciembre usó un cliente que interceptó el retorno OAuth antes de salir del equipo. La prueba con ChatGPT del 16 de diciembre se describe más abajo.
 
+La [opción restringida para staging](mcp-inventory-pilot.md#condiciones-para-una-ventana-autorizada)
+tiene una configuración propia, apagada por defecto. El siguiente ensayo
+local funciona con datos ficticios y es independiente de esa opción.
+
 ## Ensayo reproducible
 
 1. Usar el entorno de desarrollo del repositorio con Node 24 y pnpm según el manifiesto. Verificar que la base configurada sea PostgreSQL local desechable. El ejecutor crea bases temporales y aplica las migraciones versionadas en ellas. No usar credenciales de un entorno operativo.
@@ -37,6 +41,12 @@ pnpm --filter @sgi/web test:e2e 08-integrations --project=chromium
 ```
 
 La API del ensayo OAuth solo acepta `MCP_CHATGPT_ENABLED=true` en desarrollo o prueba con PostgreSQL en loopback, `API_PUBLIC_URL` HTTPS y un único origen web HTTPS permitido. `NEXT_PUBLIC_API_URL` debe coincidir con ese emisor. Este ensayo usa una instancia y pierde el estado al reiniciar. La bandera es independiente de `INTEGRATION_KEYS_ENABLED`. Para desactivar, retirar la bandera y reiniciar la API.
+
+Además se exige `MCP_CHATGPT_READER_ID` y `MCP_CHATGPT_PRODUCT_CODES`.
+El lector debe tener únicamente el permiso efectivo `inventory.read`.
+Ver [selección del lector y alcance por código](mcp-inventory-pilot.md).
+El laboratorio obtiene el identificador del lector sintético al iniciarse.
+El código de preparación no habilita ningún entorno operativo.
 
 ### Conexión privada con ChatGPT verificada el 16 de diciembre de 2026
 
