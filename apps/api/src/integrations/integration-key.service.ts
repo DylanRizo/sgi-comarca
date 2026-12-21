@@ -260,12 +260,14 @@ export class IntegrationKeyService {
 
   /**
    * One audit row per catalog sync rather than per page: a sync always starts
-   * on page 1, and paging through it is the same act.
+   * on page 1, and paging through it is the same act. Each MCP tool invocation
+   * is independent and audited even when the agent requests a later page.
    */
   async recordCatalogRead(
     key: ValidIntegrationKey,
     page: number,
     itemCount: number,
+    mcpTool?: 'search_products' | 'get_stock' | 'get_available_products',
   ): Promise<void> {
     const now = this.clock.now();
     await this.client.$transaction(async (transaction) => {
@@ -273,12 +275,16 @@ export class IntegrationKeyService {
         data: { lastUsedAt: now },
         where: { id: key.keyId },
       });
-      if (page === 1) {
+      if (mcpTool || page === 1) {
         await this.audit.record(transaction, {
-          action: 'INTEGRATION_CATALOG_READ',
+          action: mcpTool
+            ? 'INTEGRATION_MCP_CATALOG_READ'
+            : 'INTEGRATION_CATALOG_READ',
           actorUserId: key.ownerUserId,
           entityId: key.keyId,
-          metadata: { itemCount },
+          metadata: mcpTool
+            ? { tool: mcpTool, page, itemCount }
+            : { itemCount },
           occurredAt: now,
         });
       }

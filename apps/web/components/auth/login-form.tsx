@@ -5,11 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { authApi } from '@/lib/http/auth-api';
+import { catalogLab } from '@/lib/environment';
 import { useAuth } from '@/providers/auth-provider';
 
 import { AuthFeedback } from './auth-feedback';
 
 function safeDestination(value: string | null): string {
+  if (catalogLab)
+    return value?.startsWith('/account/chatgpt?') ? value : '/account';
   return value?.startsWith('/') && !value.startsWith('//') ? value : '/app';
 }
 
@@ -62,6 +65,8 @@ export function LoginForm() {
           disabled={submitting}
           id="identifier"
           name="identifier"
+          defaultValue={catalogLab ? 'piloto' : undefined}
+          readOnly={catalogLab}
           ref={identifierRef}
           required
         />
@@ -69,7 +74,7 @@ export function LoginForm() {
       <div className="field">
         <label htmlFor="password">Contraseña</label>
         <input
-          autoComplete="current-password"
+          autoComplete={catalogLab ? 'off' : 'current-password'}
           disabled={submitting}
           id="password"
           name="password"
@@ -80,19 +85,21 @@ export function LoginForm() {
       <button className="primary-button" disabled={submitting} type="submit">
         {submitting ? 'Ingresando…' : 'Iniciar sesión'}
       </button>
-      <details className="auth-help">
-        <summary>¿Olvidaste tu contraseña?</summary>
-        <div>
-          <p>
-            Pide a la persona administradora que genere una nueva invitación
-            privada para tu usuario.
-          </p>
-          <p>
-            Al abrirla podrás crear otra contraseña. Nunca compartas tu
-            contraseña actual ni una invitación con otra persona.
-          </p>
-        </div>
-      </details>
+      {!catalogLab && (
+        <details className="auth-help">
+          <summary>¿Olvidaste tu contraseña?</summary>
+          <div>
+            <p>
+              Pide a la persona administradora que genere una nueva invitación
+              privada para tu usuario.
+            </p>
+            <p>
+              Al abrirla podrás crear otra contraseña. Nunca compartas tu
+              contraseña actual ni una invitación con otra persona.
+            </p>
+          </div>
+        </details>
+      )}
     </form>
   );
 }

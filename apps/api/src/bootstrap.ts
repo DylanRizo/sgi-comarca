@@ -1,4 +1,9 @@
-import { ValidationPipe, VersioningType, type Type } from '@nestjs/common';
+import {
+  RequestMethod,
+  ValidationPipe,
+  VersioningType,
+  type Type,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -10,6 +15,10 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { GlobalExceptionFilter } from './common/global-exception.filter.js';
 import { appConfig } from './config/app.config.js';
+import {
+  issuerMetadataPath,
+  resourceMetadataPath,
+} from './mcp/chatgpt/protocol.js';
 
 const MARKETPLACE_BOT_SYNC_PATH = '/api/v1/integrations/marketplace-bot/sync';
 /**
@@ -51,7 +60,12 @@ export async function createApplication(
   });
   app.useBodyParser('json');
   app.useBodyParser('urlencoded', { extended: true });
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', {
+    exclude: [issuerMetadataPath, resourceMetadataPath].map((path) => ({
+      path,
+      method: RequestMethod.GET,
+    })),
+  });
   app.enableVersioning({
     defaultVersion: '1',
     type: VersioningType.URI,
