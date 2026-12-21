@@ -4707,3 +4707,44 @@ a {
 .crm-waitlist-heading {
   flex-wrap: wrap;
 }
+
+/* ADR-027 CRM-4: segments and commercial analytics. */
+.crm-segment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-segment-filters li {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+.crm-bar-cell {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-bar {
+  flex: 1 1 6rem;
+  max-width: 12rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.crm-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chart-1);
+}

@@ -1,5 +1,12 @@
 import type {
   ArchiveCrmCustomerRequest,
+  ArchiveCrmSegmentRequest,
+  CreateCrmSegmentRequest,
+  CrmAnalytics,
+  CrmAnalyticsQuery,
+  CrmSegmentListQuery,
+  CrmSegmentView,
+  UpdateCrmSegmentRequest,
   CreateCrmInterestRequest,
   CrmCustomerPurchases,
   CrmInterestListQuery,
@@ -42,6 +49,8 @@ import type {
   RestoreCrmCustomerRequest,
   UpdateCrmCustomerRequest,
 } from '@sgi/contracts';
+
+import { publicApiUrl } from '@/lib/environment';
 
 import { apiRequest } from './api-client';
 import { inventoryQueryString } from '../inventory/query';
@@ -356,6 +365,53 @@ export const crmSalesApi = {
   products: (q: string, signal?: AbortSignal) =>
     apiRequest<readonly CrmProductRef[]>(
       `${base}/products${inventoryQueryString({ q })}`,
+      signalOption(signal),
+    ),
+};
+
+/** ADR-027 CRM-4: saved segments, their export and commercial analytics. */
+export const crmInsightsApi = {
+  segments: (query: CrmSegmentListQuery = {}, signal?: AbortSignal) =>
+    apiRequest<readonly CrmSegmentView[]>(
+      `${base}/segments${inventoryQueryString(query)}`,
+      signalOption(signal),
+    ),
+  createSegment: (
+    input: CreateCrmSegmentRequest,
+    csrfToken: string,
+    key: string,
+  ) => post<CrmSegmentView>('/segments', input, csrfToken, key),
+  updateSegment: (
+    id: string,
+    input: UpdateCrmSegmentRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmSegmentView>(
+      `/segments/${segment(id)}`,
+      input,
+      csrfToken,
+      key,
+      'PATCH',
+    ),
+  archiveSegment: (
+    id: string,
+    input: ArchiveCrmSegmentRequest,
+    csrfToken: string,
+    key: string,
+  ) =>
+    post<CrmSegmentView>(
+      `/segments/${segment(id)}/archive`,
+      input,
+      csrfToken,
+      key,
+    ),
+  /** A plain link: the browser downloads it with the session cookie. */
+  exportHref: (id: string) =>
+    `${publicApiUrl()}${base}/segments/${segment(id)}/export`,
+  analytics: (query: CrmAnalyticsQuery, signal?: AbortSignal) =>
+    apiRequest<CrmAnalytics>(
+      `${base}/analytics${inventoryQueryString(query)}`,
       signalOption(signal),
     ),
 };
