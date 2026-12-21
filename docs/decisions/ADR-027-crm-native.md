@@ -51,6 +51,17 @@ siguen fuera de alcance hasta su propio ADR.
 4. **Primer tramo.** Este ADR y la fase CRM-1 (directorio) se implementan
    primero; las demás fases esperan revisión.
 
+Decisiones del 2026-12-21, para CRM-4:
+
+5. **Segmentos guardados y compartidos.** Los ve todo el equipo con `crm.read`
+   y los mantiene quien tiene `crm.manage`. Se recalculan en cada consulta con
+   filtros de una lista cerrada.
+6. **Analítica con `crm.read` y permisos por cifra.** Las cifras de ventas
+   vinculadas exigen además `sales.read` y los montos `finances.read`; sin
+   ellos el dato se oculta, nunca se muestra en cero.
+7. **Exportación CSV de un segmento** con un permiso propio, `crm.export`, sin
+   grant, y auditada.
+
 Además, por instrucción del encargo: no se otorgan permisos automáticamente.
 
 ## Decisión propuesta
@@ -128,8 +139,13 @@ sin borrado físico.
 | `crm_sale_links` | Venta ↔ ficha (y, opcionalmente, una de sus oportunidades) | Una relación activa por venta (índice único parcial); origen `SALE_CREATION` o `MANUAL` (nota obligatoria); nunca se reescribe: solo se revoca una vez, con motivo; trigger de inserción que exige venta `OPERATIONAL` creada desde `sale_link_from` y oportunidad de la misma ficha |
 | `crm_product_interests` | Interés en un producto o puesto en su lista de espera | Tipo `INTEREST` o `WAITLIST`; estado `ACTIVE`, `NOTIFIED`, `FULFILLED`, `CANCELLED` (los dos últimos definitivos); cantidad `NUMERIC(18,4)` > 0 opcional; variante ≤ 160; identidad inmutable; `version` optimista; sin borrado |
 
-**Fase siguiente** (diseño, sin migración todavía): `crm_segments` (filtros
-dinámicos en allowlist) y analítica comercial.
+**CRM-4 — segmentos y analítica** (`20261221120000_crm_segments`)
+
+| Tabla | Propósito | Reglas clave |
+|---|---|---|
+| `crm_segments` | Segmento guardado del equipo | Nombre único sin distinguir mayúsculas entre los activos; `filters` JSONB validado por la aplicación contra la lista cerrada, `filter_version` 1; identidad inmutable; `version` optimista; archivado definitivo; sin borrado. No guarda miembros |
+
+La analítica no tiene tablas: son lecturas agregadas.
 
 ### Reglas aplicadas en CRM-2
 
@@ -157,6 +173,7 @@ dinámicos en allowlist) y analítica comercial.
 | `crm.read` | Consultar directorio, fichas, embudo, seguimientos e intereses | CRM-1 |
 | `crm.manage` | Crear, editar, archivar y restaurar fichas; registrar actividad comercial | CRM-1 |
 | `crm.sales.link` | Vincular y revocar ventas; exige además `sales.read` | CRM-3 |
+| `crm.export` | Exportar a CSV las fichas de un segmento, auditado | CRM-4 |
 
 Se declaran en el catálogo **sin grant de rol ni directo**, como
 `treasury.adjustments.approve`. No son exclusivos del ADMIN: se delegan desde el
@@ -221,6 +238,48 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
   de su transacción; el CRM no escribe en tablas de ventas. Es la única
   dependencia nueva y no cambia ninguna regla de venta existente.
 
+### Segmentos y analítica (CRM-4)
+
+- **Filtros (versión 1, lista cerrada)**: relación, canales de origen,
+  responsable (o sin responsable), localidad, oportunidad abierta (y etapa),
+  mínimo de compras, compró en los últimos N días, sin comprar hace más de N
+  días, producto anotado (y solo lista de espera), sin interacciones en N días
+  y ficha creada en los últimos N días. Se combinan con «y»; las fichas
+  archivadas nunca entran. Una clave desconocida, un tipo erróneo o un valor
+  fuera de rango (días 1–730, compras 1–1000, hasta 20 canales) se rechaza; no
+  se descarta en silencio. Guardar un filtro de compras exige `sales.read`
+  (`CRM_SEGMENT_FILTER_FORBIDDEN`), porque revela fechas de venta; consultar
+  los miembros no muestra ningún dato de venta.
+- **Evaluación**: el filtro se construye desde la lista cerrada; los de compras
+  resuelven antes sus fichas con una consulta agregada y parametrizada sobre
+  vínculos activos con ventas no anuladas, por día de Managua.
+- **Directorio**: `segmentId` limita el directorio a los miembros y se combina
+  con los demás filtros.
+- **Exportación**: `crm.read` y `crm.export`. Columnas: número, nombre, tipo,
+  relación, canal, responsable, localidad y contactos primarios (teléfono,
+  WhatsApp y correo); nunca notas ni datos de ventas. Protección contra
+  fórmulas de hoja de cálculo, `Cache-Control: no-store` y máximo 5 000 filas:
+  por encima se rechaza (`CRM_EXPORT_TOO_LARGE`), no se trunca. Antes de enviar
+  se audita `crm.segment.exported` con el segmento, su versión, el número de
+  filas y las columnas, sin ningún valor personal.
+- **Analítica**: rango de días de Managua de hasta 366, opcionalmente limitado a
+  un segmento.
+  - Cartera: fichas activas, clientes, prospectos, nuevas, y conversión por
+    canal de origen.
+  - Embudo: creadas, ganadas, perdidas, tasa de cierre (ganadas sobre
+    cerradas en el periodo), días promedio hasta ganar y abiertas por etapa;
+    el monto estimado exige `finances.read`.
+  - Actividad: interacciones por tipo, seguimientos completados, porcentaje a
+    tiempo (completado antes de su vencimiento) y vencidos ahora.
+  - Ventas vinculadas (`sales.read`): ventas completadas vinculadas, clientes
+    que compraron, nuevos (primera compra en el periodo) y que repiten, y la
+    cobertura de vínculo sobre todas las ventas operativas completadas
+    creadas desde la activación, igual que `marginCoverage`. Ingresos, ingreso
+    medio por cliente e ingresos por canal exigen `finances.read`. Sin
+    activación, la sección lo indica en lugar de mostrar ceros.
+  - Demanda: intereses y lugares en lista de espera abiertos y los diez
+    productos con más demanda.
+
 ### Integraciones futuras
 
 - Marketplace: enmienda de ADR-024 para una bandeja de leads revisada por una
@@ -235,7 +294,8 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
   resto del SGI: autorización en backend, auditoría, idempotencia y sin borrado.
 - La analítica comercial dependerá de la cobertura de ventas vinculadas; cada
   cifra mostrará esa cobertura, igual que `marginCoverage`.
-- El catálogo de permisos crece de 31 a 33 en CRM-1 y a 34 en CRM-3. Staging
+- El catálogo de permisos crece de 31 a 33 en CRM-1, a 34 en CRM-3 y a 35 en
+  CRM-4. Staging
   necesita migración, `db:bootstrap` y asignaciones explícitas.
 - La creación de ventas se modifica en CRM-3; exige la suite completa de ventas,
   concurrencia y Playwright.
@@ -265,7 +325,8 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
    de fichas en una fase posterior.
 7. Si vincular una venta marca la oportunidad como ganada (implementado:
    manual; el vínculo no cambia la oportunidad).
-8. Exportar listas con datos personales (propuesta: fuera de este alcance).
+8. Exportar listas con datos personales (resuelto el 2026-12-21: decisión 7,
+   con `crm.export` y auditoría).
 9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha.
 10. Acciones CRM que un agente puede ejecutar vía MCP sin confirmación humana.
 11. Si una oportunidad perdida puede reabrirse (hoy no: el cierre es definitivo
@@ -278,6 +339,14 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
     API ya lo acepta; la interfaz de CRM-3 solo pide la ficha).
 15. Si la lista de espera debe avisar a una persona cuando un producto con
     clientes en espera recibe stock (hoy solo muestra la disponibilidad).
+16. Columnas de la exportación (implementado: identificación, relación, canal,
+    responsable, localidad y contactos primarios; sin notas ni ventas) y su
+    máximo de 5 000 filas.
+17. Definiciones de la analítica: tasa de cierre como ganadas sobre ganadas y
+    perdidas del periodo, «a tiempo» como completado antes del vencimiento e
+    ingresos solo de ventas completadas.
+18. Si hace falta un permiso de lectura de analítica distinto de `crm.read`
+    (hoy no: decisión 6).
 
 ## Fases y gates
 
