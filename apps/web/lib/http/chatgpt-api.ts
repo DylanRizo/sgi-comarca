@@ -2,6 +2,7 @@ import {
   chatGptResourcePath as path,
   type ChatGptStatus,
 } from '@sgi/contracts';
+import { catalogLab } from '@/lib/environment';
 import { apiRequest } from './api-client';
 
 export const chatGptApi = {
@@ -18,6 +19,8 @@ export const chatGptApi = {
     }),
   revoke: (id: string, csrfToken: string) =>
     apiRequest<void>(path + '/' + encodeURIComponent(id) + '/revoke', {
+      // Keep a definite body length through the temporary lab tunnel.
+      body: catalogLab ? {} : undefined,
       method: 'POST',
       csrfToken,
     }),
