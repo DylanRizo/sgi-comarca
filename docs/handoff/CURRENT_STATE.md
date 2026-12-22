@@ -459,6 +459,13 @@ CSV auditada (contactos primarios, sin notas ni ventas, máximo 5 000 filas) y
 la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 `sales.read` y los montos `finances.read`, con la cobertura de vínculo visible.
 
+CRM-5 (Marketplace y WhatsApp) son solo documentos en la rama apilada
+`claude/crm-channels`: [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md)
+y [ADR-029](../decisions/ADR-029-whatsapp-channel.md), ambos `PROPOSED`. No hay
+código, migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
+reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
+implementar.
+
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 
 A full `pnpm test:integration` run once failed

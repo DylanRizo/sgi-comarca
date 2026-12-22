@@ -282,11 +282,18 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
 
 ### Integraciones futuras
 
-- Marketplace: enmienda de ADR-024 para una bandeja de leads revisada por una
-  persona; nunca crea fichas automáticamente.
-- WhatsApp Business: ADR propio con consentimiento por punto de contacto,
-  plantillas y un webhook que sería una ruta pública nueva sujeta a aprobación.
-  `external_ref` y `recorded_via` preparan la deduplicación y la trazabilidad.
+CRM-5 las desarrolla en dos ADR propuestos el 2026-12-22, sin código:
+
+- Marketplace: [ADR-028](ADR-028-marketplace-lead-inbox.md), una bandeja de
+  interesados sin datos del comprador, revisada por una persona; nunca crea
+  fichas automáticamente.
+- WhatsApp: [ADR-029](ADR-029-whatsapp-channel.md), por etapas. Empieza por el
+  enlace `wa.me`; la API oficial exigiría una ruta pública nueva, sujeta a
+  aprobación.
+
+`external_ref` y `recorded_via` preparan la deduplicación y la trazabilidad.
+`crm_interactions` es inmutable, así que los mensajes con plazo de conservación
+necesitarían tablas propias.
 
 ## Consecuencias
 
@@ -320,19 +327,23 @@ panel de ADR-020 después de su gate. Todo importe que muestre el CRM exige adem
 3. Valores iniciales de canales, etapas del embudo y motivos de pérdida.
 4. Instante de activación (`sale_link_from`).
 5. Política de datos personales: retención, anonimización a solicitud,
-   consentimiento para WhatsApp y exclusión de la dirección completa.
+   consentimiento para WhatsApp y exclusión de la dirección completa. ADR-029
+   reúne las preguntas sobre la Ley 787 que debe responder un abogado; alcanzan a
+   todo el directorio, que hoy archiva pero no suprime.
 6. Duplicados: aviso confirmable (implementado así en CRM-1) o bloqueo; fusión
    de fichas en una fase posterior.
 7. Si vincular una venta marca la oportunidad como ganada (implementado:
    manual; el vínculo no cambia la oportunidad).
 8. Exportar listas con datos personales (resuelto el 2026-12-21: decisión 7,
    con `crm.export` y auditoría).
-9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha.
+9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha: el propietario lo eligió el
+   2026-12-22 como primera etapa; falta aprobar ADR-029 y la regla para números
+   sin código de país.
 10. Acciones CRM que un agente puede ejecutar vía MCP sin confirmación humana.
 11. Si una oportunidad perdida puede reabrirse (hoy no: el cierre es definitivo
     y se crea una nueva).
 12. Recordatorios fuera del SGI (correo, WhatsApp o notificaciones), que
-    necesitarían infraestructura y su propio ADR.
+    necesitarían infraestructura y su propio ADR. ADR-029 no los incluye.
 13. Que los productos anotados abiertos bloqueen el archivado (implementado así,
     por coherencia con la regla de trabajo abierto de CRM-2).
 14. Si el formulario de venta debe permitir elegir también la oportunidad (la

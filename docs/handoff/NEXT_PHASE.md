@@ -42,7 +42,7 @@ Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
 antes del despliegue. Verificar después el cierre de las rutas del MCP.
 Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
-## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-4
+## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-5
 
 1. Revisar y aprobar o ajustar ADR-027 y sus decisiones pendientes.
 2. Autorizar, si procede, commits por fase y PR de `claude/crm-foundation`.
@@ -56,7 +56,13 @@ Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 6. Revisar CRM-4 en `claude/crm-insights` (decisiones pendientes 16 a 18 de
    ADR-027), en su PR borrador apilado sobre `claude/crm-sales-link`.
    Asignar `crm.export` solo a quien deba sacar datos personales del SGI.
-   Después, CRM-5 (ADRs de Marketplace y WhatsApp, sin código).
+7. Revisar CRM-5 en `claude/crm-channels`, solo documentos:
+   [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de
+   Marketplace sin datos del comprador) y
+   [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas).
+   Primero, aprobar o no la etapa A de WhatsApp y decidir sobre el riesgo de
+   automatización con Meta que ya tiene el bot. No implementar ninguno sin
+   aprobación.
 
 ## Tesorería T1 — apertura operativa pendiente
 
