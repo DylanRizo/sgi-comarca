@@ -412,7 +412,21 @@ tipos y compilación normal. El HTML generado para el ingreso mostró la
 pantalla habitual, sin el aviso del laboratorio. El ensayo no habilita
 el SGI real.
 
-## CRM nativo (ADR-027) — CRM-1 a CRM-4 en PR borrador
+## CRM nativo (ADR-027) — CRM-1 a CRM-4 en staging
+
+Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
+#42) y desplegados en staging con la promoción
+[#46](https://github.com/DylanRizo/sgi-comarca/pull/46), API y web en `30f2bef`.
+La base de contingencia que usa staging tiene 21 migraciones, 35 permisos, 66
+tablas y 81 triggers. Ver la [evidencia](../deployment/crm-pilot.md).
+
+Los cuatro permisos `crm.*` no están asignados a nadie, las tablas del CRM están
+vacías, los catálogos no están sembrados y el vínculo con ventas no está activado.
+Falta la revisión visual autenticada. Staging tiene además un valor `new_value` en
+`daily_closing_status` que no viene del repositorio; no se tocó.
+
+Los párrafos siguientes describen cada fase tal como se preparó, antes de esta
+liberación.
 
 La rama `claude/crm-foundation` (worktree aislado desde `origin/main` `6ef834d`)
 contiene la propuesta [ADR-027](../decisions/ADR-027-crm-native.md), el

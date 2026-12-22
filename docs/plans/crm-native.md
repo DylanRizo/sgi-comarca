@@ -1,11 +1,9 @@
 # Plan — CRM nativo (ADR-027)
 
-> **Estado (2026-12-21):** CRM-0/CRM-1, CRM-2 y CRM-3 están en los PR borrador
-> apilados #34, #35 y #36 (CI verde, con `main` fusionado después del MCP).
-> CRM-4 está en su propio PR borrador, en la rama apilada
-> `claude/crm-insights`. Ninguna migración se aplicó a un entorno persistente y el vínculo
-> con ventas no está activado en ningún entorno. CRM-5 tiene dos ADR propuestos,
-> sin código, en la rama apilada `claude/crm-channels`.
+> **Estado (2026-12-22):** CRM-1 a CRM-4 están fusionados en `main` y desplegados
+> en staging; ver la [evidencia](../deployment/crm-pilot.md). Los permisos no están
+> asignados, los catálogos no están sembrados y el vínculo con ventas no está
+> activado en ningún entorno. CRM-5 tiene dos ADR propuestos, sin código.
 
 Evidencia local de CRM-1 (Node 24.13.0, PostgreSQL 18.4 en Docker local, bases
 temporales): lint 9/9 (solo la advertencia previa de
@@ -54,10 +52,10 @@ plan no modifica ese módulo.
 | Fase | Contenido | Estado |
 |---|---|---|
 | CRM-0 | ADR-027 (aprobado el 2026-12-22 para CRM-1 a CRM-4) y este plan | Hecho |
-| CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | PR borrador #34 |
-| CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | PR borrador #35 |
-| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | PR borrador #36 |
-| CRM-4 | Segmentos guardados y compartidos, exportación CSV auditada con `crm.export`, analítica comercial con cobertura de vínculo | PR borrador |
+| CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | En staging (#34) |
+| CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | En staging (#35) |
+| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | En staging (#36) |
+| CRM-4 | Segmentos guardados y compartidos, exportación CSV auditada con `crm.export`, analítica comercial con cobertura de vínculo | En staging (#42) |
 | CRM-5 | [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de Marketplace) y [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas); sin código hasta aprobar | ADR propuestos |
 
 ## CRM-1 — superficie
