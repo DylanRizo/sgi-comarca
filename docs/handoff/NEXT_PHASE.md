@@ -48,18 +48,18 @@ CRM-1 a CRM-4 están fusionados y desplegados en staging. Ver la
 [evidencia](../deployment/crm-pilot.md) y revalidar el entorno antes de otra
 mutación.
 
-1. El propietario asigna `crm.read` y `crm.manage` desde el panel de accesos.
-   Asignar `crm.export` solo a quien deba sacar datos personales del SGI.
-2. Sembrar canales y etapas a nombre de una persona con `crm.manage`. Hasta
-   entonces no se pueden crear oportunidades.
-3. Completar la revisión visual autenticada de las pantallas publicadas.
-4. Resolver las decisiones pendientes de ADR-027, en especial la política de datos
+1. Completar la revisión visual autenticada de las pantallas publicadas.
+2. Resolver las decisiones pendientes de ADR-027, en especial la política de datos
    personales (5), antes de cargar fichas reales en cantidad.
-5. Activar el vínculo con ventas (`crm:activate-sale-links`, decisión pendiente 4)
+3. Activar el vínculo con ventas (`crm:activate-sale-links`, decisión pendiente 4)
    solo con autorización aparte. El instante de activación no se puede mover.
-6. Al volver a la base original, trasladar todos los datos de la contingencia,
-   incluidas las cuatro migraciones y los permisos del CRM. Cambiar solo la
-   conexión perdería esos movimientos y rompería el CRM.
+4. Vigilar la cuota mensual de la base principal. La original se detuvo por agotarla.
+5. Poner al día la base de contingencia (la original) cuando se renueve su cuota:
+   requiere autorización, porque reemplaza sus datos por los de la principal. Hasta
+   entonces no apuntar ninguna conexión a ella: le faltan los movimientos recientes y
+   el CRM.
+6. Corregir el 500 de `LoginService` cuando un ingreso coincide con la revocación de
+   la credencial. Hace fallar de forma intermitente una prueba de integración.
 7. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
    no en el repositorio.
 8. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.

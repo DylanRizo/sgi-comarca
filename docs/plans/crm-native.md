@@ -1,9 +1,9 @@
 # Plan — CRM nativo (ADR-027)
 
 > **Estado (2026-12-22):** CRM-1 a CRM-4 están fusionados en `main` y desplegados
-> en staging; ver la [evidencia](../deployment/crm-pilot.md). Los permisos no están
-> asignados, los catálogos no están sembrados y el vínculo con ventas no está
-> activado en ningún entorno. CRM-5 tiene dos ADR propuestos, sin código.
+> en staging; ver la [evidencia](../deployment/crm-pilot.md). Las cuatro
+> personas del equipo tienen los permisos `crm.*` y los catálogos están sembrados. El
+> vínculo con ventas no está activado en ningún entorno. CRM-5 tiene dos ADR propuestos, sin código.
 
 Evidencia local de CRM-1 (Node 24.13.0, PostgreSQL 18.4 en Docker local, bases
 temporales): lint 9/9 (solo la advertencia previa de

@@ -20,8 +20,18 @@ validado en #42 (`bb554a5`). La promoción a `codex/staging-pilot` es el
 
 ## Base de datos
 
-Staging usa una base de contingencia en Neon, porque la original agotó su cuota
-mensual. Contiene la operación real del piloto.
+La migración se hizo sobre la base creada el 2026-12-22 en Neon, porque la original
+agotó su cuota mensual. Contiene la operación real del piloto.
+
+Ese mismo día, después de la liberación, el propietario decidió que esta base sea la
+**principal** y que la original pase a ser la **de contingencia**. No hubo que
+cambiar ninguna conexión: API y web ya la usaban. Los proyectos de Neon conservan
+sus nombres anteriores, que ahora dicen lo contrario de su papel. Esta decisión no
+declara el entorno como producción ni abre los gates reservados a ella.
+
+La original no sirve todavía como respaldo utilizable: no tiene las migraciones del
+CRM ni lo registrado desde el cambio de base, y no acepta conexiones hasta que se
+renueve su cuota.
 
 ### Copias y ensayo
 
@@ -40,7 +50,7 @@ creada con los comandos oficiales. Columnas, restricciones, índices, triggers,
 funciones, enumeraciones y secuencias del CRM coincidieron en el ensayo y en
 staging. La estructura que ya existía conservó sus huellas.
 
-### Resultado en staging
+### Resultado en staging al migrar
 
 - 21 migraciones completas y ninguna inconclusa;
 - 81 triggers y 66 tablas de aplicación, 13 de ellas del CRM y vacías;
@@ -69,6 +79,12 @@ El CI de #42 falló una vez por una prueba previa al CRM: la carrera entre ingre
 revocación esperaba 201, pero un ingreso correcto responde 200. Se corrigió la
 expectativa sin cambiar el producto.
 
+La misma prueba volvió a fallar después en #45, con un 500. Ahí el defecto es del
+producto y también es anterior al CRM: `LoginService` no maneja el conflicto de su
+transacción serializable cuando la credencial se revoca en el mismo instante. No
+queda ninguna sesión abierta, pero la respuesta debería ser 401. Está pendiente de
+corregir en autenticación; la prueba no se relajó.
+
 ## Despliegue y verificación
 
 El despliegue automático no inició tras la promoción. Se lanzó primero la API
@@ -87,8 +103,25 @@ La revisión visual autenticada está pendiente y le corresponde al propietario.
 **Vuelta atrás:** revertir la promoción a `cd9815f`. Esa versión respondió bien
 con las tablas del CRM ya creadas, así que no hace falta retirarlas.
 
+## Permisos y catálogos
+
+El propietario pidió que las cuatro personas del equipo tengan todos los permisos del
+CRM. Se asignaron `crm.read`, `crm.manage`, `crm.export` y `crm.sales.link` a cada
+una como permisos directos: 16 asignaciones y cuatro eventos
+`ADMIN_USER_PERMISSIONS_CHANGED`. No se hizo desde el panel sino con el conector de
+Neon, y cada evento lo indica en `executedVia`. Ningún rol cambió.
+
+Los montos del CRM siguen exigiendo `finances.read`, que tienen dos de las cuatro
+personas. No se amplió, porque es un permiso de Finanzas.
+
+También se sembraron los siete canales y las seis etapas propuestos en ADR-027, con
+13 eventos de auditoría a nombre del administrador. En una copia local, los
+comandos oficiales `crm:prepare-channels` y `crm:prepare-stages` los reconocieron
+completos, sin nada pendiente. No se crearon fichas ni se activó el vínculo con
+ventas.
+
 ## Siguientes gates
 
-Ver [NEXT_PHASE](../handoff/NEXT_PHASE.md): asignar permisos desde el panel,
-sembrar canales y etapas, revisar las pantallas y, con autorización aparte, activar
-el vínculo con ventas.
+Ver [NEXT_PHASE](../handoff/NEXT_PHASE.md): revisar las pantallas con sesión,
+resolver la política de datos personales y, con autorización aparte, activar el
+vínculo con ventas.

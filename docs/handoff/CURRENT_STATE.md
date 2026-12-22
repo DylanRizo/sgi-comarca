@@ -417,11 +417,14 @@ el SGI real.
 Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
 #42) y desplegados en staging con la promoción
 [#46](https://github.com/DylanRizo/sgi-comarca/pull/46), API y web en `30f2bef`.
-La base de contingencia que usa staging tiene 21 migraciones, 35 permisos, 66
-tablas y 81 triggers. Ver la [evidencia](../deployment/crm-pilot.md).
+La base principal del piloto tiene 21 migraciones, 35 permisos, 66 tablas y 81
+triggers. Ver la [evidencia](../deployment/crm-pilot.md).
 
-Los cuatro permisos `crm.*` no están asignados a nadie, las tablas del CRM están
-vacías, los catálogos no están sembrados y el vínculo con ventas no está activado.
+Por decisión del propietario, la base creada el 2026-12-22 es la principal y la
+original queda de contingencia, todavía desactualizada y sin el CRM.
+
+Las cuatro personas del equipo tienen los cuatro permisos `crm.*`. Los canales y las
+etapas están sembrados. No hay fichas y el vínculo con ventas no está activado.
 Falta la revisión visual autenticada. Staging tiene además un valor `new_value` en
 `daily_closing_status` que no viene del repositorio; no se tocó.
 
