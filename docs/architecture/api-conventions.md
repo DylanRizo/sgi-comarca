@@ -1,5 +1,103 @@
 # Convenciones de API REST
 
+## CRM nativo — directorio de clientes (ADR-027, CRM-1)
+
+- Rutas privadas bajo `/api/v1/crm`; las mutaciones exigen CSRF e
+  `Idempotency-Key` (registro idempotente en `crm_commands`, con alcance por
+  actor y operación).
+- `GET /crm/customers` (`crm.read`): `q` (nombre, contacto o `CLI-…`, sin
+  distinguir mayúsculas ni tildes), `relationship`, `channelId`, `ownerUserId`,
+  `locality`, `includeArchived`, `page`, `pageSize` ≤ 100.
+- `GET /crm/customers/:id`, `GET /crm/channels` (`crm.read`);
+  `GET /crm/assignable-users` (`crm.manage`, solo id y nombre).
+- `POST /crm/customers`, `PATCH /crm/customers/:id` (con `expectedVersion`),
+  `POST /crm/customers/:id/archive` (con motivo) y `/restore` (`crm.manage`).
+- `relationship` se deriva de ventas vinculadas (CRM-3): `CUSTOMER` con un
+  vínculo activo a una venta no anulada; si no, `PROSPECT`. Los contactos
+  guardados no cambian de valor: se retiran y se agregan nuevos.
+- Errores: `CRM_POSSIBLE_DUPLICATE` (409, `details` con número, nombre, estado
+  y tipos de contacto coincidentes; se confirma con `acknowledgeDuplicates`),
+  `CRM_STALE_UPDATE` (409), `CRM_CUSTOMER_ARCHIVED` (409),
+  `CRM_REFERENCE_INVALID` y `CRM_CONTACT_POINT_IMMUTABLE` (422),
+  `CRM_CUSTOMER_NOT_FOUND` (404) y `CRM_IDEMPOTENCY_KEY_*`.
+- La auditoría registra nombres de campos, conteos y el canal (`WEB` o `MCP`),
+  nunca valores personales.
+
+## CRM nativo — embudo, interacciones y seguimientos (ADR-027, CRM-2)
+
+- Mismo prefijo, CSRF, `Idempotency-Key` y versión optimista que CRM-1;
+  `crm.read` consulta y `crm.manage` registra. Ningún permiso nuevo.
+- `GET /crm/pipeline/stages` y `GET /crm/pipeline/board` (`ownerUserId`,
+  `customerId`, `q`): columnas por etapa activa con `totalItems`, hasta 100
+  tarjetas, `truncated` y `estimatedTotal`; ganadas y perdidas solo de los
+  últimos 30 días. `amountsVisible` indica si el lector tiene `finances.read`;
+  sin él, montos y totales son `null`.
+- Oportunidades: `GET /crm/opportunities[/:id]`, `POST /crm/opportunities`,
+  `PATCH /crm/opportunities/:id`, `POST …/:id/move` (solo etapas abiertas),
+  `POST …/:id/win` y `POST …/:id/lose` (motivo obligatorio). Cerrar es
+  definitivo; el detalle incluye el historial de etapas.
+- Interacciones: `GET` y `POST /crm/customers/:id/interactions`; append-only,
+  una nota es interna y el resto entrante o saliente; `occurredAt` por defecto
+  ahora y no más de cinco minutos en el futuro; `recordedVia` registra `WEB` o
+  `MCP`.
+- Seguimientos: `GET /crm/follow-ups`, `GET /crm/follow-ups/summary` (vencidos,
+  hoy y próximos 7 días de quien consulta, por día de `America/Managua`),
+  `POST /crm/follow-ups`, `PATCH /crm/follow-ups/:id` y
+  `POST …/:id/complete` o `…/cancel` (definitivos).
+- Archivar una ficha con oportunidades abiertas, seguimientos pendientes o
+  (desde CRM-3) productos anotados abiertos responde 409
+  `CRM_CUSTOMER_HAS_OPEN_WORK`.
+- Errores nuevos: `CRM_OPPORTUNITY_NOT_FOUND` y `CRM_FOLLOW_UP_NOT_FOUND` (404),
+  `CRM_OPPORTUNITY_CLOSED` y `CRM_FOLLOW_UP_CLOSED` (409), `CRM_STAGE_INVALID` y
+  `CRM_INTERACTION_NOT_FOUND` (422), `CRM_MONEY_PERMISSION_DENIED` (403).
+- La auditoría guarda tipo, sentido, identificadores y códigos de etapa; nunca
+  el resumen de una interacción ni montos.
+
+## CRM nativo — vínculo con ventas, intereses y lista de espera (ADR-027, CRM-3)
+
+- `POST /sales` acepta `crmCustomerId` y, solo junto a él, `crmOpportunityId`.
+  Exige además `crm.sales.link`; el vínculo se escribe en la misma transacción
+  y cualquier rechazo del CRM anula la venta con 422
+  `SALE_CUSTOMER_LINK_INVALID`. Sin esos campos, la forma canónica y el hash de
+  idempotencia no cambian.
+- `GET /crm/sale-links/settings` (`crm.read`): `{ active, saleLinkFrom }`.
+- `GET /crm/sales/:id/link` (`crm.read` + `sales.read`), `POST
+  /crm/sales/:id/link` (nota obligatoria) y `POST …/link/revoke` (motivo
+  obligatorio) (`crm.sales.link` + `sales.read`). Solo ventas operativas,
+  posteriores a la activación y no anuladas.
+- `GET /crm/customers/:id/sales` (`crm.read` + `sales.read`): compras y resumen;
+  `total` y `totalAmount` son `null` sin `finances.read`.
+- Intereses: `GET /crm/interests` (`customerId`, `productId`, `kind`, `status`,
+  `open`), `POST /crm/interests` y `POST /crm/interests/:id/notify`,
+  `…/fulfill`, `…/cancel` (`crm.manage`, con `expectedVersion`).
+  `GET /crm/waitlist` (`crm.read`) y `GET /crm/products?q=` (`crm.manage`, solo
+  id, código y nombre de productos activos). `availableQuantity` es `null` sin
+  `inventory.read`; nada reserva inventario.
+- Errores nuevos: `CRM_SALE_LINKS_NOT_ACTIVE`, `CRM_SALE_ALREADY_LINKED`,
+  `CRM_INTEREST_CLOSED` y `CRM_INTEREST_DUPLICATE` (409); `CRM_SALE_NOT_FOUND`,
+  `CRM_SALE_LINK_NOT_FOUND` y `CRM_INTEREST_NOT_FOUND` (404);
+  `CRM_SALE_NOT_LINKABLE` y `CRM_PRODUCT_NOT_FOUND` (422).
+
+## CRM nativo — segmentos, exportación y analítica (ADR-027, CRM-4)
+
+- Segmentos: `GET /crm/segments[?includeArchived=true]` y `GET /crm/segments/:id`
+  (`crm.read`); `POST /crm/segments`, `PATCH /crm/segments/:id` (con
+  `expectedVersion`) y `POST …/:id/archive` (`crm.manage`). `filters` solo
+  admite la lista cerrada de la versión 1; cualquier otra clave o valor fuera
+  de rango responde 400 `CRM_REQUEST_INVALID`. Los filtros de compras exigen
+  `sales.read` (403 `CRM_SEGMENT_FILTER_FORBIDDEN`).
+- `GET /crm/customers?segmentId=` limita el directorio a los miembros.
+- `GET /crm/segments/:id/export` (`crm.read` + `crm.export`) responde
+  `text/csv` adjunto con `Cache-Control: no-store`; más de 5 000 filas es 422
+  `CRM_EXPORT_TOO_LARGE`. Cada exportación se audita sin valores personales.
+- `GET /crm/analytics?from&to[&segmentId]` (`crm.read`): días de negocio de
+  Managua, como máximo 366 (`CRM_RANGE_INVALID`, `CRM_RANGE_TOO_WIDE`).
+  `salesState` es `HIDDEN` sin `sales.read`, `NOT_ACTIVE` sin activación o
+  `VISIBLE`; los montos son `null` sin `finances.read`.
+- Errores nuevos: `CRM_SEGMENT_NOT_FOUND` (404), `CRM_SEGMENT_ARCHIVED` y
+  `CRM_SEGMENT_NAME_TAKEN` (409), `CRM_SEGMENT_FILTER_FORBIDDEN` (403),
+  `CRM_EXPORT_TOO_LARGE` (422), `CRM_RANGE_INVALID` y `CRM_RANGE_TOO_WIDE` (400).
+
 ## Especificaciones técnicas, medidas, materiales y fotos en catálogo (ADR-023)
 
 - `GET /api/v1/products/:id` y `GET /api/v1/inventory/products/:id`: consulta privada autenticada (`inventory.read`).

@@ -196,6 +196,28 @@ model User {
   marketplaceBotInstances     MarketplaceBotInstance[]
   treasuryAccountsHeld        TreasuryAccount[]            @relation("TreasuryAccountHolder")
   treasuryEvents              TreasuryEvent[]              @relation("TreasuryEventActor")
+  crmCommands                 CrmCommand[]                 @relation("CrmCommandActor")
+  crmCustomersOwned           CrmCustomer[]                @relation("CrmCustomerOwner")
+  crmCustomersCreated         CrmCustomer[]                @relation("CrmCustomerCreator")
+  crmCustomersArchived        CrmCustomer[]                @relation("CrmCustomerArchiver")
+  crmContactPointsCreated     CrmContactPoint[]            @relation("CrmContactPointCreator")
+  crmContactPointsRemoved     CrmContactPoint[]            @relation("CrmContactPointRemover")
+  crmOpportunitiesOwned       CrmOpportunity[]             @relation("CrmOpportunityOwner")
+  crmOpportunitiesClosed      CrmOpportunity[]             @relation("CrmOpportunityCloser")
+  crmOpportunitiesCreated     CrmOpportunity[]             @relation("CrmOpportunityCreator")
+  crmStageChanges             CrmOpportunityStageChange[]  @relation("CrmStageChangeActor")
+  crmInteractions             CrmInteraction[]             @relation("CrmInteractionActor")
+  crmFollowUpsAssigned        CrmFollowUp[]                @relation("CrmFollowUpAssignee")
+  crmFollowUpsCompleted       CrmFollowUp[]                @relation("CrmFollowUpCompleter")
+  crmFollowUpsCreated         CrmFollowUp[]                @relation("CrmFollowUpCreator")
+  crmSettingsActivated        CrmSettings[]                @relation("CrmSettingsActivator")
+  crmSaleLinksCreated         CrmSaleLink[]                @relation("CrmSaleLinkCreator")
+  crmSaleLinksRevoked         CrmSaleLink[]                @relation("CrmSaleLinkRevoker")
+  crmInterestsNotified        CrmProductInterest[]         @relation("CrmInterestNotifier")
+  crmInterestsClosed          CrmProductInterest[]         @relation("CrmInterestCloser")
+  crmInterestsCreated         CrmProductInterest[]         @relation("CrmInterestCreator")
+  crmSegmentsCreated          CrmSegment[]                 @relation("CrmSegmentCreator")
+  crmSegmentsArchived         CrmSegment[]                 @relation("CrmSegmentArchiver")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -590,6 +612,7 @@ model Product {
   saleItems                  SaleItem[]
   legacyRecords              LegacyRecord[]              @relation("LegacyRecordProduct")
   countLines                 InventoryCountLine[]
+  crmInterests               CrmProductInterest[]
 
   @@index([name], map: "products_name_idx")
   @@index([unitId, active], map: "products_unit_active_idx")
@@ -889,6 +912,7 @@ model Sale {
   inTransitConfirmation     InTransitConfirmation?
   payment                   SalePayment?
   legacyRecords             LegacyRecord[]         @relation("LegacyRecordSale")
+  crmLinks                  CrmSaleLink[]
 
   @@unique([createdByUserId, idempotencyKeyHash], map: "sales_creator_idempotency_key")
   @@index([businessDate], map: "sales_business_date_idx")
@@ -1303,4 +1327,408 @@ model ReconciliationIssue {
   @@index([importBatchId, status, severity], map: "reconciliation_issues_batch_status_severity_idx")
   @@index([legacyRecordId], map: "reconciliation_issues_legacy_record_idx")
   @@map("reconciliation_issues")
+}
+
+/// ADR-027 CRM-1. A customer is a person or business the team talks to. Whether
+/// it is a "customer" or a "prospect" is derived from linked sales, never stored.
+enum CrmCustomerKind {
+  PERSON
+  BUSINESS
+
+  @@map("crm_customer_kind")
+}
+
+enum CrmContactKind {
+  PHONE
+  WHATSAPP
+  EMAIL
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  OTHER
+
+  @@map("crm_contact_kind")
+}
+
+/// ADR-027. Idempotency record shared by every caller of the CRM application
+/// services. `result` holds identifiers and versions only, never personal data.
+model CrmCommand {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  operation   String   @db.VarChar(80)
+  keyHash     String   @map("key_hash") @db.Char(64)
+  requestHash String   @map("request_hash") @db.Char(64)
+  result      Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User @relation("CrmCommandActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([actorUserId, operation, keyHash], map: "crm_commands_actor_operation_key")
+  @@map("crm_commands")
+}
+
+/// ADR-027. Origin channel catalog, prepared by an explicit operator command.
+model CrmChannel {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique(map: "crm_channels_code_key") @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  position  Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customers CrmCustomer[]
+
+  @@index([active, position], map: "crm_channels_active_position_idx")
+  @@map("crm_channels")
+}
+
+model CrmCustomer {
+  id               String          @id @default(uuid()) @db.Uuid
+  customerNumber   String          @unique(map: "crm_customers_customer_number_key") @default(dbgenerated("('CLI-'::text || lpad((nextval('crm_customer_number_seq'::regclass))::text, 9, '0'::text))")) @map("customer_number") @db.VarChar(20)
+  kind             CrmCustomerKind
+  displayName      String          @map("display_name") @db.VarChar(160)
+  searchText       String          @map("search_text") @db.VarChar(2000)
+  sourceChannelId  String?         @map("source_channel_id") @db.Uuid
+  ownerUserId      String?         @map("owner_user_id") @db.Uuid
+  locality         String?         @db.VarChar(120)
+  notes            String?
+  version          Int             @default(1)
+  createdByUserId  String          @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt       DateTime?       @map("archived_at") @db.Timestamptz(6)
+  archivedByUserId String?         @map("archived_by_user_id") @db.Uuid
+  archiveReason    String?         @map("archive_reason") @db.VarChar(300)
+
+  sourceChannel CrmChannel?          @relation(fields: [sourceChannelId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner         User?                @relation("CrmCustomerOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User                 @relation("CrmCustomerCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archivedBy    User?                @relation("CrmCustomerArchiver", fields: [archivedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contactPoints CrmContactPoint[]
+  opportunities CrmOpportunity[]
+  interactions  CrmInteraction[]
+  followUps     CrmFollowUp[]
+  saleLinks     CrmSaleLink[]
+  interests     CrmProductInterest[]
+
+  @@index([archivedAt, displayName], map: "crm_customers_archived_name_idx")
+  @@index([ownerUserId, archivedAt], map: "crm_customers_owner_archived_idx")
+  @@index([sourceChannelId], map: "crm_customers_source_channel_idx")
+  @@map("crm_customers")
+}
+
+/// A contact value is never rewritten: correcting one removes it and adds another.
+model CrmContactPoint {
+  id              String         @id @default(uuid()) @db.Uuid
+  customerId      String         @map("customer_id") @db.Uuid
+  kind            CrmContactKind
+  value           String         @db.VarChar(320)
+  normalizedValue String         @map("normalized_value") @db.VarChar(320)
+  label           String?        @db.VarChar(60)
+  isPrimary       Boolean        @default(false) @map("is_primary")
+  createdByUserId String         @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedAt       DateTime?      @map("removed_at") @db.Timestamptz(6)
+  removedByUserId String?        @map("removed_by_user_id") @db.Uuid
+
+  customer  CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User        @relation("CrmContactPointCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  removedBy User?       @relation("CrmContactPointRemover", fields: [removedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([customerId], map: "crm_contact_points_customer_idx")
+  @@map("crm_contact_points")
+}
+
+/// ADR-027 CRM-2. An opportunity's status always equals its stage outcome.
+enum CrmPipelineOutcome {
+  OPEN
+  WON
+  LOST
+
+  @@map("crm_pipeline_outcome")
+}
+
+enum CrmInteractionKind {
+  CALL
+  WHATSAPP
+  MARKETPLACE
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  EMAIL
+  IN_PERSON
+  NOTE
+
+  @@map("crm_interaction_kind")
+}
+
+enum CrmInteractionDirection {
+  INBOUND
+  OUTBOUND
+  INTERNAL
+
+  @@map("crm_interaction_direction")
+}
+
+enum CrmRecordChannel {
+  WEB
+  MCP
+  INTEGRATION
+
+  @@map("crm_record_channel")
+}
+
+enum CrmFollowUpStatus {
+  PENDING
+  DONE
+  CANCELLED
+
+  @@map("crm_follow_up_status")
+}
+
+/// Stage catalog, prepared by an explicit operator command. Code and outcome
+/// never change.
+model CrmPipelineStage {
+  id        String             @id @default(uuid()) @db.Uuid
+  code      String             @unique(map: "crm_pipeline_stages_code_key") @db.VarChar(64)
+  name      String             @db.VarChar(120)
+  position  Int                @default(0)
+  outcome   CrmPipelineOutcome
+  active    Boolean            @default(true)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  opportunities CrmOpportunity[]
+  changesFrom   CrmOpportunityStageChange[] @relation("CrmStageChangeFrom")
+  changesTo     CrmOpportunityStageChange[] @relation("CrmStageChangeTo")
+
+  @@index([active, position], map: "crm_pipeline_stages_active_position_idx")
+  @@map("crm_pipeline_stages")
+}
+
+model CrmOpportunity {
+  id                String             @id @default(uuid()) @db.Uuid
+  opportunityNumber String             @unique(map: "crm_opportunities_opportunity_number_key") @default(dbgenerated("('OPO-'::text || lpad((nextval('crm_opportunity_number_seq'::regclass))::text, 9, '0'::text))")) @map("opportunity_number") @db.VarChar(20)
+  customerId        String             @map("customer_id") @db.Uuid
+  title             String             @db.VarChar(160)
+  stageId           String             @map("stage_id") @db.Uuid
+  status            CrmPipelineOutcome
+  ownerUserId       String?            @map("owner_user_id") @db.Uuid
+  estimatedAmount   Decimal?           @map("estimated_amount") @db.Decimal(18, 2)
+  currencyCode      String             @default("NIO") @map("currency_code") @db.VarChar(3)
+  expectedCloseDate DateTime?          @map("expected_close_date") @db.Date
+  lostReason        String?            @map("lost_reason") @db.VarChar(300)
+  stageEnteredAt    DateTime           @map("stage_entered_at") @db.Timestamptz(6)
+  closedAt          DateTime?          @map("closed_at") @db.Timestamptz(6)
+  closedByUserId    String?            @map("closed_by_user_id") @db.Uuid
+  version           Int                @default(1)
+  createdByUserId   String             @map("created_by_user_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer     CrmCustomer                 @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stage        CrmPipelineStage            @relation(fields: [stageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner        User?                       @relation("CrmOpportunityOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedBy     User?                       @relation("CrmOpportunityCloser", fields: [closedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    User                        @relation("CrmOpportunityCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stageChanges CrmOpportunityStageChange[]
+  interactions CrmInteraction[]
+  followUps    CrmFollowUp[]
+  saleLinks    CrmSaleLink[]
+  interests    CrmProductInterest[]
+
+  @@index([status, stageId, stageEnteredAt], map: "crm_opportunities_status_stage_idx")
+  @@index([customerId, status], map: "crm_opportunities_customer_idx")
+  @@index([ownerUserId, status], map: "crm_opportunities_owner_status_idx")
+  @@map("crm_opportunities")
+}
+
+/// Append-only: each row equals the stage the opportunity held at that moment.
+model CrmOpportunityStageChange {
+  id            String   @id @default(uuid()) @db.Uuid
+  opportunityId String   @map("opportunity_id") @db.Uuid
+  fromStageId   String?  @map("from_stage_id") @db.Uuid
+  toStageId     String   @map("to_stage_id") @db.Uuid
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  opportunity CrmOpportunity    @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fromStage   CrmPipelineStage? @relation("CrmStageChangeFrom", fields: [fromStageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toStage     CrmPipelineStage  @relation("CrmStageChangeTo", fields: [toStageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor       User              @relation("CrmStageChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([opportunityId, occurredAt], map: "crm_opportunity_stage_changes_opportunity_idx")
+  @@map("crm_opportunity_stage_changes")
+}
+
+/// Append-only timeline; a correction is a new note pointing at the original.
+model CrmInteraction {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  customerId            String                  @map("customer_id") @db.Uuid
+  opportunityId         String?                 @map("opportunity_id") @db.Uuid
+  kind                  CrmInteractionKind
+  direction             CrmInteractionDirection
+  occurredAt            DateTime                @map("occurred_at") @db.Timestamptz(6)
+  summary               String                  @db.VarChar(2000)
+  actorUserId           String                  @map("actor_user_id") @db.Uuid
+  recordedVia           CrmRecordChannel        @map("recorded_via")
+  externalRef           String?                 @map("external_ref") @db.VarChar(200)
+  correctsInteractionId String?                 @map("corrects_interaction_id") @db.Uuid
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer    CrmCustomer      @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity CrmOpportunity?  @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor       User             @relation("CrmInteractionActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  corrects    CrmInteraction?  @relation("CrmInteractionCorrection", fields: [correctsInteractionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  corrections CrmInteraction[] @relation("CrmInteractionCorrection")
+
+  @@index([customerId, occurredAt(sort: Desc)], map: "crm_interactions_customer_time_idx")
+  @@index([opportunityId], map: "crm_interactions_opportunity_idx")
+  @@map("crm_interactions")
+}
+
+model CrmFollowUp {
+  id                String            @id @default(uuid()) @db.Uuid
+  customerId        String            @map("customer_id") @db.Uuid
+  opportunityId     String?           @map("opportunity_id") @db.Uuid
+  assigneeUserId    String            @map("assignee_user_id") @db.Uuid
+  title             String            @db.VarChar(160)
+  dueAt             DateTime          @map("due_at") @db.Timestamptz(6)
+  status            CrmFollowUpStatus @default(PENDING)
+  outcomeNote       String?           @map("outcome_note") @db.VarChar(1000)
+  completedAt       DateTime?         @map("completed_at") @db.Timestamptz(6)
+  completedByUserId String?           @map("completed_by_user_id") @db.Uuid
+  version           Int               @default(1)
+  createdByUserId   String            @map("created_by_user_id") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer    CrmCustomer     @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignee    User            @relation("CrmFollowUpAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  completedBy User?           @relation("CrmFollowUpCompleter", fields: [completedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User            @relation("CrmFollowUpCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([assigneeUserId, status, dueAt], map: "crm_follow_ups_assignee_status_due_idx")
+  @@index([status, dueAt], map: "crm_follow_ups_status_due_idx")
+  @@index([customerId, status], map: "crm_follow_ups_customer_status_idx")
+  @@index([opportunityId, status], map: "crm_follow_ups_opportunity_status_idx")
+  @@map("crm_follow_ups")
+}
+
+/// ADR-027 CRM-3. How a sale got its customer link.
+enum CrmSaleLinkSource {
+  SALE_CREATION
+  MANUAL
+
+  @@map("crm_sale_link_source")
+}
+
+enum CrmInterestKind {
+  INTEREST
+  WAITLIST
+
+  @@map("crm_interest_kind")
+}
+
+enum CrmInterestStatus {
+  ACTIVE
+  NOTIFIED
+  FULFILLED
+  CANCELLED
+
+  @@map("crm_interest_status")
+}
+
+/// Single immutable row written by the audited activation command. Sales
+/// created before `saleLinkFrom` can never be linked to a CRM customer.
+model CrmSettings {
+  id                Int      @id @db.SmallInt
+  saleLinkFrom      DateTime @map("sale_link_from") @db.Timestamptz(6)
+  activatedByUserId String   @map("activated_by_user_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  activatedBy User @relation("CrmSettingsActivator", fields: [activatedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("crm_settings")
+}
+
+/// A sale has at most one active link. A link is never rewritten, only revoked.
+model CrmSaleLink {
+  id              String            @id @default(uuid()) @db.Uuid
+  saleId          String            @map("sale_id") @db.Uuid
+  customerId      String            @map("customer_id") @db.Uuid
+  opportunityId   String?           @map("opportunity_id") @db.Uuid
+  linkedVia       CrmSaleLinkSource @map("linked_via")
+  note            String?           @db.VarChar(300)
+  linkedByUserId  String            @map("linked_by_user_id") @db.Uuid
+  linkedAt        DateTime          @default(now()) @map("linked_at") @db.Timestamptz(6)
+  revokedAt       DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedByUserId String?           @map("revoked_by_user_id") @db.Uuid
+  revokeReason    String?           @map("revoke_reason") @db.VarChar(300)
+
+  sale        Sale            @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer    CrmCustomer     @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  linkedBy    User            @relation("CrmSaleLinkCreator", fields: [linkedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revokedBy   User?           @relation("CrmSaleLinkRevoker", fields: [revokedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([customerId, revokedAt], map: "crm_sale_links_customer_idx")
+  @@index([saleId], map: "crm_sale_links_sale_idx")
+  @@map("crm_sale_links")
+}
+
+/// Interest in a product or a waitlist place. It never reserves stock.
+model CrmProductInterest {
+  id               String            @id @default(uuid()) @db.Uuid
+  customerId       String            @map("customer_id") @db.Uuid
+  productId        String            @map("product_id") @db.Uuid
+  opportunityId    String?           @map("opportunity_id") @db.Uuid
+  kind             CrmInterestKind
+  status           CrmInterestStatus @default(ACTIVE)
+  quantity         Decimal?          @db.Decimal(18, 4)
+  variantNote      String?           @map("variant_note") @db.VarChar(160)
+  notifiedAt       DateTime?         @map("notified_at") @db.Timestamptz(6)
+  notifiedByUserId String?           @map("notified_by_user_id") @db.Uuid
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz(6)
+  closedByUserId   String?           @map("closed_by_user_id") @db.Uuid
+  version          Int               @default(1)
+  createdByUserId  String            @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer    CrmCustomer     @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notifiedBy  User?           @relation("CrmInterestNotifier", fields: [notifiedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedBy    User?           @relation("CrmInterestCloser", fields: [closedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User            @relation("CrmInterestCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([productId, kind, status, createdAt], map: "crm_product_interests_waitlist_idx")
+  @@index([customerId, status], map: "crm_product_interests_customer_idx")
+  @@map("crm_product_interests")
+}
+
+/// ADR-027 CRM-4. A named, team-wide set of allowlisted filters; members are
+/// computed on every read and never stored.
+model CrmSegment {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String    @db.VarChar(80)
+  description      String?   @db.VarChar(300)
+  filters          Json
+  filterVersion    Int       @default(1) @map("filter_version") @db.SmallInt
+  version          Int       @default(1)
+  createdByUserId  String    @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  archivedByUserId String?   @map("archived_by_user_id") @db.Uuid
+
+  createdBy  User  @relation("CrmSegmentCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archivedBy User? @relation("CrmSegmentArchiver", fields: [archivedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([archivedAt, name], map: "crm_segments_archived_name_idx")
+  @@map("crm_segments")
 }

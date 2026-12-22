@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 
 import { AuthHttpException } from '../auth/http/auth-http.exception.js';
+import { CrmHttpException } from '../crm/http/crm-http.exception.js';
 import { FinancesHttpException } from '../finances/finances-http.exception.js';
 import { InventoryHttpException } from '../inventory/inventory-http.exception.js';
 import { SalesHttpException } from '../sales/sales-http.exception.js';
@@ -57,7 +58,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       exception instanceof StockOperationHttpException ||
       exception instanceof InventoryCountHttpException ||
       exception instanceof SalesHttpException ||
-      exception instanceof ReportsHttpException
+      exception instanceof ReportsHttpException ||
+      exception instanceof CrmHttpException
         ? exception
         : null;
     const invalidRequest = status === HttpStatus.BAD_REQUEST;
@@ -83,7 +85,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
               : authenticationFailure
                 ? 'ACCESS_DENIED'
                 : 'REQUEST_FAILED',
-        details: [],
+        details:
+          publicError instanceof CrmHttpException
+            ? publicError.publicDetails
+            : [],
         message: publicError
           ? publicError.publicMessage
           : internalError

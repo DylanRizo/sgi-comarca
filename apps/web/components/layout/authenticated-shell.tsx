@@ -5,16 +5,22 @@ import {
   Bot,
   Boxes,
   CalendarCheck,
+  CalendarClock,
   ChartColumn,
+  ChartLine,
   ClipboardList,
   FileText,
   House,
   KeyRound,
+  Columns3,
   Layers3,
+  ListFilter,
+  ListOrdered,
   Menu,
   Package,
   Settings,
   ShoppingCart,
+  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -77,6 +83,42 @@ const financesNavigation = [
     icon: CalendarCheck,
     label: 'Cierres',
     permission: 'closings.read',
+  },
+] as const;
+
+// ADR-027 CRM-1. The customer directory has its own capability; nobody holds
+// it until the owner assigns it from the access panel.
+const commercialNavigation = [
+  { href: '/crm', icon: Users, label: 'Clientes', permission: 'crm.read' },
+  {
+    href: '/crm/pipeline',
+    icon: Columns3,
+    label: 'Embudo',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/follow-ups',
+    icon: CalendarClock,
+    label: 'Seguimientos',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/waitlist',
+    icon: ListOrdered,
+    label: 'Lista de espera',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/segments',
+    icon: ListFilter,
+    label: 'Segmentos',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/analytics',
+    icon: ChartLine,
+    label: 'Analítica comercial',
+    permission: 'crm.read',
   },
 ] as const;
 
@@ -144,6 +186,9 @@ export function AuthenticatedShell({
       (permission === 'inventory.audit.create' &&
         state.session.permissions.includes('inventory.audit.approve')),
   );
+  const visibleCommercialNavigation = commercialNavigation.filter(
+    ({ permission }) => state.session.permissions.includes(permission),
+  );
   const visibleInsightNavigation = insightNavigation.filter(({ permission }) =>
     state.session.permissions.includes(permission),
   );
@@ -163,11 +208,15 @@ export function AuthenticatedShell({
     icon,
     label,
   }: Readonly<{ href: string; icon: LucideIcon; label: string }>) {
+    // The CRM directory owns /crm/customers/*, while the board and the
+    // follow-ups are siblings under /crm with their own entries.
     const current =
       pathname === href ||
-      (href !== '/inventory' &&
-        href !== '/settings' &&
-        pathname.startsWith(`${href}/`));
+      (href === '/crm'
+        ? pathname.startsWith('/crm/customers/')
+        : href !== '/inventory' &&
+          href !== '/settings' &&
+          pathname.startsWith(`${href}/`));
     return (
       <Link
         aria-current={current ? 'page' : undefined}
@@ -240,6 +289,16 @@ export function AuthenticatedShell({
             >
               <p id="operation-navigation">Operación</p>
               {operationalNavigation.map(navigationLink)}
+            </div>
+          ) : null}
+          {visibleCommercialNavigation.length > 0 ? (
+            <div
+              aria-labelledby="commercial-navigation"
+              className="navigation-group"
+              role="group"
+            >
+              <p id="commercial-navigation">Comercial</p>
+              {visibleCommercialNavigation.map(navigationLink)}
             </div>
           ) : null}
           {controlNavigation.length > 0 ? (

@@ -214,6 +214,14 @@ DEC-022, DEC-023, DEC-024 and DEC-025.
   approver assignments and the first real opening retain separate gates. See
   [release evidence](../deployment/treasury-t1-pilot.md).
 
+- [ADR-027](../decisions/ADR-027-crm-native.md) approves the native CRM, phases
+  CRM-1 to CRM-4. On 2026-12-22 the owner authorized merging them, migrating the
+  staging database in use, declaring the four `crm.*` permissions without
+  grants, seeding the proposed channels and stages, and deploying API and web to
+  staging. Linking sales to customers stays off until its own authorization.
+  Only new operational sales may ever be linked, never by automatic matching.
+  The personal-data policy and the other open points in ADR-027 remain pending.
+
 See [ADR-009](../decisions/ADR-009-sales-pricing-cost.md) for DEC-014/DEC-015
 and the operational pricing boundary.
 

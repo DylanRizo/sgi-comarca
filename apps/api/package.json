@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "finances:prepare-catalogs": "tsx src/finances/prepare-financial-catalogs.cli.ts",
+    "crm:prepare-channels": "tsx src/crm/application/prepare-crm-channels.cli.ts",
+    "crm:prepare-stages": "tsx src/crm/application/prepare-crm-stages.cli.ts",
+    "crm:activate-sale-links": "tsx src/crm/application/activate-crm-sale-links.cli.ts",
     "auth:bootstrap-admin-invitation": "tsx src/auth/cli/bootstrap-admin-invitation.cli.ts",
     "auth:recover-admin": "tsx src/auth/cli/recover-admin.cli.ts",
     "build": "tsc -p tsconfig.build.json",

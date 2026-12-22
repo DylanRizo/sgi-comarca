@@ -4380,3 +4380,371 @@ a {
   min-width: 0;
   flex: 1 1 16rem;
 }
+
+/* ADR-027 CRM-1: customer directory and record. */
+.crm-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.crm-filters .crm-search {
+  grid-column: 1 / -1;
+}
+
+.crm-customer-dialog {
+  width: min(100%, 50rem);
+}
+
+.crm-customer-dialog > header {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.crm-customer-dialog > header p {
+  margin: 0;
+}
+
+.crm-customer-dialog fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.crm-contacts {
+  align-content: start;
+}
+
+.crm-contacts > legend {
+  margin-block-end: 0.5rem;
+  font-weight: 700;
+}
+
+.crm-contact-row {
+  display: grid;
+  grid-template-columns:
+    minmax(7.5rem, 0.8fr) minmax(10rem, 1.4fr) minmax(7.5rem, 1fr)
+    auto auto;
+  gap: 0.6rem;
+  align-items: end;
+  padding-block-end: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.crm-contact-row > .icon-button {
+  justify-self: end;
+}
+
+.crm-contacts > .secondary-button {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-self: start;
+}
+
+.crm-duplicates p {
+  margin: 0;
+}
+
+.crm-duplicates ul {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.2rem;
+}
+
+.crm-notes {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 40rem) {
+  .crm-contact-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .crm-contact-row > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+
+/* ADR-027 CRM-2: pipeline board, follow-ups and activity. */
+.crm-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.crm-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.crm-picker > .secondary-button {
+  justify-self: start;
+}
+
+.crm-picker-results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.crm-stage-select {
+  display: none;
+}
+
+.crm-board {
+  display: grid;
+  grid-auto-columns: minmax(16rem, 1fr);
+  grid-auto-flow: column;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-block-end: 0.5rem;
+  scroll-snap-type: x proximity;
+}
+
+.crm-column {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  scroll-snap-align: start;
+}
+
+.crm-column[data-drop-target='true'] {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.crm-column-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: baseline;
+}
+
+.crm-column-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.crm-card {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.crm-card[draggable='true'] {
+  cursor: grab;
+}
+
+.crm-card[data-overdue='true'] {
+  border-inline-start: 3px solid var(--danger);
+}
+
+.crm-card-heading {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+}
+
+.crm-card-heading > div {
+  display: grid;
+}
+
+.crm-card-grip {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--muted);
+}
+
+.crm-card-facts {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.crm-card-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+}
+
+.crm-card-facts dt {
+  color: var(--muted);
+}
+
+.crm-card-facts dd {
+  margin: 0;
+}
+
+.crm-card-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.crm-card-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: end;
+}
+
+.crm-follow-up-list,
+.crm-timeline {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-follow-up {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.crm-follow-up > div:first-child {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.crm-timeline > li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-inline-start: 3px solid var(--border-strong);
+  background: var(--surface);
+}
+
+@media (max-width: 48rem) {
+  .crm-stage-select {
+    display: grid;
+  }
+
+  .crm-board {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+  }
+
+  .crm-column:not([data-selected='true']) {
+    display: none;
+  }
+}
+
+/* ADR-027 CRM-3: sale links, purchases, interests and waitlist. */
+.crm-sale-link .section-heading {
+  margin: 0;
+}
+
+.crm-sale-link-current {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-sale-link-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.crm-sale-link-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.crm-sale-link-history summary {
+  cursor: pointer;
+}
+
+.crm-sale-link-history ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-interest .status-badge {
+  justify-self: start;
+}
+
+.crm-waitlist-heading {
+  flex-wrap: wrap;
+}
+
+/* ADR-027 CRM-4: segments and commercial analytics. */
+.crm-segment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-segment-filters li {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+.crm-bar-cell {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-bar {
+  flex: 1 1 6rem;
+  max-width: 12rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.crm-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chart-1);
+}

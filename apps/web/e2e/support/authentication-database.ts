@@ -10,6 +10,8 @@ import {
 } from '../../../../packages/database/src/bootstrap/manifest.js';
 import { prepareOperationalCatalogs } from '../../../../packages/database/src/bootstrap/operational-catalogs.js';
 import { prepareFinancialCatalogs } from '../../../api/src/finances/prepare-financial-catalogs.js';
+import { activateCrmSaleLinks } from '../../../api/src/crm/application/activate-crm-sale-links.js';
+import { CrmCustomerCommandService } from '../../../api/src/crm/application/crm-customer-command.service.js';
 import { CreateSaleService } from '../../../api/src/sales/create-sale.service.js';
 import { SaleLifecycleService } from '../../../api/src/sales/sale-lifecycle.service.js';
 
@@ -64,6 +66,8 @@ export class AuthenticationDatabase {
           inventoryMovements: { none: {} },
           saleItems: { none: {} },
           countLines: { none: {} },
+          // ADR-027 CRM-3 interests are never deleted either.
+          crmInterests: { none: {} },
         },
       });
       const productIds = fixtureProducts.map(({ id }) => id);
@@ -439,6 +443,145 @@ export class AuthenticationDatabase {
       }),
     ]);
     return { items, movements, transfers };
+  }
+
+  /**
+   * ADR-027. No role grants CRM access, so the CRM suite grants it to one
+   * account directly. `reset()` restores the manifest, removing these grants
+   * before the next suite.
+   */
+  async grantCrm(
+    codes: readonly (
+      'crm.export' | 'crm.manage' | 'crm.read' | 'crm.sales.link'
+    )[],
+    identifier = 'dylan',
+  ): Promise<void> {
+    const user = await this.client.user.findUniqueOrThrow({
+      select: { id: true },
+      where: { loginIdentifier: identifier },
+    });
+    for (const code of codes) {
+      const permission = await this.client.permission.findUniqueOrThrow({
+        select: { id: true },
+        where: { code },
+      });
+      await this.client.userPermission.create({
+        data: { effect: 'GRANT', permissionId: permission.id, userId: user.id },
+      });
+    }
+  }
+
+  /** Two synthetic channels; channel rows are never deleted. */
+  async seedCrmChannels(): Promise<void> {
+    for (const [code, name, position] of [
+      ['E2E_WHATSAPP', 'WhatsApp E2E', 10],
+      ['E2E_MARKETPLACE', 'Marketplace E2E', 20],
+    ] as const) {
+      await this.client.crmChannel.upsert({
+        create: { code, name, position },
+        update: {},
+        where: { code },
+      });
+    }
+  }
+
+  /** The proposed stage catalog; stage rows are never deleted. */
+  async seedCrmStages(): Promise<void> {
+    for (const [code, name, outcome, position] of [
+      ['NUEVO', 'Nuevo', 'OPEN', 10],
+      ['CONTACTADO', 'Contactado', 'OPEN', 20],
+      ['INTERESADO', 'Interesado', 'OPEN', 30],
+      ['NEGOCIACION', 'Negociación', 'OPEN', 40],
+      ['GANADO', 'Ganado', 'WON', 90],
+      ['PERDIDO', 'Perdido', 'LOST', 100],
+    ] as const) {
+      await this.client.crmPipelineStage.upsert({
+        create: { code, name, outcome, position },
+        update: {},
+        where: { code },
+      });
+    }
+  }
+
+  /**
+   * A synthetic record created through the real application service, so it
+   * carries its number, audit and command like any other. The actor must
+   * already be active and hold crm.manage.
+   */
+  async createCrmCustomer(
+    name: string,
+    identifier = 'dylan',
+    details: { locality?: string; notes?: string } = {},
+  ): Promise<string> {
+    const user = await this.client.user.findUniqueOrThrow({
+      select: { id: true },
+      where: { loginIdentifier: identifier },
+    });
+    const customer = await new CrmCustomerCommandService(this.client).create(
+      { userId: user.id, via: 'WEB' },
+      randomBytes(16).toString('hex'),
+      { displayName: name, kind: 'PERSON', ...details },
+    );
+    return customer.id;
+  }
+
+  /** ADR-027 CRM-4: how many audited exports a segment has. */
+  async crmExportAudits(segmentName: string): Promise<number> {
+    const segment = await this.client.crmSegment.findFirstOrThrow({
+      select: { id: true },
+      where: { name: segmentName },
+    });
+    return this.client.auditLog.count({
+      where: { action: 'crm.segment.exported', entityId: segment.id },
+    });
+  }
+
+  /**
+   * ADR-027 CRM-3. Activation is permanent; the E2E database is temporary and
+   * dropped by the runner. The actor must be active and hold crm.sales.link.
+   */
+  async activateCrmSaleLinks(identifier = 'dylan'): Promise<void> {
+    await activateCrmSaleLinks(this.client, identifier, true);
+  }
+
+  /** A sale recorded through the real service, without a CRM customer. */
+  async createSaleWithoutCustomer(
+    productCode: string,
+    identifier = 'dylan',
+  ): Promise<{ id: string; saleNumber: string }> {
+    const actor = await this.client.user.findUniqueOrThrow({
+      where: { loginIdentifier: identifier },
+    });
+    const product = await this.client.product.findUniqueOrThrow({
+      where: { code: productCode },
+    });
+    const warehouse = await this.client.warehouse.findUniqueOrThrow({
+      where: { code: 'CASA_DYLAN' },
+    });
+    const sale = await new CreateSaleService(this.client).create(
+      actor.id,
+      crypto.randomUUID(),
+      {
+        businessDate: new Date().toISOString().slice(0, 10),
+        items: [
+          { productId: product.id, quantity: '1', warehouseId: warehouse.id },
+        ],
+        status: 'COMPLETED',
+      },
+    );
+    return { id: sale.id, saleNumber: sale.saleNumber };
+  }
+
+  async crmSaleLinks(
+    saleId: string,
+  ): Promise<
+    { customerId: string; linkedVia: string; revokedAt: Date | null }[]
+  > {
+    return this.client.crmSaleLink.findMany({
+      orderBy: { linkedAt: 'asc' },
+      select: { customerId: true, linkedVia: true, revokedAt: true },
+      where: { saleId },
+    });
   }
 
   async createInvitation(identifier = 'dylan'): Promise<string> {
