@@ -829,7 +829,7 @@ describe.sequential('BLOQUE 7A user administration HTTP endpoints', () => {
         .send({ identifier: 'samantha', password: approvedPassword }),
       command(dylan, `/api/v1/users/${samanthaId}/credentials/revoke`),
     ]);
-    expect([201, 401]).toContain(login.status);
+    expect([200, 401]).toContain(login.status);
     expect(revocation.status).toBe(204);
     expect(
       await client.session.count({
