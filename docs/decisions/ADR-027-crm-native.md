@@ -2,20 +2,18 @@
 
 ## Estado
 
-`PROPOSED` — `REQUIRES_HUMAN_APPROVAL`. Propuesta de arquitectura redactada el
-2026-12-17 a pedido del propietario. El número ADR-026 queda reservado para el
-servidor MCP que se desarrolla en paralelo; este documento no lo define.
+`ACCEPTED` por el propietario el 2026-12-22 para CRM-1 a CRM-4. Redactado el
+2026-12-17. El servidor MCP se define en [ADR-026](ADR-026-mcp.md), no aquí.
 
-El propietario decidió durante la planificación cuatro puntos que esta propuesta
-incorpora (sección «Decisiones del propietario»). El resto de reglas de negocio
-nuevas figura en «Decisiones pendientes» y no se implementa como si estuviera
-aprobado.
+Las reglas que el propietario decidió están en «Decisiones del propietario». Las
+de «Decisiones pendientes» que no se marcan como resueltas siguen abiertas: la
+aprobación no las resuelve.
 
-Esta propuesta autoriza, por instrucción expresa, código, una migración
-reproducible y pruebas locales sobre bases desechables en la rama
-`claude/crm-foundation`. No autoriza commits, publicación, migraciones en
-entornos persistentes, `db:bootstrap`, siembra de catálogos, asignación de
-permisos ni despliegues: cada uno conserva su propio gate.
+El mismo día autorizó fusionar CRM-1 a CRM-4, migrar la base de staging, declarar
+los cuatro permisos `crm.*` sin asignarlos, sembrar los catálogos iniciales de
+canales y etapas, y desplegar API y web en staging. **No autorizó** activar el
+vínculo con ventas, que sigue apagado, ni producción. La asignación de permisos la
+hace el propietario desde el panel de accesos.
 
 ## Contexto
 
@@ -31,7 +29,7 @@ TikTok, atención presencial), pero el SGI no conserva quién compra ni qué pid
   (lista de espera) que oriente compras y reposición.
 
 `docs/project-brief.md` §7 y `docs/architecture/system-context.md` excluyen de V1
-«CRM completo» y «WhatsApp Business API». Al aprobarse, esta decisión sustituye
+«CRM completo» y «WhatsApp Business API». Esta decisión sustituye
 parcialmente esa exclusión **solo para el CRM nativo descrito aquí**. WhatsApp
 Business API, la captura automática de leads y cualquier ruta pública nueva
 siguen fuera de alcance hasta su propio ADR.
@@ -322,10 +320,13 @@ necesitarían tablas propias.
 ## Decisiones pendientes (`REQUIRES_HUMAN_APPROVAL`)
 
 1. Aprobar este ADR y la sustitución parcial de project-brief §7 y
-   system-context.
+   system-context (resuelto el 2026-12-22: aprobado para CRM-1 a CRM-4).
 2. A quién asignar `crm.*` y si algún rol los recibe en el manifiesto.
-3. Valores iniciales de canales, etapas del embudo y motivos de pérdida.
-4. Instante de activación (`sale_link_from`).
+3. Valores iniciales de canales y etapas del embudo (resuelto el 2026-12-22: los
+   catálogos propuestos en los comandos de preparación). Los motivos de pérdida
+   siguen como texto libre.
+4. Instante de activación (`sale_link_from`). El 2026-12-22 el propietario decidió
+   no activarlo todavía.
 5. Política de datos personales: retención, anonimización a solicitud,
    consentimiento para WhatsApp y exclusión de la dirección completa. ADR-029
    reúne las preguntas sobre la Ley 787 que debe responder un abogado; alcanzan a

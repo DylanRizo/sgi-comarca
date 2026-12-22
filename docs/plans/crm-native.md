@@ -53,7 +53,7 @@ plan no modifica ese módulo.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| CRM-0 | ADR-027 propuesto y este plan | Hecho |
+| CRM-0 | ADR-027 (aprobado el 2026-12-22 para CRM-1 a CRM-4) y este plan | Hecho |
 | CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | PR borrador #34 |
 | CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | PR borrador #35 |
 | CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | PR borrador #36 |

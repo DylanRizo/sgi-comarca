@@ -151,7 +151,7 @@ Detalle y consecuencias en
 Las llaves de integración (ADR-017) no son permisos de usuario: cada petición revalida `inventory.read` del usuario propietario de la
 llave y solo expone `GET /api/v1/integrations/catalog`.
 
-## CRM nativo (ADR-027, propuesto)
+## CRM nativo (ADR-027)
 
 La fase CRM-1 declara dos permisos en el manifiesto **sin grant de rol ni
 directo**, igual que `treasury.adjustments.approve`:
