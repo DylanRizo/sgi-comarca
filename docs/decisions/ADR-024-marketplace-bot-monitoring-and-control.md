@@ -146,3 +146,11 @@ admite texto de hasta 40 caracteres.
   órdenes, las ejecuta y entrega el resultado en un pulso inmediato.
 - Un rechazo de validación propio del bot (por ejemplo, una hora en el pasado)
   se devuelve como `detail`; los errores de bibliotecas siguen ocultos.
+
+## Enmienda 2026-12-21 — ritmo del pulso en el plan gratuito
+
+El propietario pidió reducir el consumo de Render y Neon. El pulso pasa de 30
+segundos a 10 minutos en horario y una hora fuera de él, y los umbrales de
+conexión a 15 y 75 minutos. No cambia el contrato, los permisos ni el esquema.
+El despliegue en staging requiere autorización. Ver el
+[detalle y el orden de despliegue](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-21).

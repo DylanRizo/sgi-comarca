@@ -16,7 +16,9 @@ services:
       pnpm install --frozen-lockfile --prod=false && pnpm db:generate &&
       pnpm --filter @sgi/api... build
     startCommand: pnpm --filter @sgi/api start
-    healthCheckPath: /api/v1/ready
+    # Render lo consulta cada pocos segundos. `/ready` toca PostgreSQL y no
+    # dejaría que Neon se suspendiera nunca; `/health` solo mira el proceso.
+    healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_VERSION
         value: '24.13.0'
