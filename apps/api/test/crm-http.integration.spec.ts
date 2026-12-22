@@ -107,6 +107,7 @@ describe.sequential('ADR-027 CRM HTTP boundary', () => {
       'sales.create',
       'sales.read',
     ]);
+    await person('exporter', ['crm.read', 'crm.export']);
   }, 120_000);
 
   afterAll(async () => {
@@ -423,5 +424,82 @@ describe.sequential('ADR-027 CRM HTTP boundary', () => {
       { customerId, kind: 'WAITLIST', productId: randomUUID() },
     ).expect(422);
     expect(unknownProduct.body.error.code).toBe('CRM_PRODUCT_NOT_FOUND');
+  });
+
+  it('exposes CRM-4 segments, export and analytics behind the same guards', async () => {
+    const empty = await read('reader', '/api/v1/crm/segments').expect(200);
+    expect(empty.body.data).toEqual([]);
+    await read('outsider', '/api/v1/crm/segments').expect(403);
+    const body = {
+      filters: { relationship: 'PROSPECT' },
+      name: 'Prospectos HTTP',
+    };
+    await send('reader', 'post', '/api/v1/crm/segments', body).expect(403);
+    await send('manager', 'post', '/api/v1/crm/segments', {
+      ...body,
+      memberCount: 4,
+    }).expect(400);
+    await send('manager', 'post', '/api/v1/crm/segments', {
+      ...body,
+      filters: 'todos',
+    }).expect(400);
+    const unknown = await send('manager', 'post', '/api/v1/crm/segments', {
+      ...body,
+      filters: { sql: 'SELECT 1' },
+    }).expect(400);
+    expect(unknown.body.error.code).toBe('CRM_REQUEST_INVALID');
+    const created = await send(
+      'manager',
+      'post',
+      '/api/v1/crm/segments',
+      body,
+    ).expect(201);
+    const segmentId = String(created.body.data.id);
+    expect(created.body.data).toMatchObject({ name: 'Prospectos HTTP' });
+    await read('reader', `/api/v1/crm/customers?segmentId=${segmentId}`).expect(
+      200,
+    );
+    const missing = await read(
+      'reader',
+      `/api/v1/crm/customers?segmentId=${randomUUID()}`,
+    ).expect(404);
+    expect(missing.body.error.code).toBe('CRM_SEGMENT_NOT_FOUND');
+
+    const denied = await read(
+      'manager',
+      `/api/v1/crm/segments/${segmentId}/export`,
+    ).expect(403);
+    expect(denied.body.error.code).toBe('ACCESS_DENIED');
+    const csv = await read(
+      'exporter',
+      `/api/v1/crm/segments/${segmentId}/export`,
+    ).expect(200);
+    expect(csv.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(csv.headers['cache-control']).toBe('no-store');
+    expect(csv.headers['content-disposition']).toMatch(
+      /^attachment; filename="sgi-crm-segmento-\d{8}T\d{6}\.csv"$/u,
+    );
+    expect(csv.text.startsWith('Número,Nombre,')).toBe(true);
+
+    const day = new Date().toISOString().slice(0, 10);
+    const summary = await read(
+      'reader',
+      `/api/v1/crm/analytics?from=${day}&to=${day}`,
+    ).expect(200);
+    expect(summary.body.data).toMatchObject({
+      sales: null,
+      salesState: 'HIDDEN',
+      segment: null,
+    });
+    await read('reader', `/api/v1/crm/analytics?from=${day}`).expect(400);
+    const inverted = await read(
+      'reader',
+      '/api/v1/crm/analytics?from=2027-01-02&to=2027-01-01',
+    ).expect(400);
+    expect(inverted.body.error.code).toBe('CRM_RANGE_INVALID');
+    await read(
+      'outsider',
+      `/api/v1/crm/analytics?from=${day}&to=${day}`,
+    ).expect(403);
   });
 });

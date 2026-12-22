@@ -1,11 +1,10 @@
 # Plan — CRM nativo (ADR-027)
 
-> **Estado (2026-12-17):** CRM-0 y CRM-1 están en el PR borrador #34 (rama
-> `claude/crm-foundation`) y CRM-2 en el PR borrador #35 (rama apilada
-> `claude/crm-pipeline`), ambos con CI verde. CRM-3 está implementado localmente
-> en la rama apilada `claude/crm-sales-link`, sin commit. Ninguna migración se
-> aplicó a un entorno persistente y el vínculo con ventas no está activado en
-> ningún entorno. Las fases CRM-4 y CRM-5 esperan revisión.
+> **Estado (2026-12-21):** CRM-0/CRM-1, CRM-2 y CRM-3 están en los PR borrador
+> apilados #34, #35 y #36 (CI verde, con `main` fusionado después del MCP).
+> CRM-4 está en su propio PR borrador, en la rama apilada
+> `claude/crm-insights`. Ninguna migración se aplicó a un entorno persistente y el vínculo
+> con ventas no está activado en ningún entorno. CRM-5 espera revisión.
 
 Evidencia local de CRM-1 (Node 24.13.0, PostgreSQL 18.4 en Docker local, bases
 temporales): lint 9/9 (solo la advertencia previa de
@@ -34,6 +33,17 @@ concurrencia, nueve casos nuevos de CRM-3 y su frontera HTTP—, build 8/8 y
 Playwright completo 91/92: `12-crm-sales` 3/3 y la misma falla previa de
 `01-authentication`. Revisión visual a 1366 y 390 px en claro y oscuro.
 
+Evidencia local de CRM-4 (mismo entorno, sobre la pila ya fusionada con `main`):
+lint 9/9 (la misma advertencia previa), typecheck 13/13, unitarias 94 archivos
+/ 491 pruebas, integración PostgreSQL 44 archivos / 478 pruebas en la primera
+corrida completa (incluida la suite del MCP), build 8/8 y Playwright completo
+94/95: `13-crm-insights` 2/2 y la misma falla previa de `01-authentication`.
+Una primera corrida completa reveló una carrera en `12-crm-sales`: el
+localizador del buscador de la lista de espera también coincidía con los
+botones de la lista. Se corrigió apuntando al buscador por su rol, y
+`12-crm-sales` con `13-crm-insights` pasaron 15/15 en tres repeticiones.
+Revisión visual a 1366 y 390 px en claro y oscuro.
+
 Arquitectura, decisiones y pendientes: [ADR-027](../decisions/ADR-027-crm-native.md).
 ADR-026 está reservado para el servidor MCP que se desarrolla en paralelo; este
 plan no modifica ese módulo.
@@ -42,11 +52,11 @@ plan no modifica ese módulo.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| CRM-0 | ADR-027 propuesto y este plan | Hecho |
+| CRM-0 | ADR-027 (aprobado el 2026-12-22 para CRM-1 a CRM-4) y este plan | Hecho |
 | CRM-1 | Directorio: migración `crm_foundation`, permisos `crm.read` y `crm.manage` sin grants, catálogo de canales con dry-run, servicios, API, ficha y directorio web, pruebas | PR borrador #34 |
 | CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | PR borrador #35 |
-| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | Implementado localmente |
-| CRM-4 | Segmentos dinámicos y analítica comercial con cobertura de vínculo | Pendiente |
+| CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | PR borrador #36 |
+| CRM-4 | Segmentos guardados y compartidos, exportación CSV auditada con `crm.export`, analítica comercial con cobertura de vínculo | PR borrador |
 | CRM-5 | ADRs de integración con Marketplace y WhatsApp; sin código hasta aprobar | Pendiente |
 
 ## CRM-1 — superficie
@@ -133,16 +143,37 @@ Operador: `pnpm --filter @sgi/api crm:activate-sale-links
 `--commit` fija `sale_link_from` con el reloj de la base, una sola vez, y exige
 un actor activo con `crm.sales.link` (decisión pendiente 4).
 
+## CRM-4 — superficie
+
+Mismas reglas de CSRF, `Idempotency-Key`, versión optimista y auditoría.
+
+| Método y ruta | Permiso | Notas |
+|---|---|---|
+| `GET /crm/segments` | `crm.read` | Activos (o también archivados), con número de miembros y nombres de lo que filtran |
+| `GET /crm/segments/:id` | `crm.read` | — |
+| `POST /crm/segments` | `crm.manage` | Filtros de la lista cerrada; los de compras exigen `sales.read` |
+| `PATCH /crm/segments/:id` | `crm.manage` | `expectedVersion`; `filters` reemplaza el conjunto |
+| `POST /crm/segments/:id/archive` | `crm.manage` | Definitivo |
+| `GET /crm/segments/:id/export` | `crm.read` + `crm.export` | CSV con contactos primarios, máximo 5 000 filas, auditado |
+| `GET /crm/customers?segmentId=` | `crm.read` | Directorio limitado a los miembros |
+| `GET /crm/analytics?from&to[&segmentId]` | `crm.read` | Ventas con `sales.read`, montos con `finances.read`; hasta 366 días de Managua |
+
+Web: «Segmentos» (`/crm/segments`), con «Ver fichas», «Exportar CSV» (solo con
+`crm.export`), editar y archivar; selector «Segmento» en el directorio; y
+«Analítica comercial» (`/crm/analytics`), con cartera, embudo, actividad,
+ventas vinculadas con su cobertura y demanda. Ambas entradas están en el grupo
+Comercial.
+
 ## Gates de publicación
 
 Cada paso requiere autorización explícita y su propia evidencia:
 
 1. commits separados por fase, push y PR con CI verde;
 2. respaldo privado de staging verificado por restauración completa;
-3. migraciones `crm_foundation`, `crm_pipeline` y `crm_sales_link` y
-   verificación de solo lectura;
-4. `db:bootstrap` para crear `crm.read`, `crm.manage` y `crm.sales.link`
-   (31 → 34 permisos);
+3. migraciones `crm_foundation`, `crm_pipeline`, `crm_sales_link` y
+   `crm_segments` y verificación de solo lectura;
+4. `db:bootstrap` para crear `crm.read`, `crm.manage`, `crm.sales.link` y
+   `crm.export` (31 → 35 permisos);
 5. siembra de los catálogos de canales y etapas tras revisar sus dry-run;
 6. asignación de permisos a personas desde el panel de accesos;
 7. despliegue de API y después web; smoke y revisión visual autenticada;

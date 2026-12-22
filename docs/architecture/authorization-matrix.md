@@ -151,7 +151,7 @@ Detalle y consecuencias en
 Las llaves de integración (ADR-017) no son permisos de usuario: cada petición revalida `inventory.read` del usuario propietario de la
 llave y solo expone `GET /api/v1/integrations/catalog`.
 
-## CRM nativo (ADR-027, propuesto)
+## CRM nativo (ADR-027)
 
 La fase CRM-1 declara dos permisos en el manifiesto **sin grant de rol ni
 directo**, igual que `treasury.adjustments.approve`:
@@ -178,3 +178,10 @@ vínculo (ambos con `sales.read`) y ejecutar el comando de activación. Ver
 ventas desde el CRM exige `crm.read` y `sales.read`; sus importes, además
 `finances.read`; la disponibilidad en la lista de espera, `inventory.read`.
 Anotar intereses es `crm.manage`.
+
+CRM-4 declara `crm.export`, también **sin grants**: exportar a CSV las fichas
+de un segmento, con sus contactos primarios. Exige además `crm.read`, y cada
+exportación queda auditada. Los segmentos los ve `crm.read` y los mantiene
+`crm.manage`; guardar un filtro de compras exige además `sales.read`. La
+analítica comercial se abre con `crm.read`; sus cifras de ventas exigen
+`sales.read` y sus montos `finances.read`.

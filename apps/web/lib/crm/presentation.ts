@@ -1,4 +1,5 @@
 import type {
+  CrmSegmentView,
   CrmInterestKind,
   CrmInterestStatus,
   CrmSaleLinkSource,
@@ -171,6 +172,20 @@ export function crmMutationError(error: unknown): string {
         return 'Ese producto anotado ya está cerrado. Recarga para ver su estado.';
       case 'CRM_INTEREST_DUPLICATE':
         return 'La ficha ya tiene ese producto anotado y abierto.';
+      case 'CRM_SEGMENT_NOT_FOUND':
+        return 'El segmento ya no existe.';
+      case 'CRM_SEGMENT_ARCHIVED':
+        return 'El segmento está archivado. Crea uno nuevo si lo necesitas.';
+      case 'CRM_SEGMENT_NAME_TAKEN':
+        return 'Ya existe un segmento activo con ese nombre.';
+      case 'CRM_SEGMENT_FILTER_FORBIDDEN':
+        return 'Los filtros de compras exigen además acceso a ventas.';
+      case 'CRM_EXPORT_TOO_LARGE':
+        return 'El segmento supera las 5000 fichas exportables. Acótalo con más filtros.';
+      case 'CRM_RANGE_INVALID':
+        return 'Revisa las fechas: el inicio no puede ser posterior al final.';
+      case 'CRM_RANGE_TOO_WIDE':
+        return 'El rango supera los 366 días permitidos.';
       default:
         break;
     }
@@ -213,4 +228,81 @@ export function saleLinkSourceLabel(source: CrmSaleLinkSource): string {
   return source === 'SALE_CREATION'
     ? 'Al registrar la venta'
     : 'Vinculada después';
+}
+
+/** A `0`–`1` ratio as a percentage with one decimal; a dash when absent. */
+export function formatCrmRatio(ratio: string | null): string {
+  if (ratio === null) return '—';
+  return `${new Intl.NumberFormat('es-NI', {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 1,
+  }).format(Number(ratio) * 100)} %`;
+}
+
+/** Each saved filter as a short phrase, in the order the form shows them. */
+export function segmentFilterLabels(segment: CrmSegmentView): string[] {
+  const { filters, references } = segment;
+  const labels: string[] = [];
+  if (filters.relationship) {
+    labels.push(
+      filters.relationship === 'CUSTOMER' ? 'Solo clientes' : 'Solo prospectos',
+    );
+  }
+  if (filters.channelIds) {
+    const names = references.channels.map((channel) => channel.name);
+    labels.push(
+      `Canal: ${names.length > 0 ? names.join(', ') : 'canal retirado'}`,
+    );
+  }
+  if (filters.ownerUserId) {
+    labels.push(
+      filters.ownerUserId === 'UNASSIGNED'
+        ? 'Sin responsable'
+        : `Responsable: ${references.owner?.displayName ?? 'usuario retirado'}`,
+    );
+  }
+  if (filters.locality) labels.push(`Localidad: «${filters.locality}»`);
+  if (filters.hasOpenOpportunity === true) {
+    labels.push(
+      references.stage
+        ? `Oportunidad abierta en ${references.stage.name}`
+        : 'Con oportunidad abierta',
+    );
+  } else if (filters.hasOpenOpportunity === false) {
+    labels.push('Sin oportunidad abierta');
+  }
+  if (filters.minPurchases !== undefined) {
+    labels.push(
+      `Al menos ${String(filters.minPurchases)} compra${filters.minPurchases === 1 ? '' : 's'}`,
+    );
+  }
+  if (filters.purchasedWithinDays !== undefined) {
+    labels.push(
+      `Compró en los últimos ${String(filters.purchasedWithinDays)} días`,
+    );
+  }
+  if (filters.noPurchaseForDays !== undefined) {
+    labels.push(
+      `Sin comprar hace más de ${String(filters.noPurchaseForDays)} días`,
+    );
+  }
+  if (filters.interestProductId) {
+    const product = references.product?.name ?? 'producto retirado';
+    labels.push(
+      filters.waitlistOnly
+        ? `En lista de espera de ${product}`
+        : `Interesado en ${product}`,
+    );
+  }
+  if (filters.noInteractionForDays !== undefined) {
+    labels.push(
+      `Sin interacciones en ${String(filters.noInteractionForDays)} días`,
+    );
+  }
+  if (filters.createdWithinDays !== undefined) {
+    labels.push(
+      `Creada en los últimos ${String(filters.createdWithinDays)} días`,
+    );
+  }
+  return labels;
 }

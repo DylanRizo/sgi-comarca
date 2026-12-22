@@ -412,7 +412,7 @@ tipos y compilación normal. El HTML generado para el ingreso mostró la
 pantalla habitual, sin el aviso del laboratorio. El ensayo no habilita
 el SGI real.
 
-## CRM nativo (ADR-027) — CRM-1 y CRM-2 en PR borrador, CRM-3 local
+## CRM nativo (ADR-027) — CRM-1 a CRM-4 en PR borrador
 
 La rama `claude/crm-foundation` (worktree aislado desde `origin/main` `6ef834d`)
 contiene la propuesta [ADR-027](../decisions/ADR-027-crm-native.md), el
@@ -434,8 +434,9 @@ migración aditiva `20261218120000_crm_pipeline` (cinco tablas, cinco funciones
 y diez triggers), sin permisos nuevos, montos solo con `finances.read`,
 archivado bloqueado con trabajo abierto y comando de etapas con dry-run.
 
-CRM-3 (vínculo con ventas, intereses y lista de espera) vive en la rama apilada
-`claude/crm-sales-link`, sin commit: migración aditiva
+CRM-3 (vínculo con ventas, intereses y lista de espera) está en el PR borrador
+apilado [#36](https://github.com/DylanRizo/sgi-comarca/pull/36), con CI verde:
+migración aditiva
 `20261219120000_crm_sales_link` (tres tablas, tres funciones y seis triggers;
 el inventario pasa a 65 tablas y 79 triggers), permiso `crm.sales.link`
 declarado **sin grants** (33 → 34), comando de activación con dry-run, vínculo
@@ -444,7 +445,19 @@ hash de idempotencia no cambia), vínculo manual y revocable de ventas nuevas,
 relación «Cliente»/«Prospecto» derivada de vínculos activos con ventas no
 anuladas, compras en la ficha, intereses y lista de espera FIFO sin reserva de
 inventario. Nunca se vinculan ventas importadas ni anteriores a la activación.
-Nada se aplicó en staging y el vínculo no está activado en ningún entorno.
+Nada se aplicó en staging y el vínculo no está activado en ningún entorno. El
+2026-12-21 se fusionó `main` (MCP, PR #38) en la pila sin conflictos de
+conteos: el MCP no añadió permisos, tablas ni triggers.
+
+CRM-4 (segmentos y analítica comercial) vive en la rama apilada
+`claude/crm-insights`, en su PR borrador: migración aditiva
+`20261221120000_crm_segments` (una tabla, una función y dos triggers; el
+inventario pasa a 66 tablas y 81 triggers) y permiso `crm.export` declarado
+**sin grants** (34 → 35). Incluye segmentos guardados y compartidos sobre una
+lista cerrada de filtros, el directorio filtrado por segmento, la exportación
+CSV auditada (contactos primarios, sin notas ni ventas, máximo 5 000 filas) y
+la analítica comercial con `crm.read`, donde las cifras de ventas exigen
+`sales.read` y los montos `finances.read`, con la cobertura de vínculo visible.
 
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 

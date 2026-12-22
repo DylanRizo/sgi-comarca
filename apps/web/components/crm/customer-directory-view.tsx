@@ -5,6 +5,7 @@ import type {
   CrmCustomerListQuery,
   CrmCustomerSummary,
   CrmRelationship,
+  CrmSegmentView,
   PaginatedData,
 } from '@sgi/contracts';
 import type { Route } from 'next';
@@ -20,12 +21,13 @@ import {
   customerBadge,
   customerKindLabel,
 } from '@/lib/crm/presentation';
-import { crmApi } from '@/lib/http/crm-api';
+import { crmApi, crmInsightsApi } from '@/lib/http/crm-api';
 import { presentReadError } from '@/lib/inventory/read-error';
 import { useAuth } from '@/providers/auth-provider';
 
 interface DirectoryDraft {
   q: string;
+  segmentId: string;
   relationship: '' | CrmRelationship;
   channelId: string;
   mine: boolean;
@@ -33,6 +35,7 @@ interface DirectoryDraft {
 }
 
 const emptyDraft: DirectoryDraft = {
+  segmentId: '',
   channelId: '',
   includeArchived: false,
   mine: false,
@@ -42,8 +45,9 @@ const emptyDraft: DirectoryDraft = {
 
 /** ADR-027 CRM-1: the shared customer and prospect directory. */
 export function CustomerDirectoryView({
+  initialSegmentId,
   openCreate = false,
-}: Readonly<{ openCreate?: boolean }>) {
+}: Readonly<{ initialSegmentId?: string; openCreate?: boolean }>) {
   const router = useRouter();
   const { refreshSession, state: authState } = useAuth();
   const userId =
@@ -52,8 +56,14 @@ export function CustomerDirectoryView({
     authState.kind === 'authenticated' &&
     authState.session.permissions.includes('crm.manage');
   const [creating, setCreating] = useState(openCreate && canManage);
-  const [draft, setDraft] = useState<DirectoryDraft>(emptyDraft);
-  const [filters, setFilters] = useState<CrmCustomerListQuery>({});
+  const [draft, setDraft] = useState<DirectoryDraft>({
+    ...emptyDraft,
+    segmentId: initialSegmentId ?? '',
+  });
+  const [filters, setFilters] = useState<CrmCustomerListQuery>(
+    initialSegmentId ? { segmentId: initialSegmentId } : {},
+  );
+  const [segments, setSegments] = useState<readonly CrmSegmentView[]>([]);
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -95,6 +105,12 @@ export function CustomerDirectoryView({
       })
       // The filter is optional; the directory still works without it.
       .catch(() => undefined);
+    crmInsightsApi
+      .segments({}, controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted) setSegments(loaded);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
@@ -105,6 +121,7 @@ export function CustomerDirectoryView({
     const q = draft.q.trim();
     setFilters({
       ...(q ? { q } : {}),
+      ...(draft.segmentId ? { segmentId: draft.segmentId } : {}),
       ...(draft.relationship ? { relationship: draft.relationship } : {}),
       ...(draft.channelId ? { channelId: draft.channelId } : {}),
       ...(draft.mine && userId ? { ownerUserId: userId } : {}),
@@ -162,6 +179,27 @@ export function CustomerDirectoryView({
             value={draft.q}
           />
         </label>
+        {segments.length > 0 ? (
+          <label className="filter-field">
+            <span>Segmento</span>
+            <select
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  segmentId: event.target.value,
+                }))
+              }
+              value={draft.segmentId}
+            >
+              <option value="">Todas las fichas</option>
+              {segments.map((segment) => (
+                <option key={segment.id} value={segment.id}>
+                  {segment.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="filter-field">
           <span>Relación</span>
           <select

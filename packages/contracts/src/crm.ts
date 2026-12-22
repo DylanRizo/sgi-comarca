@@ -59,6 +59,14 @@ export const crmLimits = {
   variantNote: 160,
   productSearchResults: 20,
   waitlistProducts: 100,
+  segmentName: 80,
+  segmentDescription: 300,
+  segmentChannels: 20,
+  segmentDays: 730,
+  segmentPurchases: 1000,
+  exportRows: 5000,
+  analyticsDays: 366,
+  analyticsTopProducts: 10,
 } as const;
 
 export interface CrmContactPointInput {
@@ -110,6 +118,8 @@ export interface RestoreCrmCustomerRequest {
 
 export interface CrmCustomerListQuery {
   q?: string;
+  /** ADR-027 CRM-4: only the members of this saved segment. */
+  segmentId?: string;
   relationship?: CrmRelationship;
   channelId?: string;
   ownerUserId?: string;
@@ -586,6 +596,200 @@ export interface CrmWaitlistQuery {
   q?: string;
 }
 
+// ---------------------------------------------------------------------------
+// CRM-4: saved segments, export and commercial analytics.
+// ---------------------------------------------------------------------------
+
+/** `ownerUserId` value for records nobody is responsible for. */
+export const crmUnassignedOwner = 'UNASSIGNED';
+
+/**
+ * The closed list of segment filters (version 1). Every filter narrows the
+ * set ("and"); archived records never belong to a segment. Days count back
+ * from now; purchases are active links to sales that are not cancelled.
+ */
+export interface CrmSegmentFilters {
+  relationship?: CrmRelationship;
+  channelIds?: readonly string[];
+  /** A user id, or `UNASSIGNED`. */
+  ownerUserId?: string;
+  locality?: string;
+  hasOpenOpportunity?: boolean;
+  /** Only with `hasOpenOpportunity: true`: an open opportunity in this stage. */
+  stageId?: string;
+  minPurchases?: number;
+  purchasedWithinDays?: number;
+  /** Customers whose last purchase is older than this many days. */
+  noPurchaseForDays?: number;
+  /** An open interest or waitlist place for this product. */
+  interestProductId?: string;
+  /** Only with `interestProductId`: waitlist places only. */
+  waitlistOnly?: boolean;
+  noInteractionForDays?: number;
+  createdWithinDays?: number;
+}
+
+/** Saving these needs `sales.read`: they reveal when sales happened. */
+export const crmSegmentPurchaseFilters = [
+  'minPurchases',
+  'purchasedWithinDays',
+  'noPurchaseForDays',
+] as const;
+
+/** Names for the ids a segment's filters mention, so it reads in words. */
+export interface CrmSegmentReferences {
+  channels: readonly CrmChannelView[];
+  owner: CrmPersonRef | null;
+  stage: { id: string; name: string } | null;
+  product: CrmProductRef | null;
+}
+
+export interface CrmSegmentView {
+  id: string;
+  name: string;
+  description: string | null;
+  filters: CrmSegmentFilters;
+  references: CrmSegmentReferences;
+  memberCount: number;
+  archived: boolean;
+  version: number;
+  createdBy: CrmPersonRef;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  archivedBy: CrmPersonRef | null;
+}
+
+export interface CrmSegmentListQuery {
+  includeArchived?: boolean;
+}
+
+export interface CreateCrmSegmentRequest {
+  name: string;
+  description?: string | null;
+  filters: CrmSegmentFilters;
+}
+
+/** Omitted fields keep their value; `filters`, when sent, replaces them all. */
+export interface UpdateCrmSegmentRequest {
+  expectedVersion: number;
+  name?: string;
+  description?: string | null;
+  filters?: CrmSegmentFilters;
+}
+
+export interface ArchiveCrmSegmentRequest {
+  expectedVersion: number;
+}
+
+export interface CrmAnalyticsQuery {
+  /** `YYYY-MM-DD`, Managua business dates, both inclusive. */
+  from: string;
+  to: string;
+  segmentId?: string;
+}
+
+export interface CrmChannelCount {
+  /** Null for records with no source channel. */
+  channel: CrmChannelView | null;
+  records: number;
+  customers: number;
+  /** `customers / records`, `0`–`1`, four decimals; null without records. */
+  conversion: string | null;
+}
+
+export interface CrmStageCount {
+  stage: CrmPipelineStageView;
+  open: number;
+  /** Null unless the reader holds `finances.read`. */
+  estimatedTotal: string | null;
+}
+
+/**
+ * How much of the period's sales the CRM can see: completed operational sales
+ * created since activation, and how many carry an active link. Always for all
+ * sales, also when the rest is scoped to a segment.
+ */
+export interface CrmLinkCoverage {
+  linkedSales: number;
+  unlinkedSales: number;
+  totalSales: number;
+  /** `0`–`1`, four decimals; null when the period has no sales. */
+  ratio: string | null;
+}
+
+export interface CrmChannelRevenue {
+  channel: CrmChannelView | null;
+  customers: number;
+  /** Null unless the reader holds `finances.read`. */
+  revenue: string | null;
+}
+
+/** Figures from linked, completed sales; visible only with `sales.read`. */
+export interface CrmSalesAnalytics {
+  coverage: CrmLinkCoverage;
+  linkedSales: number;
+  purchasingCustomers: number;
+  /** Customers whose first linked purchase falls in the period. */
+  newCustomers: number;
+  /** Customers with at least two linked purchases in the period. */
+  repeatCustomers: number;
+  amountsVisible: boolean;
+  linkedRevenue: string | null;
+  averageRevenuePerCustomer: string | null;
+  byChannel: readonly CrmChannelRevenue[];
+}
+
+export interface CrmDemandProduct {
+  product: CrmProductRef;
+  interests: number;
+  waitlist: number;
+}
+
+/**
+ * `salesState` says why `sales` is null: the reader lacks `sales.read`
+ * (`HIDDEN`) or sale links were never activated (`NOT_ACTIVE`).
+ */
+export interface CrmAnalytics {
+  from: string;
+  to: string;
+  segment: { id: string; name: string } | null;
+  portfolio: {
+    activeRecords: number;
+    customers: number;
+    prospects: number;
+    newRecords: number;
+    byChannel: readonly CrmChannelCount[];
+  };
+  pipeline: {
+    created: number;
+    won: number;
+    lost: number;
+    /** `won / (won + lost)` closed in the period; null when none closed. */
+    winRate: string | null;
+    /** Average days from creation to win, one decimal; null without wins. */
+    averageDaysToWin: string | null;
+    openByStage: readonly CrmStageCount[];
+    amountsVisible: boolean;
+  };
+  activity: {
+    interactions: number;
+    byKind: readonly { kind: CrmInteractionKind; count: number }[];
+    followUpsCompleted: number;
+    followUpsOnTime: number;
+    /** Completed by their due time, over completed; null when none. */
+    onTimeRatio: string | null;
+    followUpsOverdueNow: number;
+  };
+  salesState: 'HIDDEN' | 'NOT_ACTIVE' | 'VISIBLE';
+  sales: CrmSalesAnalytics | null;
+  demand: {
+    openInterests: number;
+    openWaitlist: number;
+    topProducts: readonly CrmDemandProduct[];
+  };
+}
+
 export type CrmPublicErrorCode =
   | 'CRM_REQUEST_INVALID'
   | 'CRM_PERMISSION_DENIED'
@@ -616,4 +820,11 @@ export type CrmPublicErrorCode =
   | 'CRM_PRODUCT_NOT_FOUND'
   | 'CRM_INTEREST_NOT_FOUND'
   | 'CRM_INTEREST_CLOSED'
-  | 'CRM_INTEREST_DUPLICATE';
+  | 'CRM_INTEREST_DUPLICATE'
+  | 'CRM_SEGMENT_NOT_FOUND'
+  | 'CRM_SEGMENT_ARCHIVED'
+  | 'CRM_SEGMENT_NAME_TAKEN'
+  | 'CRM_SEGMENT_FILTER_FORBIDDEN'
+  | 'CRM_EXPORT_TOO_LARGE'
+  | 'CRM_RANGE_INVALID'
+  | 'CRM_RANGE_TOO_WIDE';

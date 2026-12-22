@@ -42,20 +42,23 @@ Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
 antes del despliegue. Verificar después el cierre de las rutas del MCP.
 Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
-## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-3
+## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-4
 
-1. Revisar y aprobar o ajustar ADR-027 y sus decisiones pendientes.
-2. Autorizar, si procede, commits por fase y PR de `claude/crm-foundation`.
+1. ADR-027 está aprobado para CRM-1 a CRM-4 (2026-12-22). Resolver sus decisiones
+   pendientes, en especial la política de datos personales (5).
+2. La fusión y el despliegue en staging están autorizados; el vínculo con ventas
+   sigue apagado.
 3. Coordinar con el MCP (ADR-026) el orden de fusión, los conteos exactos de
    permisos/tablas/triggers y las acciones CRM permitidas a un agente.
 4. Gates de staging separados: respaldo verificado, migraciones, bootstrap
-   (34 permisos), siembra de canales y etapas, asignación de `crm.*` por panel,
+   (35 permisos), siembra de canales y etapas, asignación de `crm.*` por panel,
    despliegue y, al final, activación del vínculo con ventas
    (`crm:activate-sale-links`, decisión pendiente 4).
-5. Revisar los PR borrador #34 y #35.
-6. Revisar CRM-3 en `claude/crm-sales-link` (decisiones pendientes 13 a 15 de
-   ADR-027) y autorizar sus commits y PR apilado sobre `claude/crm-pipeline`.
-   Después, CRM-4 (segmentos y analítica comercial).
+5. Revisar los PR borrador #34, #35 y #36.
+6. Revisar CRM-4 en `claude/crm-insights` (decisiones pendientes 16 a 18 de
+   ADR-027), en su PR borrador apilado sobre `claude/crm-sales-link`.
+   Asignar `crm.export` solo a quien deba sacar datos personales del SGI.
+   Después, CRM-5 (ADRs de Marketplace y WhatsApp, sin código).
 
 ## Tesorería T1 — apertura operativa pendiente
 

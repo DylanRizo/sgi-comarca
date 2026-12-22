@@ -78,6 +78,26 @@
   `CRM_SALE_LINK_NOT_FOUND` y `CRM_INTEREST_NOT_FOUND` (404);
   `CRM_SALE_NOT_LINKABLE` y `CRM_PRODUCT_NOT_FOUND` (422).
 
+## CRM nativo — segmentos, exportación y analítica (ADR-027, CRM-4)
+
+- Segmentos: `GET /crm/segments[?includeArchived=true]` y `GET /crm/segments/:id`
+  (`crm.read`); `POST /crm/segments`, `PATCH /crm/segments/:id` (con
+  `expectedVersion`) y `POST …/:id/archive` (`crm.manage`). `filters` solo
+  admite la lista cerrada de la versión 1; cualquier otra clave o valor fuera
+  de rango responde 400 `CRM_REQUEST_INVALID`. Los filtros de compras exigen
+  `sales.read` (403 `CRM_SEGMENT_FILTER_FORBIDDEN`).
+- `GET /crm/customers?segmentId=` limita el directorio a los miembros.
+- `GET /crm/segments/:id/export` (`crm.read` + `crm.export`) responde
+  `text/csv` adjunto con `Cache-Control: no-store`; más de 5 000 filas es 422
+  `CRM_EXPORT_TOO_LARGE`. Cada exportación se audita sin valores personales.
+- `GET /crm/analytics?from&to[&segmentId]` (`crm.read`): días de negocio de
+  Managua, como máximo 366 (`CRM_RANGE_INVALID`, `CRM_RANGE_TOO_WIDE`).
+  `salesState` es `HIDDEN` sin `sales.read`, `NOT_ACTIVE` sin activación o
+  `VISIBLE`; los montos son `null` sin `finances.read`.
+- Errores nuevos: `CRM_SEGMENT_NOT_FOUND` (404), `CRM_SEGMENT_ARCHIVED` y
+  `CRM_SEGMENT_NAME_TAKEN` (409), `CRM_SEGMENT_FILTER_FORBIDDEN` (403),
+  `CRM_EXPORT_TOO_LARGE` (422), `CRM_RANGE_INVALID` y `CRM_RANGE_TOO_WIDE` (400).
+
 ## Especificaciones técnicas, medidas, materiales y fotos en catálogo (ADR-023)
 
 - `GET /api/v1/products/:id` y `GET /api/v1/inventory/products/:id`: consulta privada autenticada (`inventory.read`).
