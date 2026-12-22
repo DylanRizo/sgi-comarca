@@ -45,6 +45,13 @@ export const crmLimits = {
   contactPoints: 20,
   archiveReason: 300,
   search: 120,
+  opportunityTitle: 160,
+  lostReason: 300,
+  interactionSummary: 2000,
+  followUpTitle: 160,
+  outcomeNote: 1000,
+  boardCardsPerColumn: 100,
+  closedWindowDays: 30,
 } as const;
 
 export interface CrmContactPointInput {
@@ -159,6 +166,246 @@ export interface CrmDuplicateCandidate {
   matchedKinds: readonly CrmContactKind[];
 }
 
+// ---------------------------------------------------------------------------
+// CRM-2: pipeline, interactions and follow-ups.
+// ---------------------------------------------------------------------------
+
+/** An opportunity's status always equals the outcome of its current stage. */
+export const crmPipelineOutcomes = ['OPEN', 'WON', 'LOST'] as const;
+export type CrmPipelineOutcome = (typeof crmPipelineOutcomes)[number];
+
+export const crmInteractionKinds = [
+  'CALL',
+  'WHATSAPP',
+  'MARKETPLACE',
+  'FACEBOOK',
+  'INSTAGRAM',
+  'TIKTOK',
+  'EMAIL',
+  'IN_PERSON',
+  'NOTE',
+] as const;
+export type CrmInteractionKind = (typeof crmInteractionKinds)[number];
+
+/** A note is always internal; every other kind is inbound or outbound. */
+export const crmInteractionDirections = [
+  'INBOUND',
+  'OUTBOUND',
+  'INTERNAL',
+] as const;
+export type CrmInteractionDirection = (typeof crmInteractionDirections)[number];
+
+export type CrmRecordChannel = CrmCommandChannel | 'INTEGRATION';
+
+export const crmFollowUpStatuses = ['PENDING', 'DONE', 'CANCELLED'] as const;
+export type CrmFollowUpStatus = (typeof crmFollowUpStatuses)[number];
+
+export interface CrmCustomerRef {
+  id: string;
+  customerNumber: string;
+  displayName: string;
+}
+
+export interface CrmOpportunityRef {
+  id: string;
+  opportunityNumber: string;
+  title: string;
+}
+
+export interface CrmPipelineStageView {
+  id: string;
+  code: string;
+  name: string;
+  position: number;
+  outcome: CrmPipelineOutcome;
+}
+
+/**
+ * Money is hidden (`null`) unless the reader holds `finances.read`; the
+ * board says which through `amountsVisible`.
+ */
+export interface CrmOpportunityCard {
+  id: string;
+  opportunityNumber: string;
+  title: string;
+  status: CrmPipelineOutcome;
+  stageId: string;
+  customer: CrmCustomerRef;
+  owner: CrmPersonRef | null;
+  estimatedAmount: string | null;
+  expectedCloseDate: string | null;
+  stageEnteredAt: string;
+  closedAt: string | null;
+  overdueFollowUps: number;
+  version: number;
+}
+
+export interface CrmPipelineColumn {
+  stage: CrmPipelineStageView;
+  totalItems: number;
+  estimatedTotal: string | null;
+  cards: readonly CrmOpportunityCard[];
+  /** More cards exist than the column returns. */
+  truncated: boolean;
+}
+
+/** Open stages list every open card; won and lost list recent closures. */
+export interface CrmPipelineBoard {
+  columns: readonly CrmPipelineColumn[];
+  amountsVisible: boolean;
+  closedWindowDays: number;
+}
+
+export interface CrmPipelineBoardQuery {
+  ownerUserId?: string;
+  customerId?: string;
+  q?: string;
+}
+
+export interface CrmStageChangeView {
+  id: string;
+  fromStage: { id: string; name: string } | null;
+  toStage: { id: string; name: string };
+  actor: CrmPersonRef;
+  occurredAt: string;
+}
+
+export interface CrmOpportunityDetail extends CrmOpportunityCard {
+  stage: CrmPipelineStageView;
+  lostReason: string | null;
+  closedBy: CrmPersonRef | null;
+  createdBy: CrmPersonRef;
+  createdAt: string;
+  amountsVisible: boolean;
+  history: readonly CrmStageChangeView[];
+}
+
+export interface CrmOpportunityListQuery {
+  customerId?: string;
+  status?: CrmPipelineOutcome;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CreateCrmOpportunityRequest {
+  customerId: string;
+  title: string;
+  /** An open stage; omitted means the first open stage. */
+  stageId?: string | null;
+  ownerUserId?: string | null;
+  /** Requires `finances.read`. */
+  estimatedAmount?: string | null;
+  /** `YYYY-MM-DD`, a Managua business date. */
+  expectedCloseDate?: string | null;
+}
+
+export interface UpdateCrmOpportunityRequest {
+  expectedVersion: number;
+  title?: string;
+  ownerUserId?: string | null;
+  estimatedAmount?: string | null;
+  expectedCloseDate?: string | null;
+}
+
+export interface MoveCrmOpportunityRequest {
+  expectedVersion: number;
+  /** An open stage; closing uses win or lose. */
+  stageId: string;
+}
+
+export interface WinCrmOpportunityRequest {
+  expectedVersion: number;
+}
+
+export interface LoseCrmOpportunityRequest {
+  expectedVersion: number;
+  reason: string;
+}
+
+export interface CrmInteractionView {
+  id: string;
+  customerId: string;
+  opportunity: CrmOpportunityRef | null;
+  kind: CrmInteractionKind;
+  direction: CrmInteractionDirection;
+  occurredAt: string;
+  summary: string;
+  actor: CrmPersonRef;
+  recordedVia: CrmRecordChannel;
+  correctsInteractionId: string | null;
+  createdAt: string;
+}
+
+export interface CreateCrmInteractionRequest {
+  kind: CrmInteractionKind;
+  direction: CrmInteractionDirection;
+  /** Defaults to now; never more than five minutes in the future. */
+  occurredAt?: string | null;
+  summary: string;
+  opportunityId?: string | null;
+  correctsInteractionId?: string | null;
+}
+
+export interface CrmInteractionListQuery {
+  opportunityId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CrmFollowUpView {
+  id: string;
+  customer: CrmCustomerRef;
+  opportunity: CrmOpportunityRef | null;
+  assignee: CrmPersonRef;
+  title: string;
+  dueAt: string;
+  status: CrmFollowUpStatus;
+  overdue: boolean;
+  outcomeNote: string | null;
+  completedAt: string | null;
+  completedBy: CrmPersonRef | null;
+  createdBy: CrmPersonRef;
+  createdAt: string;
+  version: number;
+}
+
+export interface CrmFollowUpListQuery {
+  assigneeUserId?: string;
+  customerId?: string;
+  opportunityId?: string;
+  status?: CrmFollowUpStatus;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CreateCrmFollowUpRequest {
+  customerId: string;
+  opportunityId?: string | null;
+  /** Defaults to the actor. */
+  assigneeUserId?: string | null;
+  title: string;
+  dueAt: string;
+}
+
+export interface UpdateCrmFollowUpRequest {
+  expectedVersion: number;
+  title?: string;
+  dueAt?: string;
+  assigneeUserId?: string;
+}
+
+export interface CloseCrmFollowUpRequest {
+  expectedVersion: number;
+  outcomeNote?: string | null;
+}
+
+/** The reader's own pending follow-ups by Managua calendar day. */
+export interface CrmFollowUpSummary {
+  overdue: number;
+  dueToday: number;
+  upcoming: number;
+}
+
 export type CrmPublicErrorCode =
   | 'CRM_REQUEST_INVALID'
   | 'CRM_PERMISSION_DENIED'
@@ -172,4 +419,12 @@ export type CrmPublicErrorCode =
   | 'CRM_IDEMPOTENCY_KEY_REQUIRED'
   | 'CRM_IDEMPOTENCY_KEY_INVALID'
   | 'CRM_IDEMPOTENCY_KEY_REUSED'
-  | 'CRM_CONCURRENCY_CONFLICT';
+  | 'CRM_CONCURRENCY_CONFLICT'
+  | 'CRM_CUSTOMER_HAS_OPEN_WORK'
+  | 'CRM_OPPORTUNITY_NOT_FOUND'
+  | 'CRM_OPPORTUNITY_CLOSED'
+  | 'CRM_STAGE_INVALID'
+  | 'CRM_FOLLOW_UP_NOT_FOUND'
+  | 'CRM_FOLLOW_UP_CLOSED'
+  | 'CRM_INTERACTION_NOT_FOUND'
+  | 'CRM_MONEY_PERMISSION_DENIED';

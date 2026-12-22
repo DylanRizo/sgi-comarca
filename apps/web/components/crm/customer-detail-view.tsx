@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { ArchiveCustomerDialog } from '@/components/crm/archive-customer-dialog';
+import { CustomerCommercialSections } from '@/components/crm/customer-commercial-sections';
 import { CustomerFormDialog } from '@/components/crm/customer-form-dialog';
 import { ReadState, RetryButton } from '@/components/inventory/read-state';
 import {
@@ -270,10 +271,11 @@ export function CustomerDetailView({
             <p className="crm-notes">{customer.notes ?? 'Sin notas.'}</p>
           </section>
 
+          <CustomerCommercialSections customer={customer} />
+
           <p className="field-help">
-            La actividad, las oportunidades y las compras vinculadas llegarán en
-            las siguientes fases del CRM. Esta ficha es «Prospecto» hasta que se
-            vincule una venta.
+            Las compras vinculadas llegarán en la siguiente fase del CRM. Esta
+            ficha es «Prospecto» hasta que se vincule una venta.
           </p>
         </>
       ) : null}

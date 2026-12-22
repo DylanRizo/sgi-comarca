@@ -230,4 +230,82 @@ describe.sequential('ADR-027 CRM HTTP boundary', () => {
       { expectedVersion: 3 },
     ).expect(201);
   });
+
+  it('exposes the CRM-2 pipeline and follow-ups behind the same guards', async () => {
+    const board = await read('reader', '/api/v1/crm/pipeline/board').expect(
+      200,
+    );
+    expect(board.body.data).toEqual({
+      amountsVisible: false,
+      closedWindowDays: 30,
+      columns: [],
+    });
+    await read('outsider', '/api/v1/crm/pipeline/board').expect(403);
+    const summary = await read(
+      'reader',
+      '/api/v1/crm/follow-ups/summary',
+    ).expect(200);
+    expect(summary.body.data).toEqual({ dueToday: 0, overdue: 0, upcoming: 0 });
+
+    const created = await send('manager', 'post', '/api/v1/crm/customers', {
+      displayName: 'Cliente HTTP Embudo',
+      kind: 'BUSINESS',
+    }).expect(201);
+    const customerId = String(created.body.data.id);
+    await send('reader', 'post', '/api/v1/crm/opportunities', {
+      customerId,
+      title: 'Sin permiso',
+    }).expect(403);
+    const money = await send('manager', 'post', '/api/v1/crm/opportunities', {
+      customerId,
+      estimatedAmount: '100',
+      title: 'Con monto',
+    }).expect(403);
+    expect(money.body.error.code).toBe('CRM_MONEY_PERMISSION_DENIED');
+    const noStages = await send(
+      'manager',
+      'post',
+      '/api/v1/crm/opportunities',
+      {
+        customerId,
+        title: 'Sin etapas',
+      },
+    ).expect(422);
+    expect(noStages.body.error.code).toBe('CRM_STAGE_INVALID');
+    await send(
+      'manager',
+      'post',
+      `/api/v1/crm/customers/${customerId}/interactions`,
+      {
+        direction: 'OUTBOUND',
+        kind: 'NOTE',
+        summary: 'Incoherente',
+      },
+    ).expect(400);
+    const note = await send(
+      'manager',
+      'post',
+      `/api/v1/crm/customers/${customerId}/interactions`,
+      { direction: 'INTERNAL', kind: 'NOTE', summary: 'Primera nota' },
+    ).expect(201);
+    expect(note.body.data).toMatchObject({ kind: 'NOTE', recordedVia: 'WEB' });
+    const followUp = await send('manager', 'post', '/api/v1/crm/follow-ups', {
+      customerId,
+      dueAt: '2027-01-05T15:00:00Z',
+      title: 'Llamar',
+    }).expect(201);
+    const archive = await send(
+      'manager',
+      'post',
+      `/api/v1/crm/customers/${customerId}/archive`,
+      { expectedVersion: 1, reason: 'Prueba' },
+    ).expect(409);
+    expect(archive.body.error.code).toBe('CRM_CUSTOMER_HAS_OPEN_WORK');
+    await send(
+      'manager',
+      'post',
+      `/api/v1/crm/follow-ups/${String(followUp.body.data.id)}/complete`,
+      { expectedVersion: 1, outcomeNote: 'Hecho' },
+    ).expect(201);
+  });
 });

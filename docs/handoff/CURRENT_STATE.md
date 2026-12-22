@@ -426,6 +426,14 @@ toca. No hubo commit, push, migración en un entorno persistente, bootstrap,
 siembra ni despliegue. El manifiesto pasa de 31 a 33 permisos y staging sigue
 con 31 hasta su propio gate.
 
+CRM-0/CRM-1 se publicaron después en el PR borrador
+[#34](https://github.com/DylanRizo/sgi-comarca/pull/34) con CI verde. CRM-2
+(embudo Kanban, interacciones y seguimientos) vive en la rama apilada
+`claude/crm-pipeline`, sin commit: migración aditiva
+`20261218120000_crm_pipeline` (cinco tablas, cinco funciones y diez triggers),
+sin permisos nuevos, montos solo con `finances.read`, archivado bloqueado con
+trabajo abierto y comando de etapas con dry-run. Nada se aplicó en staging.
+
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 
 A full `pnpm test:integration` run once failed
