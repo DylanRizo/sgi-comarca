@@ -58,8 +58,9 @@ mutación.
    requiere autorización, porque reemplaza sus datos por los de la principal. Hasta
    entonces no apuntar ninguna conexión a ella: le faltan los movimientos recientes y
    el CRM.
-6. Corregir el 500 de `LoginService` cuando un ingreso coincide con la revocación de
-   la credencial. Hace fallar de forma intermitente una prueba de integración.
+6. Revisar y desplegar la corrección del cambio de contraseña
+   ([#49](https://github.com/DylanRizo/sgi-comarca/pull/49)). La del ingreso (#47) ya
+   está en staging.
 7. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
    no en el repositorio.
 8. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.

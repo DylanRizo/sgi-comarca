@@ -79,11 +79,14 @@ El CI de #42 falló una vez por una prueba previa al CRM: la carrera entre ingre
 revocación esperaba 201, pero un ingreso correcto responde 200. Se corrigió la
 expectativa sin cambiar el producto.
 
-La misma prueba volvió a fallar después en #45, con un 500. Ahí el defecto es del
-producto y también es anterior al CRM: `LoginService` no maneja el conflicto de su
-transacción serializable cuando la credencial se revoca en el mismo instante. No
-queda ninguna sesión abierta, pero la respuesta debería ser 401. Está pendiente de
-corregir en autenticación; la prueba no se relajó.
+La misma prueba volvió a fallar después en #45, con un 500. Ahí el defecto era del
+producto y también anterior al CRM: `LoginService` no manejaba el conflicto de su
+transacción serializable cuando otra operación cambiaba al mismo usuario. No quedaba
+ninguna sesión abierta. Se corrigió en
+[#47](https://github.com/DylanRizo/sgi-comarca/pull/47) y se desplegó ese mismo día
+con la promoción [#48](https://github.com/DylanRizo/sgi-comarca/pull/48), API y web en
+`275f970`. La prueba no se relajó. El mismo defecto en el cambio de contraseña se
+corrige en [#49](https://github.com/DylanRizo/sgi-comarca/pull/49).
 
 ## Despliegue y verificación
 
