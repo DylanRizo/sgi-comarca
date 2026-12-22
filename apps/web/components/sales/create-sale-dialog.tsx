@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  CrmCustomerRef,
   ProductInventoryView,
   SaleCreationStatus,
   SaleView,
@@ -8,7 +9,9 @@ import type {
 } from '@sgi/contracts';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
+import { CrmCustomerPicker } from '@/components/crm/crm-customer-picker';
 import { ApiHttpError } from '@/lib/http/api-client';
+import { crmSalesApi } from '@/lib/http/crm-api';
 import { inventoryApi } from '@/lib/http/inventory-api';
 import { salesApi } from '@/lib/http/sales-api';
 import { formatMoney, formatQuantity } from '@/lib/inventory/presentation';
@@ -34,6 +37,9 @@ function createSaleError(error: unknown): string {
     }
     if (error.code === 'SALE_PRICE_MISSING') {
       return 'Un producto no tiene precio de referencia. Escribe un precio en esa línea.';
+    }
+    if (error.code === 'SALE_CUSTOMER_LINK_INVALID') {
+      return 'La ficha elegida ya no se puede vincular (por ejemplo, se archivó). Quítala o elige otra.';
     }
     if (error.code === 'IDEMPOTENCY_KEY_REUSED') {
       return 'La venta cambió durante el envío. Cierra el formulario y vuelve a iniciarla.';
@@ -92,6 +98,24 @@ export function CreateSaleDialog({
   const [status, setStatus] = useState<SaleCreationStatus>('IN_TRANSIT');
   const [submitting, setSubmitting] = useState(false);
   const [warehouses, setWarehouses] = useState<readonly WarehouseSummary[]>([]);
+  // ADR-027 CRM-3: only for people who may link, once links are activated.
+  const permissions =
+    authState.kind === 'authenticated' ? authState.session.permissions : [];
+  const mayLinkCustomer =
+    permissions.includes('crm.read') && permissions.includes('crm.sales.link');
+  const [crmLinksActive, setCrmLinksActive] = useState(false);
+  const [customer, setCustomer] = useState<CrmCustomerRef | null>(null);
+
+  useEffect(() => {
+    if (!mayLinkCustomer) return;
+    const controller = new AbortController();
+    crmSalesApi
+      .settings(controller.signal)
+      .then((settings) => setCrmLinksActive(settings.active))
+      // Without the setting the sale is still recorded, just without a link.
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [mayLinkCustomer]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -165,7 +189,9 @@ export function CreateSaleDialog({
     setSubmitting(true);
     try {
       const sale = await salesApi.create(
-        preview.request,
+        customer
+          ? { ...preview.request, crmCustomerId: customer.id }
+          : preview.request,
         await getCsrfToken(),
         idempotencyKeyRef.current,
       );
@@ -257,6 +283,21 @@ export function CreateSaleDialog({
                 />
               </label>
             </div>
+
+            {mayLinkCustomer && crmLinksActive ? (
+              <fieldset className="sale-lines">
+                <legend>Cliente (opcional)</legend>
+                <CrmCustomerPicker
+                  onSelect={(selected) =>
+                    changeIntent(() => setCustomer(selected))
+                  }
+                  selected={customer}
+                />
+                <small className="field-help">
+                  La venta queda vinculada a esa ficha del CRM al registrarse.
+                </small>
+              </fieldset>
+            ) : null}
 
             {/*
               Logistics is separated from the cart on purpose: product, amount

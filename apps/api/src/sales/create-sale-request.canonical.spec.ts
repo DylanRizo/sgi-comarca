@@ -155,6 +155,43 @@ describe('canonicalCreateSaleRequest', () => {
     ).toThrow(SaleError);
   });
 
+  it('keeps the pre-CRM hash when no CRM customer is sent', () => {
+    // Pinned from the canonical form before ADR-027 CRM-3: existing
+    // idempotency keys must replay unchanged.
+    expect(createSaleRequestHash(request())).toBe(
+      '544527a1019000c4949b534d08be4507e3c835b79b86948bcc730895c322def9',
+    );
+    expect(
+      JSON.parse(canonicalCreateSaleRequest(request())),
+    ).not.toHaveProperty('crmCustomerId');
+  });
+
+  it('binds a CRM customer and opportunity into the intent when sent', () => {
+    const customerId = '00000000-0000-4000-8000-0000000000aa';
+    const opportunityId = '00000000-0000-4000-8000-0000000000bb';
+    const withCustomer = JSON.parse(
+      canonicalCreateSaleRequest(
+        request({ crmCustomerId: customerId.toUpperCase() }),
+      ),
+    );
+    expect(withCustomer.crmCustomerId).toBe(customerId);
+    expect(withCustomer.crmOpportunityId).toBeNull();
+    const base = createSaleRequestHash(request());
+    const customer = createSaleRequestHash(
+      request({ crmCustomerId: customerId }),
+    );
+    const opportunity = createSaleRequestHash(
+      request({ crmCustomerId: customerId, crmOpportunityId: opportunityId }),
+    );
+    expect(new Set([base, customer, opportunity]).size).toBe(3);
+    expect(() =>
+      canonicalCreateSaleRequest(request({ crmOpportunityId: opportunityId })),
+    ).toThrow(SaleError);
+    expect(() =>
+      canonicalCreateSaleRequest(request({ crmCustomerId: 'cliente' })),
+    ).toThrow(SaleError);
+  });
+
   it('produces a lowercase 64-char sha-256', () => {
     expect(createSaleRequestHash(request())).toMatch(/^[0-9a-f]{64}$/u);
   });

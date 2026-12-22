@@ -279,16 +279,21 @@ export class CrmCustomerCommandService {
           throw new CrmError('CRM_STALE_UPDATE');
         }
         // Open commercial work would be orphaned on an archived record; it is
-        // closed or cancelled first (ADR-027 CRM-2).
-        const [openOpportunities, pendingFollowUps] = await Promise.all([
-          transaction.crmOpportunity.count({
-            where: { customerId: id, status: 'OPEN' },
-          }),
-          transaction.crmFollowUp.count({
-            where: { customerId: id, status: 'PENDING' },
-          }),
-        ]);
-        if (openOpportunities + pendingFollowUps > 0) {
+        // closed or cancelled first (ADR-027 CRM-2, and CRM-3 for interests
+        // and waitlist places).
+        const [openOpportunities, pendingFollowUps, openInterests] =
+          await Promise.all([
+            transaction.crmOpportunity.count({
+              where: { customerId: id, status: 'OPEN' },
+            }),
+            transaction.crmFollowUp.count({
+              where: { customerId: id, status: 'PENDING' },
+            }),
+            transaction.crmProductInterest.count({
+              where: { customerId: id, status: { in: ['ACTIVE', 'NOTIFIED'] } },
+            }),
+          ]);
+        if (openOpportunities + pendingFollowUps + openInterests > 0) {
           throw new CrmError('CRM_CUSTOMER_HAS_OPEN_WORK');
         }
         const updated = await transaction.crmCustomer.update({

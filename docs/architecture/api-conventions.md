@@ -12,9 +12,9 @@
   `GET /crm/assignable-users` (`crm.manage`, solo id y nombre).
 - `POST /crm/customers`, `PATCH /crm/customers/:id` (con `expectedVersion`),
   `POST /crm/customers/:id/archive` (con motivo) y `/restore` (`crm.manage`).
-- `relationship` se deriva de ventas vinculadas; antes de CRM-3 toda ficha es
-  `PROSPECT`. Los contactos guardados no cambian de valor: se retiran y se
-  agregan nuevos.
+- `relationship` se deriva de ventas vinculadas (CRM-3): `CUSTOMER` con un
+  vínculo activo a una venta no anulada; si no, `PROSPECT`. Los contactos
+  guardados no cambian de valor: se retiran y se agregan nuevos.
 - Errores: `CRM_POSSIBLE_DUPLICATE` (409, `details` con número, nombre, estado
   y tipos de contacto coincidentes; se confirma con `acknowledgeDuplicates`),
   `CRM_STALE_UPDATE` (409), `CRM_CUSTOMER_ARCHIVED` (409),
@@ -44,13 +44,39 @@
   hoy y próximos 7 días de quien consulta, por día de `America/Managua`),
   `POST /crm/follow-ups`, `PATCH /crm/follow-ups/:id` y
   `POST …/:id/complete` o `…/cancel` (definitivos).
-- Archivar una ficha con oportunidades abiertas o seguimientos pendientes
-  responde 409 `CRM_CUSTOMER_HAS_OPEN_WORK`.
+- Archivar una ficha con oportunidades abiertas, seguimientos pendientes o
+  (desde CRM-3) productos anotados abiertos responde 409
+  `CRM_CUSTOMER_HAS_OPEN_WORK`.
 - Errores nuevos: `CRM_OPPORTUNITY_NOT_FOUND` y `CRM_FOLLOW_UP_NOT_FOUND` (404),
   `CRM_OPPORTUNITY_CLOSED` y `CRM_FOLLOW_UP_CLOSED` (409), `CRM_STAGE_INVALID` y
   `CRM_INTERACTION_NOT_FOUND` (422), `CRM_MONEY_PERMISSION_DENIED` (403).
 - La auditoría guarda tipo, sentido, identificadores y códigos de etapa; nunca
   el resumen de una interacción ni montos.
+
+## CRM nativo — vínculo con ventas, intereses y lista de espera (ADR-027, CRM-3)
+
+- `POST /sales` acepta `crmCustomerId` y, solo junto a él, `crmOpportunityId`.
+  Exige además `crm.sales.link`; el vínculo se escribe en la misma transacción
+  y cualquier rechazo del CRM anula la venta con 422
+  `SALE_CUSTOMER_LINK_INVALID`. Sin esos campos, la forma canónica y el hash de
+  idempotencia no cambian.
+- `GET /crm/sale-links/settings` (`crm.read`): `{ active, saleLinkFrom }`.
+- `GET /crm/sales/:id/link` (`crm.read` + `sales.read`), `POST
+  /crm/sales/:id/link` (nota obligatoria) y `POST …/link/revoke` (motivo
+  obligatorio) (`crm.sales.link` + `sales.read`). Solo ventas operativas,
+  posteriores a la activación y no anuladas.
+- `GET /crm/customers/:id/sales` (`crm.read` + `sales.read`): compras y resumen;
+  `total` y `totalAmount` son `null` sin `finances.read`.
+- Intereses: `GET /crm/interests` (`customerId`, `productId`, `kind`, `status`,
+  `open`), `POST /crm/interests` y `POST /crm/interests/:id/notify`,
+  `…/fulfill`, `…/cancel` (`crm.manage`, con `expectedVersion`).
+  `GET /crm/waitlist` (`crm.read`) y `GET /crm/products?q=` (`crm.manage`, solo
+  id, código y nombre de productos activos). `availableQuantity` es `null` sin
+  `inventory.read`; nada reserva inventario.
+- Errores nuevos: `CRM_SALE_LINKS_NOT_ACTIVE`, `CRM_SALE_ALREADY_LINKED`,
+  `CRM_INTEREST_CLOSED` y `CRM_INTEREST_DUPLICATE` (409); `CRM_SALE_NOT_FOUND`,
+  `CRM_SALE_LINK_NOT_FOUND` y `CRM_INTEREST_NOT_FOUND` (404);
+  `CRM_SALE_NOT_LINKABLE` y `CRM_PRODUCT_NOT_FOUND` (422).
 
 ## Especificaciones técnicas, medidas, materiales y fotos en catálogo (ADR-023)
 

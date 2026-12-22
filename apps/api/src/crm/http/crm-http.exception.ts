@@ -35,7 +35,7 @@ const statuses: Record<CrmPublicErrorCode, [HttpStatus, string]> = {
   CRM_CUSTOMER_NOT_FOUND: [HttpStatus.NOT_FOUND, 'La ficha no existe.'],
   CRM_CUSTOMER_HAS_OPEN_WORK: [
     HttpStatus.CONFLICT,
-    'La ficha tiene oportunidades abiertas o seguimientos pendientes.',
+    'La ficha tiene oportunidades abiertas, seguimientos pendientes o productos anotados.',
   ],
   CRM_FOLLOW_UP_CLOSED: [
     HttpStatus.CONFLICT,
@@ -87,9 +87,36 @@ const statuses: Record<CrmPublicErrorCode, [HttpStatus, string]> = {
     'El responsable, el canal o el contacto seleccionado no es válido.',
   ],
   CRM_REQUEST_INVALID: [HttpStatus.BAD_REQUEST, 'La solicitud no es válida.'],
+  CRM_SALE_LINKS_NOT_ACTIVE: [
+    HttpStatus.CONFLICT,
+    'El vínculo entre el CRM y las ventas todavía no está activado.',
+  ],
+  CRM_SALE_NOT_FOUND: [HttpStatus.NOT_FOUND, 'La venta no existe.'],
+  CRM_SALE_NOT_LINKABLE: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'Solo se vinculan ventas nuevas, registradas en el sistema después de activar el CRM y no anuladas.',
+  ],
+  CRM_SALE_ALREADY_LINKED: [
+    HttpStatus.CONFLICT,
+    'La venta ya está vinculada a un cliente.',
+  ],
+  CRM_SALE_LINK_NOT_FOUND: [
+    HttpStatus.NOT_FOUND,
+    'La venta no tiene un vínculo activo.',
+  ],
+  CRM_PRODUCT_NOT_FOUND: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'El producto no existe o está inactivo.',
+  ],
+  CRM_INTEREST_NOT_FOUND: [HttpStatus.NOT_FOUND, 'El interés no existe.'],
+  CRM_INTEREST_CLOSED: [HttpStatus.CONFLICT, 'El interés ya está cerrado.'],
+  CRM_INTEREST_DUPLICATE: [
+    HttpStatus.CONFLICT,
+    'El cliente ya tiene ese producto anotado y abierto.',
+  ],
   CRM_STALE_UPDATE: [
     HttpStatus.CONFLICT,
-    'La ficha cambió desde que la abriste. Recargala y volvé a intentar.',
+    'El registro cambió desde que lo abriste. Recargalo y volvé a intentar.',
   ],
 };
 

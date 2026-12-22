@@ -175,6 +175,12 @@ export const bootstrapPermissions = [
     description:
       'Crear, editar, archivar y restaurar fichas de clientes y prospectos del CRM.',
   },
+  // ADR-027 CRM-3. Also declared without grants.
+  {
+    code: 'crm.sales.link',
+    description:
+      'Vincular ventas nuevas a un cliente del CRM y revocar esos vínculos; activar el vínculo.',
+  },
 ] as const;
 
 export const bootstrapUsers = [

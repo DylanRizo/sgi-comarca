@@ -100,6 +100,13 @@ describe.sequential('ADR-027 CRM HTTP boundary', () => {
     await person('manager', ['crm.read', 'crm.manage']);
     await person('reader', ['crm.read']);
     await person('outsider', ['sales.read']);
+    await person('seller', [
+      'crm.read',
+      'crm.manage',
+      'crm.sales.link',
+      'sales.create',
+      'sales.read',
+    ]);
   }, 120_000);
 
   afterAll(async () => {
@@ -307,5 +314,114 @@ describe.sequential('ADR-027 CRM HTTP boundary', () => {
       `/api/v1/crm/follow-ups/${String(followUp.body.data.id)}/complete`,
       { expectedVersion: 1, outcomeNote: 'Hecho' },
     ).expect(201);
+  });
+
+  it('exposes CRM-3 sale links, interests and waitlist behind the same guards', async () => {
+    const settings = await read(
+      'reader',
+      '/api/v1/crm/sale-links/settings',
+    ).expect(200);
+    expect(settings.body.data).toEqual({ active: false, saleLinkFrom: null });
+    await read('outsider', '/api/v1/crm/sale-links/settings').expect(403);
+
+    const saleId = randomUUID();
+    // Showing a sale's link also needs sales.read, checked by the service.
+    const hidden = await read(
+      'reader',
+      `/api/v1/crm/sales/${saleId}/link`,
+    ).expect(403);
+    expect(hidden.body.error.code).toBe('CRM_PERMISSION_DENIED');
+    const missing = await read(
+      'seller',
+      `/api/v1/crm/sales/${saleId}/link`,
+    ).expect(404);
+    expect(missing.body.error.code).toBe('CRM_SALE_NOT_FOUND');
+
+    const created = await send('manager', 'post', '/api/v1/crm/customers', {
+      displayName: 'Cliente HTTP Ventas',
+      kind: 'PERSON',
+    }).expect(201);
+    const customerId = String(created.body.data.id);
+    const linkBody = { customerId, note: 'Vinculo manual' };
+    const forbidden = await send(
+      'manager',
+      'post',
+      `/api/v1/crm/sales/${saleId}/link`,
+      linkBody,
+    ).expect(403);
+    expect(forbidden.body.error.code).toBe('ACCESS_DENIED');
+    const inactive = await send(
+      'seller',
+      'post',
+      `/api/v1/crm/sales/${saleId}/link`,
+      linkBody,
+    ).expect(409);
+    expect(inactive.body.error.code).toBe('CRM_SALE_LINKS_NOT_ACTIVE');
+    await send('seller', 'post', `/api/v1/crm/sales/${saleId}/link`, {
+      ...linkBody,
+      linkedVia: 'SALE_CREATION',
+    }).expect(400);
+
+    // Naming a customer on a sale before activation rejects the whole sale.
+    const sale = await send('seller', 'post', '/api/v1/sales', {
+      businessDate: '2027-01-05',
+      crmCustomerId: customerId,
+      items: [
+        { productId: randomUUID(), quantity: '1', warehouseId: randomUUID() },
+      ],
+      status: 'COMPLETED',
+    }).expect(422);
+    expect(sale.body.error.code).toBe('SALE_CUSTOMER_LINK_INVALID');
+    await send('seller', 'post', '/api/v1/sales', {
+      businessDate: '2027-01-05',
+      crmCustomerId: 'cliente',
+      items: [
+        { productId: randomUUID(), quantity: '1', warehouseId: randomUUID() },
+      ],
+      status: 'COMPLETED',
+    }).expect(400);
+
+    const purchases = await read(
+      'reader',
+      `/api/v1/crm/customers/${customerId}/sales`,
+    ).expect(403);
+    expect(purchases.body.error.code).toBe('CRM_PERMISSION_DENIED');
+    const empty = await read(
+      'seller',
+      `/api/v1/crm/customers/${customerId}/sales`,
+    ).expect(200);
+    expect(empty.body.data).toMatchObject({
+      amountsVisible: false,
+      summary: { purchaseCount: 0, totalAmount: null },
+    });
+
+    const waitlist = await read('reader', '/api/v1/crm/waitlist').expect(200);
+    expect(waitlist.body.data).toEqual({
+      groups: [],
+      inventoryVisible: false,
+      truncated: false,
+    });
+    await read('reader', '/api/v1/crm/interests?open=true').expect(200);
+    await read('reader', '/api/v1/crm/interests?kind=OTRO').expect(400);
+    await read('reader', '/api/v1/crm/products?q=silla').expect(403);
+    await read('manager', '/api/v1/crm/products?q=silla').expect(200);
+    await send('reader', 'post', '/api/v1/crm/interests', {
+      customerId,
+      kind: 'WAITLIST',
+      productId: randomUUID(),
+    }).expect(403);
+    await send('manager', 'post', '/api/v1/crm/interests', {
+      customerId,
+      kind: 'WAITLIST',
+      productId: randomUUID(),
+      status: 'FULFILLED',
+    }).expect(400);
+    const unknownProduct = await send(
+      'manager',
+      'post',
+      '/api/v1/crm/interests',
+      { customerId, kind: 'WAITLIST', productId: randomUUID() },
+    ).expect(422);
+    expect(unknownProduct.body.error.code).toBe('CRM_PRODUCT_NOT_FOUND');
   });
 });

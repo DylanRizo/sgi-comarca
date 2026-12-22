@@ -166,8 +166,15 @@ después del gate de staging que lo autorice; no son permisos reservados al
 administrador. `GET /api/v1/crm/assignable-users` exige `crm.manage`. Los
 servicios de aplicación revalidan usuario activo y permiso efectivo en cada
 lectura y comando, también cuando los invoca un llamador distinto de HTTP
-(MCP), y un `DENY` activo prevalece. CRM-3 añadirá `crm.sales.link`.
+(MCP), y un `DENY` activo prevalece.
 
 CRM-2 (embudo, interacciones y seguimientos) no añade permisos: `crm.read`
 consulta y `crm.manage` registra. Los montos estimados y los totales por etapa
 exigen además `finances.read`, tanto para verlos como para registrarlos.
+
+CRM-3 declara `crm.sales.link`, también **sin grants**: vincular una venta a
+una ficha al registrarla (junto con `sales.create`) o después, revocar un
+vínculo (ambos con `sales.read`) y ejecutar el comando de activación. Ver
+ventas desde el CRM exige `crm.read` y `sales.read`; sus importes, además
+`finances.read`; la disponibilidad en la lista de espera, `inventory.read`.
+Anotar intereses es `crm.manage`.

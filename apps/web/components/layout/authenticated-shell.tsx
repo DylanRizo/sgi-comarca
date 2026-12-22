@@ -13,6 +13,7 @@ import {
   KeyRound,
   Columns3,
   Layers3,
+  ListOrdered,
   Menu,
   Package,
   Settings,
@@ -97,6 +98,12 @@ const commercialNavigation = [
     href: '/crm/follow-ups',
     icon: CalendarClock,
     label: 'Seguimientos',
+    permission: 'crm.read',
+  },
+  {
+    href: '/crm/waitlist',
+    icon: ListOrdered,
+    label: 'Lista de espera',
     permission: 'crm.read',
   },
 ] as const;

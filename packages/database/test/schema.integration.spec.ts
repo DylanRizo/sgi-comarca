@@ -25,6 +25,9 @@ const applicationTables = [
   'crm_opportunities',
   'crm_opportunity_stage_changes',
   'crm_pipeline_stages',
+  'crm_product_interests',
+  'crm_sale_links',
+  'crm_settings',
   'daily_closing_reopenings',
   'daily_closings',
   'financial_categories',
@@ -162,7 +165,7 @@ describe('current PostgreSQL operational structure', () => {
     await pool.end();
   });
 
-  it('has exactly 62 application tables and only the Prisma technical table', async () => {
+  it('has exactly 65 application tables and only the Prisma technical table', async () => {
     const result = await pool.query<{ tablename: string }>(
       [
         'SELECT tablename',
@@ -178,7 +181,7 @@ describe('current PostgreSQL operational structure', () => {
     );
 
     expect(actualApplicationTables).toEqual(applicationTables);
-    expect(actualApplicationTables).toHaveLength(62);
+    expect(actualApplicationTables).toHaveLength(65);
     expect(technicalTables).toEqual(['_prisma_migrations']);
   });
 
@@ -226,14 +229,14 @@ describe('current PostgreSQL operational structure', () => {
     });
   });
 
-  it('has the approved functions and exactly 73 non-internal triggers', async () => {
+  it('has the approved functions and exactly 79 non-internal triggers', async () => {
     const functions = await pool.query<{ proname: string }>(
       [
         'SELECT p.proname',
         'FROM pg_catalog.pg_proc p',
         'JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace',
         "WHERE n.nspname = 'public'",
-        "AND p.proname IN ('check_crm_interaction_insert', 'check_crm_stage_change_insert', 'check_inventory_count_line_adjustment', 'check_inventory_count_line_revision', 'check_inventory_count_session_approval', 'check_operational_sale_item_ledger', 'check_stock_receipt_has_items', 'check_stock_receipt_item', 'enforce_duplicate_sale_correction', 'enforce_inventory_transfer_has_items', 'enforce_inventory_transfer_item_ledger', 'enforce_operational_sale_documents', 'enforce_operational_sale_has_items', 'enforce_operational_sale_item_ledger', 'enforce_sale_payment_parts', 'enforce_session_lifecycle', 'guard_crm_contact_point_write', 'guard_crm_customer_write', 'guard_crm_follow_up_write', 'guard_crm_opportunity_write', 'guard_crm_pipeline_stage_write', 'guard_daily_closing_write', 'guard_financial_entry_write', 'guard_inventory_count_line_update', 'guard_inventory_count_line_write', 'guard_inventory_count_session_write', 'guard_reassigned_sale_payment', 'guard_sale_action_insert', 'guard_sale_item_insert', 'guard_sale_payment_insert', 'guard_sale_payment_part_insert', 'guard_sale_write', 'prevent_immutable_row_change')",
+        "AND p.proname IN ('check_crm_interaction_insert', 'check_crm_sale_link_insert', 'check_crm_stage_change_insert', 'check_inventory_count_line_adjustment', 'check_inventory_count_line_revision', 'check_inventory_count_session_approval', 'check_operational_sale_item_ledger', 'check_stock_receipt_has_items', 'check_stock_receipt_item', 'enforce_duplicate_sale_correction', 'enforce_inventory_transfer_has_items', 'enforce_inventory_transfer_item_ledger', 'enforce_operational_sale_documents', 'enforce_operational_sale_has_items', 'enforce_operational_sale_item_ledger', 'enforce_sale_payment_parts', 'enforce_session_lifecycle', 'guard_crm_contact_point_write', 'guard_crm_customer_write', 'guard_crm_follow_up_write', 'guard_crm_opportunity_write', 'guard_crm_pipeline_stage_write', 'guard_crm_product_interest_write', 'guard_crm_sale_link_write', 'guard_daily_closing_write', 'guard_financial_entry_write', 'guard_inventory_count_line_update', 'guard_inventory_count_line_write', 'guard_inventory_count_session_write', 'guard_reassigned_sale_payment', 'guard_sale_action_insert', 'guard_sale_item_insert', 'guard_sale_payment_insert', 'guard_sale_payment_part_insert', 'guard_sale_write', 'prevent_immutable_row_change')",
         'ORDER BY p.proname',
       ].join(' '),
     );
@@ -253,6 +256,7 @@ describe('current PostgreSQL operational structure', () => {
 
     expect(functions.rows).toEqual([
       { proname: 'check_crm_interaction_insert' },
+      { proname: 'check_crm_sale_link_insert' },
       { proname: 'check_crm_stage_change_insert' },
       { proname: 'check_inventory_count_line_adjustment' },
       { proname: 'check_inventory_count_line_revision' },
@@ -273,6 +277,8 @@ describe('current PostgreSQL operational structure', () => {
       { proname: 'guard_crm_follow_up_write' },
       { proname: 'guard_crm_opportunity_write' },
       { proname: 'guard_crm_pipeline_stage_write' },
+      { proname: 'guard_crm_product_interest_write' },
+      { proname: 'guard_crm_sale_link_write' },
       { proname: 'guard_daily_closing_write' },
       { proname: 'guard_financial_entry_write' },
       { proname: 'guard_inventory_count_line_update' },
@@ -349,6 +355,27 @@ describe('current PostgreSQL operational structure', () => {
         table_name: 'crm_pipeline_stages',
         trigger_name: 'crm_pipeline_stages_write_guard',
       },
+      {
+        table_name: 'crm_product_interests',
+        trigger_name: 'crm_product_interests_immutable_delete',
+      },
+      {
+        table_name: 'crm_product_interests',
+        trigger_name: 'crm_product_interests_write_guard',
+      },
+      {
+        table_name: 'crm_sale_links',
+        trigger_name: 'crm_sale_links_immutable_delete',
+      },
+      {
+        table_name: 'crm_sale_links',
+        trigger_name: 'crm_sale_links_insert_guard',
+      },
+      {
+        table_name: 'crm_sale_links',
+        trigger_name: 'crm_sale_links_write_guard',
+      },
+      { table_name: 'crm_settings', trigger_name: 'crm_settings_immutable' },
       {
         table_name: 'daily_closing_reopenings',
         trigger_name: 'daily_closing_reopenings_immutable',

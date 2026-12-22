@@ -137,7 +137,23 @@ export function canonicalCreateSaleRequest(input: CreateSaleRequest): string {
     status: input.status,
   };
 
-  return JSON.stringify(canonical);
+  // ADR-027 CRM-3. The customer is part of the intent, but only when sent:
+  // a request without it must keep the exact canonical form (and hash) it
+  // had before CRM-3, so existing idempotency keys replay unchanged.
+  const crmCustomerId = input.crmCustomerId ?? undefined;
+  const crmOpportunityId = input.crmOpportunityId ?? undefined;
+  if (crmCustomerId === undefined) {
+    if (crmOpportunityId !== undefined) {
+      throw new SaleError('SALES_REQUEST_INVALID');
+    }
+    return JSON.stringify(canonical);
+  }
+  return JSON.stringify({
+    ...canonical,
+    crmCustomerId: canonicalUuid(crmCustomerId),
+    crmOpportunityId:
+      crmOpportunityId === undefined ? null : canonicalUuid(crmOpportunityId),
+  });
 }
 
 /** Lowercase SHA-256 of the canonical creation request (idempotency §9). */

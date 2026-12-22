@@ -116,6 +116,12 @@ export function mapSaleError(error: unknown): never {
           'SALE_PRICE_MISSING',
           'No usable unit price is available.',
         );
+      case 'SALE_CUSTOMER_LINK_INVALID':
+        throw publicError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'SALE_CUSTOMER_LINK_INVALID',
+          'The CRM customer or opportunity cannot be linked to this sale.',
+        );
       case 'SALE_REFERENCE_VALUE_INVALID':
         throw publicError(
           HttpStatus.UNPROCESSABLE_ENTITY,
