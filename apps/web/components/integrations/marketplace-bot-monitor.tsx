@@ -39,6 +39,7 @@ import {
   formatBotLocalTime,
   queueStatusLabels,
 } from '@/lib/integrations/marketplace-bot-schedule';
+import { startVisiblePolling } from '@/lib/integrations/visible-polling';
 import { useAuth } from '@/providers/auth-provider';
 
 import {
@@ -160,6 +161,8 @@ function formatListingStatus(status: string): string {
   return status;
 }
 
+const REFRESH_INTERVAL_MS = 60_000;
+
 export function MarketplaceBotMonitor() {
   const { getCsrfToken, state } = useAuth();
   const allowed =
@@ -172,6 +175,7 @@ export function MarketplaceBotMonitor() {
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [notice, setNotice] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const sending = useRef(false);
@@ -193,6 +197,7 @@ export function MarketplaceBotMonitor() {
       .then((next) => {
         if (controller.signal.aborted) return;
         setError('');
+        setSessionExpired(false);
         setData(next);
         setSelectedInstanceId((current) => {
           if (current && next.instances.some((item) => item.id === current)) {
@@ -201,22 +206,27 @@ export function MarketplaceBotMonitor() {
           return next.instances[0]?.id ?? '';
         });
       })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setError('No pudimos consultar el estado del Bot de Marketplace.');
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return;
+        if (failure instanceof ApiHttpError && failure.status === 401) {
+          setSessionExpired(true);
+          setError('Tu sesión venció. Inicia sesión de nuevo para continuar.');
+          return;
         }
+        setError('No pudimos consultar el estado del Bot de Marketplace.');
       });
 
     return () => controller.abort();
   }, [allowed, reload]);
 
   useEffect(() => {
-    if (!allowed) return;
-    const interval = window.setInterval(() => {
-      setReload((value) => value + 1);
-    }, 20_000);
-    return () => window.clearInterval(interval);
-  }, [allowed]);
+    if (!allowed || sessionExpired) return;
+    return startVisiblePolling(
+      document,
+      () => setReload((value) => value + 1),
+      REFRESH_INTERVAL_MS,
+    );
+  }, [allowed, sessionExpired]);
 
   async function sendCommand(
     instance: MarketplaceBotInstanceView,
@@ -1557,7 +1567,7 @@ function InstanceMonitorBody({
                         <span className="bot-card-meta">
                           {cmd.resultDetail ??
                             (cmd.status === 'PENDING'
-                              ? 'Se ejecutará en el próximo pulso del bot'
+                              ? 'Se ejecutará en el próximo pulso del bot (hasta 10 min en horario, 1 h fuera)'
                               : cmd.status === 'DISPATCHED'
                                 ? 'Entregado al bot · esperando confirmación'
                                 : '—')}{' '}

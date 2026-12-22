@@ -26,8 +26,10 @@ import {
   sanitizeMarketplaceBotSnapshot,
 } from './marketplace-bot-snapshot.js';
 
-const ONLINE_THRESHOLD_MS = 3 * 60 * 1000;
-const DELAYED_THRESHOLD_MS = 15 * 60 * 1000;
+// The bot reports every 10 minutes during its schedule and hourly outside it,
+// with a few one-minute retries while the free Render instance wakes up.
+const ONLINE_THRESHOLD_MS = 15 * 60 * 1000;
+const DELAYED_THRESHOLD_MS = 75 * 60 * 1000;
 const COMMAND_EXPIRY_MS = 2 * 60 * 60 * 1000;
 const MAX_PENDING_PER_SYNC = 25;
 const MAX_RECENT_COMMANDS = 25;
@@ -37,7 +39,7 @@ const recentCommands = {
   take: MAX_RECENT_COMMANDS,
 } satisfies Prisma.MarketplaceBotCommandFindManyArgs;
 
-function computeConnection(
+export function computeConnection(
   lastHeartbeatAt: Date,
   now: Date,
 ): MarketplaceBotConnection {

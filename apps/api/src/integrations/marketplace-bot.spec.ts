@@ -8,11 +8,31 @@ import { GlobalExceptionFilter } from '../common/global-exception.filter.js';
 import { MarketplaceBotSyncDto } from './dto/marketplace-bot.dto.js';
 import { IntegrationKeyError } from './integration-key.errors.js';
 import { MarketplaceBotController } from './marketplace-bot.controller.js';
+import { computeConnection } from './marketplace-bot.service.js';
 import {
   parseMarketplaceBotCommandPayload,
   sanitizeMarketplaceBotSnapshot,
 } from './marketplace-bot-snapshot.js';
 import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.js';
+
+describe('MarketplaceBot connection state', () => {
+  const now = new Date('2026-12-21T18:00:00.000Z');
+  const minutesAgo = (minutes: number) =>
+    new Date(now.getTime() - minutes * 60_000);
+
+  it('tolerates the 10-minute pulse during the schedule', () => {
+    expect(computeConnection(minutesAgo(11), now)).toBe('ONLINE');
+  });
+
+  it('reports the hourly off-hours pulse as delayed, not offline', () => {
+    expect(computeConnection(minutesAgo(16), now)).toBe('DELAYED');
+    expect(computeConnection(minutesAgo(64), now)).toBe('DELAYED');
+  });
+
+  it('reports a bot that missed its hourly pulse as offline', () => {
+    expect(computeConnection(minutesAgo(76), now)).toBe('OFFLINE');
+  });
+});
 
 describe('MarketplaceBot snapshot sanitization and command validation', () => {
   it('bounds and cleans untrusted snapshot fields from the bot', () => {
