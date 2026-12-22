@@ -27,7 +27,7 @@ SGI La Comarca es el sistema operacional en migración para productos, inventari
 - GitHub (repositorio público): código, documentación, CI y mapeos aprobados sin datos privados ni credenciales.
 - Render + Neon: staging piloto vigente; Railway: producción prevista.
 - Alexa y bot de Marketplace: integraciones externas de solo lectura, apagadas por defecto y habilitadas mediante banderas de entorno.
-- No se integran CRM externos, WhatsApp, Meta Ads, catálogo público ni servicios offline en V1; las únicas integraciones externas aprobadas son Alexa y el catálogo de solo lectura para Marketplace. [ADR-027](../decisions/ADR-027-crm-native.md) propone un CRM nativo dentro del SGI, sin servicios externos; WhatsApp sigue fuera de alcance hasta su propio ADR.
+- No se integran CRM externos, WhatsApp, Meta Ads, catálogo público ni servicios offline en V1; las únicas integraciones externas aprobadas son Alexa y el catálogo de solo lectura para Marketplace. [ADR-027](../decisions/ADR-027-crm-native.md) aprueba un CRM nativo dentro del SGI, sin servicios externos; WhatsApp sigue fuera de alcance hasta su propio ADR.
 
 ```mermaid
 flowchart LR

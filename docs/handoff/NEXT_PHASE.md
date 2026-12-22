@@ -44,8 +44,10 @@ Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
 ## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-4
 
-1. Revisar y aprobar o ajustar ADR-027 y sus decisiones pendientes.
-2. Autorizar, si procede, commits por fase y PR de `claude/crm-foundation`.
+1. ADR-027 está aprobado para CRM-1 a CRM-4 (2026-12-22). Resolver sus decisiones
+   pendientes, en especial la política de datos personales (5).
+2. La fusión y el despliegue en staging están autorizados; el vínculo con ventas
+   sigue apagado.
 3. Coordinar con el MCP (ADR-026) el orden de fusión, los conteos exactos de
    permisos/tablas/triggers y las acciones CRM permitidas a un agente.
 4. Gates de staging separados: respaldo verificado, migraciones, bootstrap

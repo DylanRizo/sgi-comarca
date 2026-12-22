@@ -73,7 +73,8 @@ administrar acceso financiero.
 ## 7. Fuera de alcance de V1
 
 - funcionamiento offline;
-- CRM completo;
+- CRM completo, salvo el CRM nativo aprobado en
+  [ADR-027](decisions/ADR-027-crm-native.md) (CRM-1 a CRM-4);
 - WhatsApp Business API;
 - automatizaciones de marketing;
 - Meta Ads;
