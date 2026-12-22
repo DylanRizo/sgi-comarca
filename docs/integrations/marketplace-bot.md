@@ -132,8 +132,30 @@ horas, máximo diario y separación), mover una publicación pendiente o
 publicarla ya. Las horas son las del equipo del bot (Nicaragua) y se muestran
 tal cual, sin convertir zonas horarias.
 
-El cliente `monitor-control-2` envía el pulso cada 30 segundos desde un hilo
-aparte, también mientras publica. En ese caso informa qué publica y deja las
+El cliente `monitor-control-2` envía el pulso desde un hilo aparte (ver el
+[ritmo del pulso](#ritmo-del-pulso-y-plan-gratuito-2026-12-21)), también mientras publica. En ese caso informa qué publica y deja las
 órdenes pendientes hasta terminar. Un cliente anterior sigue funcionando: el
 panel indica que su versión no informa el horario y las órdenes nuevas
 terminan como fallidas sin efecto.
+
+## Ritmo del pulso y plan gratuito (2026-12-21)
+
+Neon Free incluye 100 CU-hora al mes por proyecto (400 horas a 0,25 CU) y se
+suspende tras 5 minutos sin consultas. Render Free incluye 750 horas al mes
+compartidas por API y web, y duerme tras 15 minutos sin tráfico. Con un pulso
+cada 30 segundos y `/ready` como chequeo de Render, ninguno dormía: el
+2026-12-21 el proyecto llevaba 109,7 CU-hora en el mes.
+
+- El bot envía el pulso cada 10 minutos dentro de su horario y cada hora fuera
+  de él. Tras recibir una orden pregunta cada minuto durante 5 minutos.
+- Una orden puede tardar hasta 10 minutos en llegar en horario y hasta una hora
+  fuera de él. El vencimiento a las 2 horas no cambia.
+- La conexión se muestra `ONLINE` hasta 15 minutos, `DELAYED` hasta 75 y
+  `OFFLINE` después. Fuera de horario es normal ver `Con retraso`.
+- El monitor web se refresca cada minuto solo con la pestaña visible y se
+  detiene si la sesión venció.
+- Render comprueba `/api/v1/health`, que no consulta la base. `/api/v1/ready`
+  sigue disponible para verificar PostgreSQL después de un despliegue.
+
+Desplegar primero el SGI y después el bot. En el orden inverso, el panel muestra
+el bot `Sin señal` entre pulsos hasta que se actualicen los umbrales.
