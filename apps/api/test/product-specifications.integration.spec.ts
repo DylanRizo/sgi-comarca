@@ -173,7 +173,7 @@ describe.sequential(
         measurementChart: null,
         photosUrl: null,
       });
-      expect(await client.permission.count()).toBe(31);
+      expect(await client.permission.count()).toBe(33);
     });
     it.each(['dylan', 'luden'])(
       'creates specifications plus first receipt exactly once for %s',

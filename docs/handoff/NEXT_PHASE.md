@@ -42,6 +42,16 @@ Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
 antes del despliegue. Verificar después el cierre de las rutas del MCP.
 Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
+## CRM nativo (ADR-027) — revisión de CRM-1
+
+1. Revisar y aprobar o ajustar ADR-027 y sus diez decisiones pendientes.
+2. Autorizar, si procede, commits por fase y PR de `claude/crm-foundation`.
+3. Coordinar con el MCP (ADR-026) el orden de fusión, los conteos exactos de
+   permisos/tablas/triggers y las acciones CRM permitidas a un agente.
+4. Gates de staging separados: respaldo verificado, migración, bootstrap
+   (33 permisos), siembra de canales, asignación de `crm.*` por panel y
+   despliegue. Después, CRM-2 (embudo, interacciones y seguimientos).
+
 ## Tesorería T1 — apertura operativa pendiente
 
 El [PR #27](https://github.com/DylanRizo/sgi-comarca/pull/27) y su

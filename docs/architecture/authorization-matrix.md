@@ -150,3 +150,20 @@ Detalle y consecuencias en
 
 Las llaves de integración (ADR-017) no son permisos de usuario: cada petición revalida `inventory.read` del usuario propietario de la
 llave y solo expone `GET /api/v1/integrations/catalog`.
+
+## CRM nativo (ADR-027, propuesto)
+
+La fase CRM-1 declara dos permisos en el manifiesto **sin grant de rol ni
+directo**, igual que `treasury.adjustments.approve`:
+
+| Permiso | Alcance |
+|---|---|
+| `crm.read` | Consultar el directorio de clientes y prospectos, sus fichas y contactos |
+| `crm.manage` | Crear, editar, archivar y restaurar fichas |
+
+Nadie los recibe por bootstrap. Se delegan desde el panel de accesos (ADR-020)
+después del gate de staging que lo autorice; no son permisos reservados al
+administrador. `GET /api/v1/crm/assignable-users` exige `crm.manage`. Los
+servicios de aplicación revalidan usuario activo y permiso efectivo en cada
+lectura y comando, también cuando los invoca un llamador distinto de HTTP
+(MCP), y un `DENY` activo prevalece. CRM-3 añadirá `crm.sales.link`.

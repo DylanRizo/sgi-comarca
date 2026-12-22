@@ -5,6 +5,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AlexaModule } from './alexa/alexa.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CrmModule } from './crm/crm.module.js';
 import { appConfig } from './config/app.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FinancesModule } from './finances/finances.module.js';
@@ -72,6 +73,7 @@ import { StockReceiptsModule } from './stock-receipts/stock-receipts.module.js';
     TreasuryModule,
     ReportsModule,
     AnalyticsModule,
+    CrmModule,
   ],
 })
 export class AppModule {}

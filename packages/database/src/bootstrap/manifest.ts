@@ -163,6 +163,18 @@ export const bootstrapPermissions = [
     description:
       'Consultar KPIs operativos; los KPIs monetarios exigen además finances.read.',
   },
+  // ADR-027 CRM-1. Declared without any role or direct grant: the owner assigns
+  // them from the access panel (ADR-020) after their own gate.
+  {
+    code: 'crm.read',
+    description:
+      'Consultar el directorio de clientes y prospectos del CRM y sus contactos.',
+  },
+  {
+    code: 'crm.manage',
+    description:
+      'Crear, editar, archivar y restaurar fichas de clientes y prospectos del CRM.',
+  },
 ] as const;
 
 export const bootstrapUsers = [
