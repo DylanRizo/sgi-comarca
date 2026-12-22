@@ -15,6 +15,9 @@ import { AuthAuditService } from './auth-audit.service.js';
 import type { AuthenticationResult } from './authentication-result.js';
 import { LoginThrottleService } from './login-throttle.service.js';
 import { SessionService } from './session.service.js';
+import { isTransactionConflict } from './user-administration.service.js';
+
+const MAX_LOGIN_TRANSACTION_ATTEMPTS = 3;
 
 type LoginCandidate = {
   displayName: string;
@@ -105,65 +108,67 @@ export class LoginService {
 
     const generatedSession = this.sessions.prepare();
     const now = this.clock.now();
-    const authenticated = await this.client.$transaction(
-      async (transaction) => {
-        await transaction.$queryRaw`
+    const authenticated = await this.retryOnConflict(() =>
+      this.client.$transaction(
+        async (transaction) => {
+          await transaction.$queryRaw`
             SELECT id
             FROM users
             WHERE id = ${usableCandidate.id}::uuid
             FOR UPDATE
           `;
-        const current = await transaction.user.findUnique({
-          where: { id: usableCandidate.id },
-          select: {
-            displayName: true,
-            id: true,
-            loginIdentifier: true,
-            passwordCredential: {
-              select: { passwordHash: true, revokedAt: true },
+          const current = await transaction.user.findUnique({
+            where: { id: usableCandidate.id },
+            select: {
+              displayName: true,
+              id: true,
+              loginIdentifier: true,
+              passwordCredential: {
+                select: { passwordHash: true, revokedAt: true },
+              },
+              status: true,
             },
-            status: true,
-          },
-        });
-        if (
-          current?.status !== 'ACTIVE' ||
-          !current.passwordCredential ||
-          current.passwordCredential.revokedAt ||
-          current.passwordCredential.passwordHash !==
-            usableCandidate.passwordCredential.passwordHash
-        ) {
-          return null;
-        }
+          });
+          if (
+            current?.status !== 'ACTIVE' ||
+            !current.passwordCredential ||
+            current.passwordCredential.revokedAt ||
+            current.passwordCredential.passwordHash !==
+              usableCandidate.passwordCredential.passwordHash
+          ) {
+            return null;
+          }
 
-        await this.throttle.resetInTransaction(
-          transaction,
-          normalizedIdentifier,
-          originHash,
-          now,
-        );
-        const session = await this.sessions.createInTransaction(
-          transaction,
-          usableCandidate.id,
-          generatedSession,
-          now,
-        );
-        await this.audit.record(transaction, {
-          action: 'AUTH_LOGIN_SUCCEEDED',
-          actorUserId: usableCandidate.id,
-          entityId: usableCandidate.id,
-          occurredAt: now,
-        });
-        return {
-          session,
-          user: {
-            displayName: current.displayName,
-            id: current.id,
-            identifier: current.loginIdentifier,
-            status: 'ACTIVE' as const,
-          },
-        };
-      },
-      { isolationLevel: 'Serializable' },
+          await this.throttle.resetInTransaction(
+            transaction,
+            normalizedIdentifier,
+            originHash,
+            now,
+          );
+          const session = await this.sessions.createInTransaction(
+            transaction,
+            usableCandidate.id,
+            generatedSession,
+            now,
+          );
+          await this.audit.record(transaction, {
+            action: 'AUTH_LOGIN_SUCCEEDED',
+            actorUserId: usableCandidate.id,
+            entityId: usableCandidate.id,
+            occurredAt: now,
+          });
+          return {
+            session,
+            user: {
+              displayName: current.displayName,
+              id: current.id,
+              identifier: current.loginIdentifier,
+              status: 'ACTIVE' as const,
+            },
+          };
+        },
+        { isolationLevel: 'Serializable' },
+      ),
     );
     if (!authenticated) return this.failLogin(normalizedIdentifier, originHash);
     return {
@@ -171,6 +176,29 @@ export class LoginService {
       session: authenticated.session,
       user: authenticated.user,
     };
+  }
+
+  /**
+   * A concurrent change to the same user, such as a revocation or another
+   * login, aborts the serializable transaction with nothing written. Each new
+   * attempt reads the credential again, so a revoked one is rejected as any
+   * other invalid login and a valid one still opens its single session.
+   */
+  private async retryOnConflict<Result>(
+    transaction: () => Promise<Result>,
+  ): Promise<Result> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await transaction();
+      } catch (error) {
+        if (
+          attempt >= MAX_LOGIN_TRANSACTION_ATTEMPTS ||
+          !isTransactionConflict(error)
+        ) {
+          throw error;
+        }
+      }
+    }
   }
 
   private usableCandidate(candidate: LoginCandidate | null):

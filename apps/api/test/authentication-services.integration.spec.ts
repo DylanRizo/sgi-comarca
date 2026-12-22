@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ActivationService } from '../src/auth/application/activation.service.js';
 import { AuthAuditService } from '../src/auth/application/auth-audit.service.js';
+import type { TransactionClient } from '../src/auth/application/last-admin-policy.js';
 import { LoginThrottleService } from '../src/auth/application/login-throttle.service.js';
 import { LoginService } from '../src/auth/application/login.service.js';
 import { PasswordService } from '../src/auth/application/password.service.js';
@@ -239,6 +240,53 @@ describe.sequential('authentication services', () => {
     await suiteLockTask;
     await client.$disconnect();
   });
+
+  /**
+   * Logs in while another transaction holds an uncommitted change to the same
+   * user, and commits that change only once the login is waiting for the row.
+   * The login's serializable transaction then always hits the conflict.
+   */
+  async function loginDuringUserChange(
+    context: ServiceContext,
+    change: (transaction: TransactionClient) => Promise<void>,
+  ): Promise<PromiseSettledResult<unknown>> {
+    const changed = createDeferred();
+    const release = createDeferred();
+    const blocker = client.$transaction(
+      async (transaction) => {
+        await change(transaction);
+        changed.resolve();
+        await release.promise;
+      },
+      { timeout: 20_000 },
+    );
+    await Promise.race([changed.promise, blocker]);
+    const login = Promise.allSettled([
+      context.login.login('dylan', approvedPassword, '192.0.2.89'),
+    ]);
+    try {
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        const waiting = await client.$queryRaw<Array<{ count: number }>>`
+          SELECT COUNT(*)::int AS count
+          FROM pg_stat_activity
+          WHERE
+            datname = current_database()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM users%FOR UPDATE%'
+        `;
+        if ((waiting[0]?.count ?? 0) > 0) break;
+        if (Date.now() > deadline) {
+          throw new Error('The login never waited for the user row.');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    } finally {
+      release.resolve();
+      await blocker;
+    }
+    return (await login)[0];
+  }
 
   it('activates atomically, persists only hashes and creates the approved session', async () => {
     const context = createServiceContext(client);
@@ -745,6 +793,57 @@ describe.sequential('authentication services', () => {
 
     await expect(login).rejects.toBeInstanceOf(AuthenticationError);
     expect(await client.session.count({ where: { userId } })).toBe(0);
+  });
+
+  it('rejects the login when its transaction conflicts with a committed revocation', async () => {
+    const context = createServiceContext(client);
+    const { userId } = await activateDylan(client, context, 0x92);
+    await client.session.deleteMany({ where: { userId } });
+
+    const login = await loginDuringUserChange(context, async (transaction) => {
+      await transaction.passwordCredential.update({
+        where: { userId },
+        data: {
+          revokeReason: 'CONTROLLED_CONCURRENT_REVOCATION',
+          revokedAt: context.clock.now(),
+        },
+      });
+      await transaction.user.update({
+        where: { id: userId },
+        data: { activatedAt: null, status: 'PENDING_ACTIVATION' },
+      });
+    });
+
+    expect(login).toMatchObject({ status: 'rejected' });
+    expect((login as PromiseRejectedResult).reason).toBeInstanceOf(
+      AuthenticationError,
+    );
+    expect(await client.session.count({ where: { userId } })).toBe(0);
+  });
+
+  it('retries a conflicting login whose credential is still valid', async () => {
+    const context = createServiceContext(client);
+    const { userId } = await activateDylan(client, context, 0x93);
+    await client.session.deleteMany({ where: { userId } });
+    const auditFilter = {
+      action: 'AUTH_LOGIN_SUCCEEDED',
+      actorUserId: userId,
+    };
+    const auditsBefore = await client.auditLog.count({ where: auditFilter });
+
+    const login = await loginDuringUserChange(context, async (transaction) => {
+      await transaction.user.update({
+        where: { id: userId },
+        data: { updatedAt: new Date() },
+      });
+    });
+
+    expect(login).toMatchObject({ status: 'fulfilled' });
+    expect(await client.session.count({ where: { userId } })).toBe(1);
+    expect(await client.auditLog.count({ where: auditFilter })).toBe(
+      auditsBefore + 1,
+    );
+    expect(context.sleeper.delays).toEqual([]);
   });
 
   it('keeps authentication audit records and errors free of controlled secrets', async () => {
