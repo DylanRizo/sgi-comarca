@@ -6,6 +6,7 @@ import { SystemClock } from '../domain/authentication.ports.js';
 import { PasswordPolicy } from '../domain/password-policy.js';
 import { AuthAuditService } from './auth-audit.service.js';
 import { SessionService } from './session.service.js';
+import { retryOnTransactionConflict } from './transaction-retry.js';
 
 export class PasswordService {
   constructor(
@@ -51,55 +52,58 @@ export class PasswordService {
     );
     const newPasswordHash = await this.passwordHasher.hash(normalizedPassword);
     const now = this.clock.now();
-    const changed = await this.client.$transaction(
-      async (transaction) => {
-        await transaction.$queryRaw`
+    const changed = await retryOnTransactionConflict(() =>
+      this.client.$transaction(
+        async (transaction) => {
+          await transaction.$queryRaw`
           SELECT id
           FROM users
           WHERE id = ${userId}::uuid
           FOR UPDATE
         `;
-        const current = await transaction.user.findUnique({
-          where: { id: userId },
-          select: {
-            passwordCredential: {
-              select: { id: true, passwordHash: true, revokedAt: true },
+          const current = await transaction.user.findUnique({
+            where: { id: userId },
+            select: {
+              passwordCredential: {
+                select: { id: true, passwordHash: true, revokedAt: true },
+              },
+              status: true,
             },
-            status: true,
-          },
-        });
-        if (
-          current?.status !== 'ACTIVE' ||
-          !current.passwordCredential ||
-          current.passwordCredential.revokedAt ||
-          current.passwordCredential.passwordHash !== currentHash
-        ) {
-          return false;
-        }
+          });
+          if (
+            current?.status !== 'ACTIVE' ||
+            !current.passwordCredential ||
+            current.passwordCredential.revokedAt ||
+            current.passwordCredential.passwordHash !== currentHash
+          ) {
+            return false;
+          }
 
-        await transaction.passwordCredential.update({
-          where: { id: current.passwordCredential.id },
-          data: {
-            passwordChangedAt: now,
-            passwordHash: newPasswordHash,
-          },
-        });
-        const revokedSessionCount = await this.sessions.revokeAllInTransaction(
-          transaction,
-          userId,
-          'PASSWORD_CHANGED',
-          now,
-        );
-        await this.audit.record(transaction, {
-          action: 'AUTH_PASSWORD_CHANGED',
-          actorUserId: userId,
-          entityId: userId,
-          metadata: { revokedSessionCount },
-          occurredAt: now,
-        });
-        return true;
-      },
-      { isolationLevel: 'Serializable' },
+          await transaction.passwordCredential.update({
+            where: { id: current.passwordCredential.id },
+            data: {
+              passwordChangedAt: now,
+              passwordHash: newPasswordHash,
+            },
+          });
+          const revokedSessionCount =
+            await this.sessions.revokeAllInTransaction(
+              transaction,
+              userId,
+              'PASSWORD_CHANGED',
+              now,
+            );
+          await this.audit.record(transaction, {
+            action: 'AUTH_PASSWORD_CHANGED',
+            actorUserId: userId,
+            entityId: userId,
+            metadata: { revokedSessionCount },
+            occurredAt: now,
+          });
+          return true;
+        },
+        { isolationLevel: 'Serializable' },
+      ),
     );
     if (!changed) throw new AuthenticationError();
   }

@@ -15,9 +15,7 @@ import { AuthAuditService } from './auth-audit.service.js';
 import type { AuthenticationResult } from './authentication-result.js';
 import { LoginThrottleService } from './login-throttle.service.js';
 import { SessionService } from './session.service.js';
-import { isTransactionConflict } from './user-administration.service.js';
-
-const MAX_LOGIN_TRANSACTION_ATTEMPTS = 3;
+import { retryOnTransactionConflict } from './transaction-retry.js';
 
 type LoginCandidate = {
   displayName: string;
@@ -108,7 +106,7 @@ export class LoginService {
 
     const generatedSession = this.sessions.prepare();
     const now = this.clock.now();
-    const authenticated = await this.retryOnConflict(() =>
+    const authenticated = await retryOnTransactionConflict(() =>
       this.client.$transaction(
         async (transaction) => {
           await transaction.$queryRaw`
@@ -176,29 +174,6 @@ export class LoginService {
       session: authenticated.session,
       user: authenticated.user,
     };
-  }
-
-  /**
-   * A concurrent change to the same user, such as a revocation or another
-   * login, aborts the serializable transaction with nothing written. Each new
-   * attempt reads the credential again, so a revoked one is rejected as any
-   * other invalid login and a valid one still opens its single session.
-   */
-  private async retryOnConflict<Result>(
-    transaction: () => Promise<Result>,
-  ): Promise<Result> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await transaction();
-      } catch (error) {
-        if (
-          attempt >= MAX_LOGIN_TRANSACTION_ATTEMPTS ||
-          !isTransactionConflict(error)
-        ) {
-          throw error;
-        }
-      }
-    }
   }
 
   private usableCandidate(candidate: LoginCandidate | null):

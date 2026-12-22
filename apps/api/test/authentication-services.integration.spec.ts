@@ -242,12 +242,12 @@ describe.sequential('authentication services', () => {
   });
 
   /**
-   * Logs in while another transaction holds an uncommitted change to the same
-   * user, and commits that change only once the login is waiting for the row.
-   * The login's serializable transaction then always hits the conflict.
+   * Runs a command while another transaction holds an uncommitted change to the
+   * same user, and commits that change only once the command is waiting for the
+   * row. The command's serializable transaction then always hits the conflict.
    */
-  async function loginDuringUserChange(
-    context: ServiceContext,
+  async function settleDuringUserChange(
+    command: () => Promise<unknown>,
     change: (transaction: TransactionClient) => Promise<void>,
   ): Promise<PromiseSettledResult<unknown>> {
     const changed = createDeferred();
@@ -261,9 +261,7 @@ describe.sequential('authentication services', () => {
       { timeout: 20_000 },
     );
     await Promise.race([changed.promise, blocker]);
-    const login = Promise.allSettled([
-      context.login.login('dylan', approvedPassword, '192.0.2.89'),
-    ]);
+    const settled = Promise.allSettled([command()]);
     try {
       const deadline = Date.now() + 10_000;
       for (;;) {
@@ -277,7 +275,7 @@ describe.sequential('authentication services', () => {
         `;
         if ((waiting[0]?.count ?? 0) > 0) break;
         if (Date.now() > deadline) {
-          throw new Error('The login never waited for the user row.');
+          throw new Error('The command never waited for the user row.');
         }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
@@ -285,7 +283,7 @@ describe.sequential('authentication services', () => {
       release.resolve();
       await blocker;
     }
-    return (await login)[0];
+    return (await settled)[0];
   }
 
   it('activates atomically, persists only hashes and creates the approved session', async () => {
@@ -800,19 +798,22 @@ describe.sequential('authentication services', () => {
     const { userId } = await activateDylan(client, context, 0x92);
     await client.session.deleteMany({ where: { userId } });
 
-    const login = await loginDuringUserChange(context, async (transaction) => {
-      await transaction.passwordCredential.update({
-        where: { userId },
-        data: {
-          revokeReason: 'CONTROLLED_CONCURRENT_REVOCATION',
-          revokedAt: context.clock.now(),
-        },
-      });
-      await transaction.user.update({
-        where: { id: userId },
-        data: { activatedAt: null, status: 'PENDING_ACTIVATION' },
-      });
-    });
+    const login = await settleDuringUserChange(
+      () => context.login.login('dylan', approvedPassword, '192.0.2.89'),
+      async (transaction) => {
+        await transaction.passwordCredential.update({
+          where: { userId },
+          data: {
+            revokeReason: 'CONTROLLED_CONCURRENT_REVOCATION',
+            revokedAt: context.clock.now(),
+          },
+        });
+        await transaction.user.update({
+          where: { id: userId },
+          data: { activatedAt: null, status: 'PENDING_ACTIVATION' },
+        });
+      },
+    );
 
     expect(login).toMatchObject({ status: 'rejected' });
     expect((login as PromiseRejectedResult).reason).toBeInstanceOf(
@@ -831,12 +832,15 @@ describe.sequential('authentication services', () => {
     };
     const auditsBefore = await client.auditLog.count({ where: auditFilter });
 
-    const login = await loginDuringUserChange(context, async (transaction) => {
-      await transaction.user.update({
-        where: { id: userId },
-        data: { updatedAt: new Date() },
-      });
-    });
+    const login = await settleDuringUserChange(
+      () => context.login.login('dylan', approvedPassword, '192.0.2.89'),
+      async (transaction) => {
+        await transaction.user.update({
+          where: { id: userId },
+          data: { updatedAt: new Date() },
+        });
+      },
+    );
 
     expect(login).toMatchObject({ status: 'fulfilled' });
     expect(await client.session.count({ where: { userId } })).toBe(1);
@@ -844,6 +848,86 @@ describe.sequential('authentication services', () => {
       auditsBefore + 1,
     );
     expect(context.sleeper.delays).toEqual([]);
+  });
+
+  it('rejects a password change that conflicts with a committed revocation', async () => {
+    const context = createServiceContext(client);
+    const { userId } = await activateDylan(client, context, 0x94);
+    const auditFilter = { action: 'AUTH_PASSWORD_CHANGED', entityId: userId };
+    const auditsBefore = await client.auditLog.count({ where: auditFilter });
+
+    const change = await settleDuringUserChange(
+      () =>
+        context.passwords.changePassword(
+          userId,
+          approvedPassword,
+          changedPassword,
+        ),
+      async (transaction) => {
+        await transaction.passwordCredential.update({
+          where: { userId },
+          data: {
+            revokeReason: 'CONTROLLED_CONCURRENT_REVOCATION',
+            revokedAt: context.clock.now(),
+          },
+        });
+        await transaction.user.update({
+          where: { id: userId },
+          data: { activatedAt: null, status: 'PENDING_ACTIVATION' },
+        });
+      },
+    );
+
+    expect(change).toMatchObject({ status: 'rejected' });
+    expect((change as PromiseRejectedResult).reason).toBeInstanceOf(
+      AuthenticationError,
+    );
+    const credential = await client.passwordCredential.findUniqueOrThrow({
+      where: { userId },
+    });
+    expect(credential.revokedAt).not.toBeNull();
+    await expect(
+      context.passwordHasher.verify(credential.passwordHash, approvedPassword),
+    ).resolves.toBe(true);
+    expect(await client.auditLog.count({ where: auditFilter })).toBe(
+      auditsBefore,
+    );
+  });
+
+  it('retries a conflicting password change whose credential is still valid', async () => {
+    const context = createServiceContext(client);
+    const { userId } = await activateDylan(client, context, 0x95);
+    const auditFilter = { action: 'AUTH_PASSWORD_CHANGED', entityId: userId };
+    const auditsBefore = await client.auditLog.count({ where: auditFilter });
+
+    const change = await settleDuringUserChange(
+      () =>
+        context.passwords.changePassword(
+          userId,
+          approvedPassword,
+          changedPassword,
+        ),
+      async (transaction) => {
+        await transaction.user.update({
+          where: { id: userId },
+          data: { updatedAt: new Date() },
+        });
+      },
+    );
+
+    expect(change).toMatchObject({ status: 'fulfilled' });
+    const credential = await client.passwordCredential.findUniqueOrThrow({
+      where: { userId },
+    });
+    await expect(
+      context.passwordHasher.verify(credential.passwordHash, changedPassword),
+    ).resolves.toBe(true);
+    expect(
+      await client.session.count({ where: { revokedAt: null, userId } }),
+    ).toBe(0);
+    expect(await client.auditLog.count({ where: auditFilter })).toBe(
+      auditsBefore + 1,
+    );
   });
 
   it('keeps authentication audit records and errors free of controlled secrets', async () => {
