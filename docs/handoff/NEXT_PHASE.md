@@ -58,13 +58,10 @@ mutación.
    requiere autorización, porque reemplaza sus datos por los de la principal. Hasta
    entonces no apuntar ninguna conexión a ella: le faltan los movimientos recientes y
    el CRM.
-6. Revisar y desplegar la corrección del cambio de contraseña
-   ([#49](https://github.com/DylanRizo/sgi-comarca/pull/49)). La del ingreso (#47) ya
-   está en staging.
-7. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
+6. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
    no en el repositorio.
-8. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.
-9. Revisar CRM-5, solo documentos:
+7. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.
+8. Revisar CRM-5, solo documentos:
    [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de
    Marketplace sin datos del comprador) y
    [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas).

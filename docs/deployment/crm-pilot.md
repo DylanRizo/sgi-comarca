@@ -86,7 +86,9 @@ ninguna sesión abierta. Se corrigió en
 [#47](https://github.com/DylanRizo/sgi-comarca/pull/47) y se desplegó ese mismo día
 con la promoción [#48](https://github.com/DylanRizo/sgi-comarca/pull/48), API y web en
 `275f970`. La prueba no se relajó. El mismo defecto en el cambio de contraseña se
-corrige en [#49](https://github.com/DylanRizo/sgi-comarca/pull/49).
+corrigió en [#49](https://github.com/DylanRizo/sgi-comarca/pull/49) y se desplegó con
+la promoción [#50](https://github.com/DylanRizo/sgi-comarca/pull/50): API activa el
+2026-12-23 a las 00:03 UTC y web a las 00:06 UTC, ambas en `bd04efc`.
 
 ## Despliegue y verificación
 

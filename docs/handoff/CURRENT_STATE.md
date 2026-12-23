@@ -416,7 +416,9 @@ el SGI real.
 
 Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
 #42) y desplegados en staging con la promoción
-[#46](https://github.com/DylanRizo/sgi-comarca/pull/46), API y web en `30f2bef`.
+[#46](https://github.com/DylanRizo/sgi-comarca/pull/46). Las correcciones posteriores
+del ingreso (#47) y del cambio de contraseña (#49) también están en staging: API y
+web en `bd04efc`.
 La base principal del piloto tiene 21 migraciones, 35 permisos, 66 tablas y 81
 triggers. Ver la [evidencia](../deployment/crm-pilot.md).
 
