@@ -86,3 +86,25 @@ Requiere autorización expresa del propietario. En este orden:
 5. Emitir las llaves definitivas.
 
 Para revertir, apagar la variable. No hace falta deshacer la migración.
+
+## Liberación apagada — 2026-12-23
+
+El propietario autorizó los pasos 1 y 2. No se autorizó encender ni emitir llaves.
+
+- **Destino:** la base creada el 2026-12-22, identificada por su contenido y no por el
+  nombre del proyecto en Neon.
+- **Copia de retorno:** rama `checkpoint-pre-mcp-keys-2026-12-23`, con los mismos
+  conteos y las mismas llaves que la principal. Vive en el mismo proyecto de Neon: no
+  es un respaldo externo.
+- **Migración:** en una transacción, con la huella SHA-256 del archivo comprobada y
+  registrada. Las ventas, productos, movimientos, unidades y llaves quedaron iguales.
+  No se ensayó antes en otra rama de Neon; sí en local con llaves previas.
+- **Despliegue:** API a las 05:36 UTC y web a las 05:45 UTC, en `721157c`. `health` y
+  `ready` en 200, rutas privadas en 401, páginas principales en 200, `POST /api/v1/mcp`
+  en 404 y ningún error de la API en los minutos posteriores a su despliegue.
+- **Bot de Marketplace:** sincronizó a las 06:04 UTC contra la API nueva, en su hora
+  prevista, y el pulso avanzó en la base.
+- **CI:** una prueba que compara tiempos de inicio de sesión falló en una de las dos
+  ejecuciones del mismo commit (940 ms, límite 500) y pasó al repetirla.
+- **Pendiente antes del paso 3:** fusionar y desplegar la corrección del control de
+  destino. El código desplegado no reconoce la base principal y mantendría el 404.

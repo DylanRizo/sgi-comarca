@@ -7,8 +7,8 @@ Claude Code, Codex y Gemini CLI con una llave por asistente y dejar las apps web
 para una fase posterior. Autoriza código, migración reproducible y pruebas
 locales.
 
-`REQUIRES_HUMAN_APPROVAL` para fusionar, migrar o desplegar en staging,
-encender `MCP_KEYS_ENABLED` y emitir llaves reales. Producción sigue bloqueada.
+El mismo día autorizó fusionar, migrar y desplegar en staging con el acceso apagado.
+`REQUIRES_HUMAN_APPROVAL` para encender `MCP_KEYS_ENABLED` y emitir llaves reales. Producción sigue bloqueada.
 
 ## Contexto
 
@@ -44,7 +44,9 @@ MCP remoto, así que no necesitan OAuth ni rutas públicas nuevas.
   `INTEGRATION_KEYS_ENABLED`. Solo abre en dos destinos: esta máquina con base y
   API en loopback, o el servicio de staging cuando coinciden el origen de Render,
   el origen público, el rol, la base y TLS `verify-full`. En cualquier otro caso
-  la ruta responde 404.
+  la ruta responde 404. Se admiten la base principal del piloto y la de
+  contingencia, cada una con su propio rol. Si staging cambia de base, hay que
+  actualizar `staging-target.ts` o el acceso quedará cerrado.
 - Se rechazan `Origin` y cookies: no es una ruta para navegadores.
 
 ## Cambio respecto de ADR-026
