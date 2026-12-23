@@ -100,7 +100,7 @@ it('accepts only the dedicated lab, SGI password encoding and the loopback test 
     { WEB_ORIGINS: origin },
     { MCP_LAB_READER_HASH: '' },
     { INTEGRATION_KEYS_ENABLED: 'true' },
-    { MCP_LOCAL_CATALOG_KEY_ID: 'other' },
+    { MCP_KEYS_ENABLED: 'true' },
     { MCP_LAB_DATABASE_URL: url.replace('127.0.0.1', 'example.test') },
     { MCP_LAB_DATABASE_URL: url.replace('mcp_lab_catalog', 'postgres') },
     { MCP_LAB_DATABASE_URL: url + '?host=example.test' },

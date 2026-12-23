@@ -1,6 +1,14 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-20.
+Updated: 2026-12-23.
+
+## Asistentes de terminal por MCP (ADR-030) — revisión y staging
+
+Implementado y probado en local en `claude/peaceful-dijkstra-rn4bp2`, apagado por
+defecto. REQUIRES_HUMAN_APPROVAL para fusionar, migrar, desplegar, encender
+`MCP_KEYS_ENABLED` y emitir llaves. Seguir el
+[orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
+Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
 
 ## MCP de catálogo — siguiente decisión
 

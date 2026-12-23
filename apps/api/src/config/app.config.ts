@@ -319,11 +319,11 @@ export const appConfig = registerAs('app', () => {
     databaseUrl: databaseUrl(nodeEnvironment),
     expectedHost: apiUrl.host.toLowerCase(),
     integrationKeys: parseIntegrationKeys(),
-    // ADR-026: this is a key ID, never the bearer secret. No implicit opt-in.
-    mcpLocalKeyId: process.env.MCP_LOCAL_CATALOG_KEY_ID?.trim() || null,
+    // ADR-030: assistant keys. The flag alone does not open an unknown target.
+    mcpKeysEnabled: parseBoolean(process.env.MCP_KEYS_ENABLED),
     mcpChatGptEnabled: parseBoolean(process.env.MCP_CHATGPT_ENABLED),
     mcpChatGptStagingWindow: process.env.MCP_CHATGPT_STAGING_WINDOW,
-    mcpChatGptRenderOrigin:
+    renderOrigin:
       process.env.RENDER === 'true'
         ? process.env.RENDER_EXTERNAL_URL
         : undefined,

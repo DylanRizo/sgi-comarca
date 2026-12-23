@@ -2,6 +2,9 @@
 
 Fecha inicial 2026-12-16. Piloto HTTPS de ChatGPT aprobado para ensayo aislado con datos sintéticos. El acceso a información operativa queda fuera del alcance.
 
+> El acceso local con una llave fija por UUID fue reemplazado por
+> [ADR-030](ADR-030-mcp-assistant-keys.md) (2026-12-23). El flujo de ChatGPT sigue vigente.
+
 ## Propósito
 
 Un agente comercial necesita encontrar una variante, comprobar la cantidad disponible y saber si existe un precio que pueda comunicar. El primer caso se puede verificar con datos sintéticos y sin depender del CRM. El SGI conserva la autoridad sobre los saldos, la autorización y los efectos de cada operación.

@@ -1,22 +1,21 @@
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
+  All,
   BadRequestException,
   Controller,
-  ForbiddenException,
   Inject,
+  MethodNotAllowedException,
   Post,
   Req,
   Res,
   UnsupportedMediaTypeException,
   UseGuards,
 } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
 import { ExternalBearerRoute } from '../auth/decorators/external-bearer-route.decorator.js';
 import { ServerToServerRoute } from '../auth/decorators/server-to-server-route.decorator.js';
-import { appConfig } from '../config/app.config.js';
 import { CurrentIntegrationKey } from '../integrations/current-integration-key.decorator.js';
 import { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
 import {
@@ -32,17 +31,15 @@ import {
   type AuditRead,
   type CatalogAccess,
 } from './catalog-server.js';
-import { McpLocalGuard } from './mcp-local.guard.js';
+import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Controller({ path: 'mcp', version: '1' })
 @ExternalBearerRoute()
 @ServerToServerRoute()
-@RequireIntegrationKeyScope('inventory.read')
-@UseGuards(McpLocalGuard, IntegrationKeyGuard)
+@RequireIntegrationKeyScope('mcp.catalog.read')
+@UseGuards(McpKeyAccessGuard, IntegrationKeyGuard)
 export class McpController {
   constructor(
-    @Inject(appConfig.KEY)
-    private readonly config: ConfigType<typeof appConfig>,
     @Inject(IntegrationCatalogService)
     private readonly catalog: IntegrationCatalogService,
     @Inject(IntegrationKeyService) private readonly keys: IntegrationKeyService,
@@ -54,20 +51,22 @@ export class McpController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    if (
-      key.keyId !== this.config.mcpLocalKeyId ||
-      key.marketplaceBotInstanceKey !== null
-    ) {
-      throw new ForbiddenException();
-    }
     return serveCatalog(
       request,
       response,
       this.catalog,
       (tool, page, count) =>
         this.keys.recordCatalogRead(key, page, count, tool),
-      'local',
+      'key',
     );
+  }
+
+  // The server is stateless. Streamable HTTP clients probe GET for an event
+  // stream and read 405 as "not offered", while a 404 can fail the connection.
+  @All()
+  notOffered(@Res({ passthrough: true }) response: Response): never {
+    response.set('Allow', 'POST');
+    throw new MethodNotAllowedException();
   }
 }
 

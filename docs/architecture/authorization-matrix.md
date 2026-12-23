@@ -149,7 +149,8 @@ Detalle y consecuencias en
 [ADR-020](../decisions/ADR-020-user-access-administration.md).
 
 Las llaves de integración (ADR-017) no son permisos de usuario: cada petición revalida `inventory.read` del usuario propietario de la
-llave y solo expone `GET /api/v1/integrations/catalog`.
+llave y solo expone `GET /api/v1/integrations/catalog`. Las llaves de asistente
+(ADR-030) revalidan el mismo permiso y solo sirven en `POST /api/v1/mcp`.
 
 ## CRM nativo (ADR-027)
 

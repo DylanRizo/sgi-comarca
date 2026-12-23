@@ -5,6 +5,7 @@
 export const integrationKeyScopes = [
   'inventory.read',
   'marketplace-bot.sync',
+  'mcp.catalog.read',
 ] as const;
 export type IntegrationKeyScope = (typeof integrationKeyScopes)[number];
 export const marketplaceBotInstanceKeyPattern = /^[A-Za-z0-9_-]{8,64}$/u;
@@ -28,7 +29,9 @@ export interface IntegrationKeySummary {
 export interface CreateIntegrationKeyRequest {
   name: string;
   expiresInDays: number;
-  /** Omit for a read-only catalog key. */
+  /** Omit both optional fields for a read-only catalog key. */
+  scope?: 'mcp.catalog.read';
+  /** Issues a bot key. Cannot be combined with `scope`. */
   marketplaceBotInstanceKey?: string;
 }
 
