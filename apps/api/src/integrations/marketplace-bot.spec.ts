@@ -13,24 +13,38 @@ import {
   parseMarketplaceBotCommandPayload,
   sanitizeMarketplaceBotSnapshot,
 } from './marketplace-bot-snapshot.js';
-import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.js';
+import {
+  MarketplaceBotPendingController,
+  MarketplaceBotSyncController,
+} from './marketplace-bot-sync.controller.js';
 
 describe('MarketplaceBot connection state', () => {
   const now = new Date('2026-12-21T18:00:00.000Z');
   const minutesAgo = (minutes: number) =>
     new Date(now.getTime() - minutes * 60_000);
 
-  it('tolerates the 10-minute pulse during the schedule', () => {
-    expect(computeConnection(minutesAgo(11), now)).toBe('ONLINE');
+  it('tolerates the 30-minute full pulse', () => {
+    expect(computeConnection(minutesAgo(34), now)).toBe('ONLINE');
   });
 
-  it('reports the hourly off-hours pulse as delayed, not offline', () => {
-    expect(computeConnection(minutesAgo(16), now)).toBe('DELAYED');
+  it('reports a missed pulse as delayed first and offline later', () => {
+    expect(computeConnection(minutesAgo(36), now)).toBe('DELAYED');
     expect(computeConnection(minutesAgo(64), now)).toBe('DELAYED');
+    expect(computeConnection(minutesAgo(76), now)).toBe('OFFLINE');
   });
 
-  it('reports a bot that missed its hourly pulse as offline', () => {
-    expect(computeConnection(minutesAgo(76), now)).toBe('OFFLINE');
+  // Managua is UTC-6 all year: the pause runs from 05:00Z to 14:00Z.
+  it.each([
+    ['last pulse before the pause', '04:55', '05:40', 'RESTING'],
+    ['end of the pause', '04:55', '13:59', 'RESTING'],
+    ['first pulse of the morning on its way', '04:55', '14:14', 'RESTING'],
+    ['the bot never came back', '04:55', '14:15', 'OFFLINE'],
+    ['already lost before the pause', '03:40', '05:40', 'OFFLINE'],
+    ['a bot that still reports at night', '08:30', '09:00', 'ONLINE'],
+    ['just before the pause', '04:20', '04:59', 'DELAYED'],
+  ])('night pause: %s', (_name, last, current, expected) => {
+    const at = (time: string) => new Date(`2026-12-21T${time}:00.000Z`);
+    expect(computeConnection(at(last), at(current))).toBe(expected);
   });
 });
 
@@ -393,18 +407,17 @@ describe('MarketplaceBot snapshot sanitization and command validation', () => {
       ),
     ).toBe('integrations.manage');
 
-    expect(
-      Reflect.getMetadata(
-        EXTERNAL_BEARER_ROUTE_METADATA,
-        MarketplaceBotSyncController,
-      ),
-    ).toBe(true);
-    expect(
-      Reflect.getMetadata(
-        SERVER_TO_SERVER_ROUTE_METADATA,
-        MarketplaceBotSyncController,
-      ),
-    ).toBe(true);
+    for (const controller of [
+      MarketplaceBotSyncController,
+      MarketplaceBotPendingController,
+    ]) {
+      expect(
+        Reflect.getMetadata(EXTERNAL_BEARER_ROUTE_METADATA, controller),
+      ).toBe(true);
+      expect(
+        Reflect.getMetadata(SERVER_TO_SERVER_ROUTE_METADATA, controller),
+      ).toBe(true);
+    }
   });
 
   it('accepts omitted and long command result details in sync DTO validation', async () => {
