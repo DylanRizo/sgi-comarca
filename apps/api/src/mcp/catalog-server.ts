@@ -6,7 +6,7 @@ import { pageResult } from '../common/pagination.js';
 import type { ChatGptProducts } from '../config/chatgpt-products.js';
 import type { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
 
-export type CatalogAccess = 'local' | { products: ChatGptProducts };
+export type CatalogAccess = 'key' | { products: ChatGptProducts };
 
 type CatalogTool = 'get_available_products' | 'search_products' | 'get_stock';
 export type AuditRead = (
@@ -52,16 +52,16 @@ const outputSchema = z.strictObject({
 export function createCatalogServer(
   catalog: Pick<IntegrationCatalogService, 'list'>,
   audit: AuditRead,
-  authorization: CatalogAccess = 'local',
+  authorization: CatalogAccess = 'key',
 ): McpServer {
   const codes =
-    authorization !== 'local' &&
+    authorization !== 'key' &&
     authorization.products !== 'synthetic-all' &&
     authorization.products !== 'staging-available'
       ? new Set(authorization.products)
       : null;
   const security =
-    authorization !== 'local'
+    authorization !== 'key'
       ? {
           _meta: {
             securitySchemes: [{ type: 'oauth2', scopes: [chatGptScope] }],

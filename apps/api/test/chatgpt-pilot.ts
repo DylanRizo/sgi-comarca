@@ -619,8 +619,7 @@ export function chatGptPilotTests(
         webOrigins: [origin],
         mcpChatGptReaderId: readerId,
         mcpChatGptProducts: ['A', 'B', 'C', 'D', 'E'],
-        mcpLocalKeyId: null,
-        mcpChatGptRenderOrigin: 'https://sgi-comarca-api-staging.onrender.com',
+        renderOrigin: 'https://sgi-comarca-api-staging.onrender.com',
         mcpChatGptStagingWindow: JSON.stringify({
           databaseHost,
           startsAt: new Date(start).toISOString(),

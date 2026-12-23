@@ -33,7 +33,7 @@ export function labConfig(env: NodeJS.ProcessEnv) {
     env.API_PUBLIC_URL !== undefined ||
     env.WEB_ORIGINS !== undefined ||
     env.WEB_ORIGIN !== undefined ||
-    env.MCP_LOCAL_CATALOG_KEY_ID !== undefined ||
+    env.MCP_KEYS_ENABLED !== undefined ||
     env.INTEGRATION_KEYS_ENABLED !== undefined ||
     env.MARKETPLACE_BOT_CONTROL_ENABLED !== undefined ||
     env.ALEXA_INTEGRATION_ENABLED !== undefined

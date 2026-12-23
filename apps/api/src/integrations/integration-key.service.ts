@@ -95,14 +95,15 @@ export class IntegrationKeyService {
       input.expiresInDays < 1 ||
       input.expiresInDays > settings.maxLifetimeDays ||
       (instanceKey !== undefined &&
-        !marketplaceBotInstanceKeyPattern.test(instanceKey))
+        (input.scope !== undefined ||
+          !marketplaceBotInstanceKeyPattern.test(instanceKey)))
     ) {
       throw new IntegrationKeyError('INVALID_REQUEST');
     }
 
     const scope: IntegrationKeyScope = instanceKey
       ? 'marketplace-bot.sync'
-      : 'inventory.read';
+      : (input.scope ?? 'inventory.read');
     if (
       !(await this.permissions.hasPermission(
         ownerUserId,
@@ -136,6 +137,7 @@ export class IntegrationKeyService {
         entityId: created.id,
         metadata: {
           expiresInDays: input.expiresInDays,
+          scope,
           scopeCount: 1,
         },
         occurredAt: now,

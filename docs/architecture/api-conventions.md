@@ -339,6 +339,7 @@ Las mutaciones críticas usan `Idempotency-Key` con hash por actor.
 | users | `POST /users/:id/reactivate` | `users.status.manage` |
 | integrations | `GET /integrations/keys` / `POST /integrations/keys` / `POST /integrations/keys/:id/revoke` | `integrations.manage` |
 | integrations | `GET /integrations/catalog` | llave de integración de solo lectura, no sesión |
+| mcp | `POST /mcp` | llave de asistente `mcp.catalog.read` (ADR-030), no sesión; exige `MCP_KEYS_ENABLED` |
 
 Las rutas de integración permanecen detrás de `INTEGRATION_KEYS_ENABLED` y las de
 Alexa detrás de `ALEXA_INTEGRATION_ENABLED`; ambas están apagadas por defecto.

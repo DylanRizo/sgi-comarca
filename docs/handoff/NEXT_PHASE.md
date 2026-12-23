@@ -1,6 +1,14 @@
 # Next gates — consolidación, baseline verde y primer conteo controlado
 
-Updated: 2026-12-20.
+Updated: 2026-12-23.
+
+## Asistentes de terminal por MCP (ADR-030) — revisión y staging
+
+Implementado y probado en local en `claude/peaceful-dijkstra-rn4bp2`, apagado por
+defecto. REQUIRES_HUMAN_APPROVAL para fusionar, migrar, desplegar, encender
+`MCP_KEYS_ENABLED` y emitir llaves. Seguir el
+[orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
+Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
 
 ## MCP de catálogo — siguiente decisión
 
@@ -61,9 +69,8 @@ mutación.
 6. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
    no en el repositorio.
 7. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.
-8. CRM-5: publicar y desplegar la etapa A de WhatsApp
-   ([ADR-029](../decisions/ADR-029-whatsapp-channel.md)), aprobada e implementada.
-   Decidir sobre el riesgo de automatización con Meta que ya tiene el bot antes de
+8. CRM-5: comprobar con un teléfono real la etapa A de WhatsApp
+   ([ADR-029](../decisions/ADR-029-whatsapp-channel.md)), ya en staging. Decidir sobre el riesgo de automatización con Meta que ya tiene el bot antes de
    [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de Marketplace
    sin datos del comprador). No implementar ADR-028 ni las etapas B y C de WhatsApp
    sin aprobación.

@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { marketplaceBotInstanceKeyPattern } from '@sgi/contracts';
 import {
+  Equals,
   IsInt,
   IsString,
   IsUUID,
@@ -25,6 +26,10 @@ export class CreateIntegrationKeyDto {
   @Min(1)
   @Max(90)
   expiresInDays!: number;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @Equals('mcp.catalog.read')
+  scope?: 'mcp.catalog.read';
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()

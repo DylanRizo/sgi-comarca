@@ -1,6 +1,27 @@
 # SGI La Comarca — Current State
 
-Updated: 2026-12-20.
+Updated: 2026-12-23.
+
+## MCP para asistentes de terminal — implementado en local, 23 de diciembre de 2026
+
+[ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) da a Claude Code, Codex y
+Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está apagado
+por defecto (`MCP_KEYS_ENABLED`) en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar
+ni desplegar. Una lectura de staging del mismo día dio 404 en las rutas del MCP y
+200 en salud y disponibilidad. No se cambió staging ni se emitieron llaves reales.
+
+Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
+advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
+casos de Playwright de ajustes, integraciones, adaptación a pantallas y diálogos.
+La migración se aplicó también sobre una base con llaves previas de catálogo y de
+bot, que se conservaron.
+
+Se conectaron los clientes reales Claude Code 2.1.356, Codex 0.180.0 y Gemini CLI
+0.74.1 a la API local, cada uno con su llave. Codex ejecutó `get_stock` y la
+auditoría lo atribuyó a su llave. Claude y Gemini comprobaron la conexión, sin
+ejecutar consultas porque eso requiere una cuenta con sesión iniciada. Ninguna
+llave apareció en los registros. Falta probarlos contra staging. Ver la
+[guía de conexión](../integrations/mcp-assistants.md).
 
 ## MCP de catálogo — preparación de lectura de inventario
 
@@ -480,8 +501,9 @@ la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 
 CRM-5 (Marketplace y WhatsApp): el propietario aprobó el 2026-12-22 la etapa A de
 [ADR-029](../decisions/ADR-029-whatsapp-channel.md), «Abrir en WhatsApp» en la
-ficha. Está implementada en la rama `claude/crm-whatsapp-link`, solo en la web y sin
-desplegar. Las etapas B y C y
+ficha. Está en `main` (#52) y en staging desde el 2026-12-23: web en `23aaa64`; la API
+sigue en `bd04efc`, sin cambios. La promoción #53 no incluyó #51 (ADR-030), que
+necesita antes su migración. Las etapas B y C y
 [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) siguen `PROPOSED`: no hay
 migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
 reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
