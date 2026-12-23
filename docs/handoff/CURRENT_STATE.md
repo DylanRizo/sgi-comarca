@@ -2,18 +2,14 @@
 
 Updated: 2026-12-23.
 
-## MCP para asistentes de terminal — en staging y apagado, 23 de diciembre de 2026
+## MCP para asistentes de terminal — encendido en staging, 23 de diciembre de 2026
 
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) da a Claude Code, Codex y
-Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está en `main`
-(#51) y en staging (#55): API y web en `721157c`, con la migración aplicada y
-`MCP_KEYS_ENABLED` sin definir, así que la ruta responde 404. No se emitieron llaves
-de asistente. Ver la
-[evidencia](../integrations/mcp-assistants.md#liberación-apagada--2026-12-23).
-
-**Falta una corrección antes de encender.** El control de destino desplegado solo
-reconoce la base y el rol anteriores al 2026-12-22; con la base principal mantendría
-el 404. La corrección está en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar.
+Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está encendido en
+staging (`MCP_KEYS_ENABLED`): API en `0316415` y web en `721157c`, con la migración
+aplicada. Rechaza las peticiones sin llave válida. No se emitieron llaves de asistente y
+aún no se leyó el catálogo con una real. Ver la
+[evidencia](../integrations/mcp-assistants.md#encendido--2026-12-23).
 
 Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
@@ -444,7 +440,8 @@ Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
 #42) y desplegados en staging con la promoción
 [#46](https://github.com/DylanRizo/sgi-comarca/pull/46). Las correcciones posteriores
 del ingreso (#47) y del cambio de contraseña (#49) también están en staging: API y
-web en `bd04efc`. Desde el 2026-12-23 ambas están en `721157c` (#55).
+web en `bd04efc`. Desde el 2026-12-23 la web está en `721157c` (#55) y la API
+en `0316415` (#58).
 La base principal del piloto tiene 22 migraciones, 35 permisos, 66 tablas y 81
 triggers. Ver la [evidencia](../deployment/crm-pilot.md).
 

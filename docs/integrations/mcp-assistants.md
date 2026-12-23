@@ -1,8 +1,8 @@
 # Conectar Claude Code, Codex y Gemini CLI al catálogo
 
 Lectura del catálogo disponible con llaves propias
-([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). **No funciona en staging
-hasta que se autorice y encienda.** Mientras tanto la ruta responde 404.
+([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). Está encendido en
+staging desde el 2026-12-23, todavía sin llaves de asistente.
 
 ## 1. Crear una llave por asistente
 
@@ -106,5 +106,16 @@ El propietario autorizó los pasos 1 y 2. No se autorizó encender ni emitir lla
   prevista, y el pulso avanzó en la base.
 - **CI:** una prueba que compara tiempos de inicio de sesión falló en una de las dos
   ejecuciones del mismo commit (940 ms, límite 500) y pasó al repetirla.
-- **Pendiente antes del paso 3:** fusionar y desplegar la corrección del control de
-  destino. El código desplegado no reconoce la base principal y mantendría el 404.
+- **Control de destino:** el código desplegado no reconocía la base principal. Se
+  corrigió en #57 y se desplegó en la API con #58 (`0316415`, 06:23 UTC), todavía apagado.
+
+## Encendido — 2026-12-23
+
+El propietario autorizó el paso 3. `MCP_KEYS_ENABLED` se agregó en la API a las 06:34 UTC
+y quedó activa a las 06:36 UTC, sin cambiar otras variables.
+
+- `POST /api/v1/mcp` responde 401 sin llave y con una llave inventada, y 403 con `Origin`
+  o cookies. Esto confirma que la conexión configurada cumple el control de destino.
+- Ninguna de las 7 llaves existentes tiene `mcp.catalog.read`. El acceso de ChatGPT sigue
+  en 404. `health` y `ready` en 200 y ningún error en los registros.
+- Pendiente: pasos 4 y 5. Aún no se ha leído el catálogo con una llave real.
