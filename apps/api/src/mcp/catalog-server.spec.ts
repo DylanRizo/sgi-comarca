@@ -47,6 +47,10 @@ describe('MCP catalog', () => {
       mcpKeysEnabled: true,
     };
     expect(mcpKeyAccess(config)).toBe('staging');
+    const primary = databaseUrl
+      .replace('sgi_staging_owner', 'neondb_owner')
+      .replace('sgi_comarca_staging', 'neondb');
+    expect(mcpKeyAccess({ ...config, databaseUrl: primary })).toBe('staging');
     for (const change of [
       { mcpKeysEnabled: false },
       { integrationKeys: defaults.integrationKeys },
@@ -57,6 +61,9 @@ describe('MCP catalog', () => {
       ...[
         databaseUrl.replace('sgi_comarca_staging', 'production'),
         databaseUrl.replace('sgi_staging_owner', 'other'),
+        // Each role belongs to one database.
+        databaseUrl.replace('sgi_staging_owner', 'neondb_owner'),
+        primary.replace('verify-full', 'require'),
         databaseUrl.replace('verify-full', 'require'),
         databaseUrl.replace('.neon.tech', '.example.test'),
         databaseUrl + '&host=localhost',

@@ -20,13 +20,18 @@ cliente nuevo del bot se probó contra la API local: diez consultas ligeras segu
 no generaron ninguna transacción en PostgreSQL y un pulso completo generó 58. No se
 midió en staging el ahorro real.
 
-## MCP para asistentes de terminal — implementado en local, 23 de diciembre de 2026
+## MCP para asistentes de terminal — en staging y apagado, 23 de diciembre de 2026
 
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) da a Claude Code, Codex y
-Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está apagado
-por defecto (`MCP_KEYS_ENABLED`) en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar
-ni desplegar. Una lectura de staging del mismo día dio 404 en las rutas del MCP y
-200 en salud y disponibilidad. No se cambió staging ni se emitieron llaves reales.
+Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está en `main`
+(#51) y en staging (#55): API y web en `721157c`, con la migración aplicada y
+`MCP_KEYS_ENABLED` sin definir, así que la ruta responde 404. No se emitieron llaves
+de asistente. Ver la
+[evidencia](../integrations/mcp-assistants.md#liberación-apagada--2026-12-23).
+
+**Falta una corrección antes de encender.** El control de destino desplegado solo
+reconoce la base y el rol anteriores al 2026-12-22; con la base principal mantendría
+el 404. La corrección está en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar.
 
 Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
@@ -457,8 +462,8 @@ Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
 #42) y desplegados en staging con la promoción
 [#46](https://github.com/DylanRizo/sgi-comarca/pull/46). Las correcciones posteriores
 del ingreso (#47) y del cambio de contraseña (#49) también están en staging: API y
-web en `bd04efc`.
-La base principal del piloto tiene 21 migraciones, 35 permisos, 66 tablas y 81
+web en `bd04efc`. Desde el 2026-12-23 ambas están en `721157c` (#55).
+La base principal del piloto tiene 22 migraciones, 35 permisos, 66 tablas y 81
 triggers. Ver la [evidencia](../deployment/crm-pilot.md).
 
 Por decisión del propietario, la base creada el 2026-12-22 es la principal y la
@@ -519,12 +524,27 @@ la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 
 CRM-5 (Marketplace y WhatsApp): el propietario aprobó el 2026-12-22 la etapa A de
 [ADR-029](../decisions/ADR-029-whatsapp-channel.md), «Abrir en WhatsApp» en la
-ficha. Está implementada en la rama `claude/crm-whatsapp-link`, solo en la web y sin
-desplegar. Las etapas B y C y
+ficha. Está en `main` (#52) y en staging desde el 2026-12-23 (#53). Las etapas B y C y
 [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) siguen `PROPOSED`: no hay
 migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
 reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
 implementar.
+
+## Integration flake — login equivalence counted, not timed, 2026-12-23
+
+`authentication-services.integration.spec.ts` › "uses one public authentication
+error and equivalent Argon2 verification across invalid categories" compared the
+wall-clock spread of six logins with 500 ms and failed on a loaded GitHub runner
+(940 ms, run 51255904120, commit `3eabb2b`). That threshold did not protect the
+property either: with the dummy verification removed from `LoginService`, the old
+test still passed.
+
+The test now records the operations the login service asks of the real Argon2
+hasher. Each invalid category must perform exactly one verification, with the
+same variant, version, parameters, salt size and digest size as a real
+credential, and no hashing. Removing the dummy verification (for every category,
+or only for a missing user or a revoked credential), using a malformed or cheaper
+dummy hash, or hashing during login each make it fail. No product code changed.
 
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 
