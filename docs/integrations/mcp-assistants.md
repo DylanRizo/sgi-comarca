@@ -1,8 +1,8 @@
 # Conectar Claude Code, Codex y Gemini CLI al catálogo
 
 Lectura del catálogo disponible con llaves propias
-([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). **No funciona en staging
-hasta que se autorice y encienda.** Mientras tanto la ruta responde 404.
+([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). Está encendido en
+staging desde el 2026-12-23, en uso desde Claude Code en la nube y el chat de Claude.
 
 ## 1. Crear una llave por asistente
 
@@ -47,6 +47,24 @@ Comprobar con `gemini mcp list`.
   }
 }
 ```
+
+**Claude Code en la nube (también desde el celular).** Guardar la llave como secreto de
+red del entorno para `api-sgi.lacomarcanic.com`, con encabezado `Authorization` y prefijo
+`Bearer`. El proxy la agrega a cada petición: no hay que leerla ni escribirla en ningún
+archivo. La sesión consulta el MCP por HTTP, sin instalar un cliente:
+
+```bash
+curl -s -X POST https://api-sgi.lacomarcanic.com/api/v1/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_products","arguments":{"query":"falda"}}}'
+```
+
+**Chat de Claude (web y app).** No necesita OAuth. En `claude.ai/customize/connectors`,
+**Add custom connector** con la URL del MCP, **Sign-in method: API key** y **Send as:
+Authorization: Bearer**. Activarlo en cada chat desde **+ → Conectores**. Para cambiar la
+llave hay que quitar el conector y agregarlo de nuevo
+([documentación](https://claude.com/docs/connectors/custom/add-unlisted)).
 
 ## 3. Usarlo
 
@@ -106,5 +124,29 @@ El propietario autorizó los pasos 1 y 2. No se autorizó encender ni emitir lla
   prevista, y el pulso avanzó en la base.
 - **CI:** una prueba que compara tiempos de inicio de sesión falló en una de las dos
   ejecuciones del mismo commit (940 ms, límite 500) y pasó al repetirla.
-- **Pendiente antes del paso 3:** fusionar y desplegar la corrección del control de
-  destino. El código desplegado no reconoce la base principal y mantendría el 404.
+- **Control de destino:** el código desplegado no reconocía la base principal. Se
+  corrigió en #57 y se desplegó en la API con #58 (`0316415`, 06:23 UTC), todavía apagado.
+
+## Encendido — 2026-12-23
+
+El propietario autorizó el paso 3. `MCP_KEYS_ENABLED` se agregó en la API a las 06:34 UTC
+y quedó activa a las 06:36 UTC, sin cambiar otras variables.
+
+- `POST /api/v1/mcp` responde 401 sin llave y con una llave inventada, y 403 con `Origin`
+  o cookies. Esto confirma que la conexión configurada cumple el control de destino.
+- Ninguna de las 7 llaves existentes tiene `mcp.catalog.read`. El acceso de ChatGPT sigue
+  en 404. `health` y `ready` en 200 y ningún error en los registros.
+- **Prueba con llave (paso 4):** el propietario emitió una llave de un día y la guardó
+  como secreto de red de su entorno de Claude Code en la nube, sin pasar por el chat. El
+  catálogo completo coincidió con la base en número de productos y unidades. El
+  propietario cotejó código, cantidad y precio de tres productos con la pantalla.
+- **Revocación:** 401 en la primera petición posterior, unos segundos después. Las otras
+  7 llaves no cambiaron.
+- **Llave definitiva de la nube (paso 5, parcial):** el propietario emitió «Claude nube»,
+  vigente hasta el 2027-03-23, y la guardó como secreto de red. Leyó el catálogo completo.
+  Dos intentos anteriores con el mismo nombre quedaron revocados sin usarse.
+- **Conector de Claude:** el propietario lo agregó con la llave «Claude chat». Conectó con
+  200 y una consulta de existencias devolvió el dato esperado. El último uso de una llave
+  solo cambia al consultar productos, no al conectarse.
+- Pendiente: las consultas de «Claude nube» se hicieron con peticiones HTTP directas; falta
+  emitir las llaves de los clientes de terminal y probar con datos reales los clientes Claude Code, Codex y Gemini CLI.

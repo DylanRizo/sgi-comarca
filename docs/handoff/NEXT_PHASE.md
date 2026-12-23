@@ -10,14 +10,12 @@ con `sgi.monitor.check_minutes` en `30` hasta el 31 de diciembre y en `5` desde 
 1 de enero. Medir después las CU-hora de Neon y las horas de Render de una semana.
 Ver el [detalle](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-23).
 
-## Asistentes de terminal por MCP (ADR-030) — encendido
+## Asistentes de terminal por MCP (ADR-030) — llaves definitivas
 
-Desplegado en staging con el acceso apagado y la migración aplicada. Antes de
-encender hay que fusionar y desplegar la corrección del control de destino, que está
-en `claude/peaceful-dijkstra-rn4bp2`. REQUIRES_HUMAN_APPROVAL para eso, para encender
-`MCP_KEYS_ENABLED` y para emitir llaves. Seguir desde el paso 3 el
-[orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
-Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
+Encendido en staging y en uso desde Claude Code en la nube y el chat de Claude. Faltan
+las llaves y la prueba de los clientes de terminal, paso 5 del
+[orden de encendido](../integrations/mcp-assistants.md#encender-en-staging). Después,
+comprobar si las apps web de ChatGPT y Gemini admiten una llave fija o necesitan OAuth.
 
 ## MCP de catálogo — siguiente decisión
 
