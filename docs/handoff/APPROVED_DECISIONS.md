@@ -221,6 +221,21 @@ DEC-022, DEC-023, DEC-024 and DEC-025.
   staging. Linking sales to customers stays off until its own authorization.
   Only new operational sales may ever be linked, never by automatic matching.
   The personal-data policy and the other open points in ADR-027 remain pending.
+  Later that day the owner asked for the four team members to hold all four
+  `crm.*` permissions as direct grants; `finances.read` was not widened, so
+  amounts stay visible only to those who already had it.
+- On 2026-12-22 the owner approved stage A of
+  [ADR-029](../decisions/ADR-029-whatsapp-channel.md): a `wa.me` link on the
+  WhatsApp contacts of a CRM record, with no prefilled text and nothing recorded
+  automatically. Because the business only sells in Nicaragua for now, an
+  eight-digit number is treated as Nicaraguan (+505) when building that link; the
+  stored value and duplicate detection do not change. Stages B and C, and ADR-028,
+  remain proposed. Commits and deployment keep their own authorization.
+- On 2026-12-22 the owner made the Neon database created that day the primary
+  one for the pilot and the original database its contingency. This does not
+  open the production gates. Refreshing the contingency copy replaces its data
+  and needs its own authorization. See
+  [release evidence](../deployment/crm-pilot.md#base-de-datos).
 
 See [ADR-009](../decisions/ADR-009-sales-pricing-cost.md) for DEC-014/DEC-015
 and the operational pricing boundary.

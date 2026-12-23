@@ -1,6 +1,6 @@
 'use client';
 
-import type { CrmCustomerDetail } from '@sgi/contracts';
+import type { CrmContactPointView, CrmCustomerDetail } from '@sgi/contracts';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -17,9 +17,44 @@ import {
   customerKindLabel,
   formatCrmDateTime,
 } from '@/lib/crm/presentation';
+import { whatsAppLink } from '@/lib/crm/whatsapp-link';
 import { crmApi } from '@/lib/http/crm-api';
 import { presentReadError } from '@/lib/inventory/read-error';
 import { useAuth } from '@/providers/auth-provider';
+
+/**
+ * ADR-029 stage A. Opens the chat in another tab; the SGI cannot know whether a
+ * message was sent, so it records nothing by itself.
+ */
+function WhatsAppAction({
+  onOpened,
+  point,
+}: Readonly<{ onOpened: () => void; point: CrmContactPointView }>) {
+  const href = whatsAppLink(point.value);
+  if (!href) {
+    return (
+      <span className="detail-label">
+        Número incompleto para WhatsApp. Agrégalo de nuevo con + y el código de
+        país.
+      </span>
+    );
+  }
+  return (
+    <a
+      className="table-link"
+      href={href}
+      onClick={onOpened}
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      Abrir en WhatsApp
+      <span className="visually-hidden">
+        {' '}
+        el {point.value} (se abre en otra pestaña)
+      </span>
+    </a>
+  );
+}
 
 /** ADR-027 CRM-1 customer record. Activity, opportunities and purchases follow. */
 export function CustomerDetailView({
@@ -33,6 +68,8 @@ export function CustomerDetailView({
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [whatsAppOpened, setWhatsAppOpened] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const restoreKeyRef = useRef(crypto.randomUUID());
@@ -251,7 +288,15 @@ export function CustomerDetailView({
                           {contactKindLabel(point.kind)}
                         </td>
                         <td data-label="Contacto">
-                          <strong>{point.value}</strong>
+                          <div className="crm-contact-value">
+                            <strong>{point.value}</strong>
+                            {point.kind === 'WHATSAPP' ? (
+                              <WhatsAppAction
+                                onOpened={() => setWhatsAppOpened(true)}
+                                point={point}
+                              />
+                            ) : null}
+                          </div>
                         </td>
                         <td data-label="Etiqueta">{point.label ?? '—'}</td>
                         <td data-label="Principal">
@@ -263,6 +308,34 @@ export function CustomerDetailView({
                 </table>
               </div>
             )}
+            {whatsAppOpened && canManage && !customer.archived ? (
+              <div
+                className="form-feedback crm-whatsapp-prompt"
+                data-tone="info"
+                role="status"
+              >
+                <span>
+                  WhatsApp se abrió en otra pestaña. Si conversaron, anótalo: el
+                  SGI no registra nada por sí solo.
+                </span>
+                <div className="crm-whatsapp-prompt-actions">
+                  <button
+                    className="secondary-button"
+                    onClick={() => setRecording(true)}
+                    type="button"
+                  >
+                    Anotar conversación
+                  </button>
+                  <button
+                    className="secondary-button"
+                    onClick={() => setWhatsAppOpened(false)}
+                    type="button"
+                  >
+                    Ahora no
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           <section className="detail-section" aria-labelledby="crm-notes">
@@ -273,7 +346,12 @@ export function CustomerDetailView({
           </section>
 
           <CustomerSalesSections customer={customer} />
-          <CustomerCommercialSections customer={customer} />
+          <CustomerCommercialSections
+            customer={customer}
+            onRecordingChange={setRecording}
+            onRecorded={() => setWhatsAppOpened(false)}
+            recording={recording}
+          />
         </>
       ) : null}
 
