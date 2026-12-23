@@ -338,8 +338,8 @@ necesitarían tablas propias.
 8. Exportar listas con datos personales (resuelto el 2026-12-21: decisión 7,
    con `crm.export` y auditoría).
 9. Enlace «Abrir en WhatsApp» (`wa.me`) en la ficha: el propietario lo eligió el
-   2026-12-22 como primera etapa; falta aprobar ADR-029 y la regla para números
-   sin código de país.
+   2026-12-22 como primera etapa (resuelto ese día: etapa A de ADR-029 aprobada;
+   ocho dígitos son un número de Nicaragua).
 10. Acciones CRM que un agente puede ejecutar vía MCP sin confirmación humana.
 11. Si una oportunidad perdida puede reabrirse (hoy no: el cierre es definitivo
     y se crea una nueva).

@@ -4453,6 +4453,37 @@ a {
   padding-inline-start: 1.2rem;
 }
 
+/* ADR-029 stage A: the WhatsApp link sits under its number. */
+.crm-contact-value {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.crm-contact-value > .table-link {
+  padding-block: 0.3rem;
+}
+
+.crm-whatsapp-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-start: 0.75rem;
+}
+
+.crm-whatsapp-prompt > span {
+  flex: 1 1 16rem;
+}
+
+.crm-whatsapp-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .crm-notes {
   margin: 0;
   overflow-wrap: anywhere;

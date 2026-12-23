@@ -2,12 +2,14 @@
 
 ## Estado
 
-`PROPOSED` — `REQUIRES_HUMAN_APPROVAL`. Redactado el 2026-12-22 a pedido del
-propietario (CRM-5 de [ADR-027](ADR-027-crm-native.md)).
+**Etapa A: `ACCEPTED`** por el propietario el 2026-12-22, con la regla de números
+de Nicaragua (decisión 4). **Etapas B y C: `PROPOSED`** —
+`REQUIRES_HUMAN_APPROVAL`. Redactado el 2026-12-22 a pedido del propietario (CRM-5
+de [ADR-027](ADR-027-crm-native.md)).
 
-Es solo un documento. No autoriza código, migraciones, rutas públicas, permisos,
-cuentas de Meta, contratación de proveedores, gastos, commits, staging ni
-despliegues. Cada etapa necesita su propia autorización.
+Para las etapas B y C no autoriza código, migraciones, rutas públicas, permisos,
+cuentas de Meta, contratación de proveedores ni gastos. Commits, staging y
+despliegues se autorizan aparte en todas las etapas.
 
 `docs/project-brief.md` §7 excluye WhatsApp Business API de V1. Esa exclusión
 sigue vigente. Aprobar la etapa A no la modifica; aprobar la etapa B sí.
@@ -17,8 +19,8 @@ sigue vigente. Aprobar la etapa A no la modifica; aprobar la etapa B sí.
 - Parte de las ventas se conversa por WhatsApp. El CRM guarda el número como punto
   de contacto y permite anotar a mano una interacción de tipo `WHATSAPP`, pero no
   abre la conversación ni la recibe.
-- Los teléfonos se guardan normalizados a dígitos **sin inferir el país**, porque
-  esa regla no se ha aprobado.
+- Los teléfonos se guardan normalizados a dígitos **sin inferir el país**. La
+  decisión 4 afecta solo al enlace, no a lo guardado ni a la búsqueda de duplicados.
 - `crm_interactions` es inmutable: no puede contener texto que deba eliminarse
   después.
 - El SGI no tiene cron, colas ni almacenamiento de archivos, y su API de staging
@@ -31,6 +33,8 @@ sigue vigente. Aprobar la etapa A no la modifica; aprobar la etapa B sí.
    Business del teléfono y en el SGI.
 3. **Texto con plazo limitado**: 90 días, ajustable. En la ficha queda solo el
    resumen de la interacción, sin fotos ni audios.
+4. **Etapa A aprobada, y ocho dígitos son un número de Nicaragua**: «de momento solo
+   vendo a Nicaragua». Si se vende a otro país, la regla se revisa.
 
 ## Etapas
 
@@ -46,10 +50,10 @@ sigue vigente. Aprobar la etapa A no la modifica; aprobar la etapa B sí.
   `https://wa.me/<número>`. Un contacto de tipo teléfono no lo ofrece: tener
   teléfono no implica usar WhatsApp.
 - `wa.me` exige el número completo en formato internacional, sin ceros iniciales,
-  signos ni separadores [F1]. El enlace aparece solo si el valor se escribió con
-  `+` y código de país, o si sus dígitos son 505 seguidos de ocho. En otro caso, la
-  ficha pide completar el código de país. **No se antepone 505 por suposición**
-  (pendiente 2).
+  signos ni separadores [F1]. El enlace aparece si el valor tiene ocho dígitos (se
+  antepone 505, decisión 4), si sus dígitos son 505 seguidos de ocho, o si se
+  escribió con `+` y otro código de país. En otro caso no hay enlace y la ficha pide
+  agregar el número completo.
 - Sin texto prellenado: el enlace no lleva nombre, producto ni monto.
 - Se abre en otra pestaña con `noopener noreferrer`. Al volver, la ficha ofrece el
   formulario de interacción existente. El SGI no registra nada por sí solo, porque
@@ -253,11 +257,10 @@ conviene tenerlas antes de cargar fichas reales:
 
 ## Decisiones pendientes (`REQUIRES_HUMAN_APPROVAL`)
 
-Para la etapa A:
+Para la etapa A (resueltas el 2026-12-22, decisión 4):
 
-1. Aprobar la etapa A.
-2. Si un número de ocho dígitos debe tratarse como nicaragüense (propuesto: no
-   suponerlo y pedir el código de país).
+1. Aprobar la etapa A: **aprobada**.
+2. Si un número de ocho dígitos debe tratarse como nicaragüense: **sí**.
 
 Para la etapa B:
 

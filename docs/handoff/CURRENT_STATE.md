@@ -478,10 +478,12 @@ CSV auditada (contactos primarios, sin notas ni ventas, máximo 5 000 filas) y
 la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 `sales.read` y los montos `finances.read`, con la cobertura de vínculo visible.
 
-CRM-5 (Marketplace y WhatsApp) son solo documentos en la rama apilada
-`claude/crm-channels`: [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md)
-y [ADR-029](../decisions/ADR-029-whatsapp-channel.md), ambos `PROPOSED`. No hay
-código, migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
+CRM-5 (Marketplace y WhatsApp): el propietario aprobó el 2026-12-22 la etapa A de
+[ADR-029](../decisions/ADR-029-whatsapp-channel.md), «Abrir en WhatsApp» en la
+ficha. Está implementada en la rama `claude/crm-whatsapp-link`, solo en la web y sin
+desplegar. Las etapas B y C y
+[ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) siguen `PROPOSED`: no hay
+migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
 reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
 implementar.
 
