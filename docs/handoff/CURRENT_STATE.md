@@ -509,6 +509,22 @@ migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
 reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
 implementar.
 
+## Integration flake — login equivalence counted, not timed, 2026-12-23
+
+`authentication-services.integration.spec.ts` › "uses one public authentication
+error and equivalent Argon2 verification across invalid categories" compared the
+wall-clock spread of six logins with 500 ms and failed on a loaded GitHub runner
+(940 ms, run 51255904120, commit `3eabb2b`). That threshold did not protect the
+property either: with the dummy verification removed from `LoginService`, the old
+test still passed.
+
+The test now records the operations the login service asks of the real Argon2
+hasher. Each invalid category must perform exactly one verification, with the
+same variant, version, parameters, salt size and digest size as a real
+credential, and no hashing. Removing the dummy verification (for every category,
+or only for a missing user or a revoked credential), using a malformed or cheaper
+dummy hash, or hashing during login each make it fail. No product code changed.
+
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 
 A full `pnpm test:integration` run once failed
