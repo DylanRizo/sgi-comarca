@@ -8,8 +8,9 @@ Updated: 2026-12-23.
 Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está encendido en
 staging (`MCP_KEYS_ENABLED`): API en `0316415` y web en `721157c`, con la migración
 aplicada. Rechaza las peticiones sin llave válida. Una llave de un día
-leyó el catálogo real, coincidió con el SGI y se revocó con 401 inmediato. Faltan las
-llaves definitivas y probar los clientes de terminal con datos reales. Ver la
+leyó el catálogo real, coincidió con el SGI y se revocó con 401 inmediato. «Claude nube»
+es la única llave de asistente activa. Falta probar los clientes de terminal con datos
+reales. Ver la
 [evidencia](../integrations/mcp-assistants.md#encendido--2026-12-23).
 
 Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una

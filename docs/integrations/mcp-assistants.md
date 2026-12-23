@@ -2,7 +2,7 @@
 
 Lectura del catálogo disponible con llaves propias
 ([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). Está encendido en
-staging desde el 2026-12-23, probado con una llave corta ya revocada.
+staging desde el 2026-12-23, con una llave activa para Claude Code en la nube.
 
 ## 1. Crear una llave por asistente
 
@@ -46,6 +46,18 @@ Comprobar con `gemini mcp list`.
     }
   }
 }
+```
+
+**Claude Code en la nube (también desde el celular).** Guardar la llave como secreto de
+red del entorno para `api-sgi.lacomarcanic.com`, con encabezado `Authorization` y prefijo
+`Bearer`. El proxy la agrega a cada petición: no hay que leerla ni escribirla en ningún
+archivo. La sesión consulta el MCP por HTTP, sin instalar un cliente:
+
+```bash
+curl -s -X POST https://api-sgi.lacomarcanic.com/api/v1/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_products","arguments":{"query":"falda"}}}'
 ```
 
 ## 3. Usarlo
@@ -124,5 +136,8 @@ y quedó activa a las 06:36 UTC, sin cambiar otras variables.
   propietario cotejó código, cantidad y precio de tres productos con la pantalla.
 - **Revocación:** 401 en la primera petición posterior, unos segundos después. Las otras
   7 llaves no cambiaron.
-- Pendiente: paso 5. Las consultas se hicieron con peticiones HTTP directas desde la nube;
-  falta probar con datos reales los clientes Claude Code, Codex y Gemini CLI.
+- **Llave definitiva de la nube (paso 5, parcial):** el propietario emitió «Claude nube»,
+  vigente hasta el 2027-03-23, y la guardó como secreto de red. Leyó el catálogo completo.
+  Dos intentos anteriores con el mismo nombre quedaron revocados sin usarse.
+- Pendiente: las consultas se hicieron con peticiones HTTP directas desde la nube; falta
+  emitir las llaves de los clientes de terminal y probar con datos reales los clientes Claude Code, Codex y Gemini CLI.
