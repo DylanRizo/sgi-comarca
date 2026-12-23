@@ -50,23 +50,32 @@ Revisar la rama, la compatibilidad TLS y el retorno a la versión anterior
 antes del despliegue. Verificar después el cierre de las rutas del MCP.
 Mantener separadas las decisiones de CRM, Tesorería y control del bot.
 
-## CRM nativo (ADR-027) — revisión de CRM-1 a CRM-4
+## CRM nativo (ADR-027) — puesta en uso de CRM-1 a CRM-4 y revisión de CRM-5
 
-1. ADR-027 está aprobado para CRM-1 a CRM-4 (2026-12-22). Resolver sus decisiones
-   pendientes, en especial la política de datos personales (5).
-2. La fusión y el despliegue en staging están autorizados; el vínculo con ventas
-   sigue apagado.
-3. Coordinar con el MCP (ADR-026) el orden de fusión, los conteos exactos de
-   permisos/tablas/triggers y las acciones CRM permitidas a un agente.
-4. Gates de staging separados: respaldo verificado, migraciones, bootstrap
-   (35 permisos), siembra de canales y etapas, asignación de `crm.*` por panel,
-   despliegue y, al final, activación del vínculo con ventas
-   (`crm:activate-sale-links`, decisión pendiente 4).
-5. Revisar los PR borrador #34, #35 y #36.
-6. Revisar CRM-4 en `claude/crm-insights` (decisiones pendientes 16 a 18 de
-   ADR-027), en su PR borrador apilado sobre `claude/crm-sales-link`.
-   Asignar `crm.export` solo a quien deba sacar datos personales del SGI.
-   Después, CRM-5 (ADRs de Marketplace y WhatsApp, sin código).
+CRM-1 a CRM-4 están fusionados y desplegados en staging. Ver la
+[evidencia](../deployment/crm-pilot.md) y revalidar el entorno antes de otra
+mutación.
+
+1. Completar la revisión visual autenticada de las pantallas publicadas.
+2. Resolver las decisiones pendientes de ADR-027, en especial la política de datos
+   personales (5), antes de cargar fichas reales en cantidad.
+3. Activar el vínculo con ventas (`crm:activate-sale-links`, decisión pendiente 4)
+   solo con autorización aparte. El instante de activación no se puede mover.
+4. Vigilar la cuota mensual de la base principal. La original se detuvo por agotarla.
+5. Poner al día la base de contingencia (la original) cuando se renueve su cuota:
+   requiere autorización, porque reemplaza sus datos por los de la principal. Hasta
+   entonces no apuntar ninguna conexión a ella: le faltan los movimientos recientes y
+   el CRM.
+6. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
+   no en el repositorio.
+7. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.
+8. Revisar CRM-5, solo documentos:
+   [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de
+   Marketplace sin datos del comprador) y
+   [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas).
+   Primero, aprobar o no la etapa A de WhatsApp y decidir sobre el riesgo de
+   automatización con Meta que ya tiene el bot. No implementar ninguno sin
+   aprobación.
 
 ## Tesorería T1 — apertura operativa pendiente
 
