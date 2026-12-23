@@ -130,3 +130,15 @@ ventas.
 Ver [NEXT_PHASE](../handoff/NEXT_PHASE.md): revisar las pantallas con sesión,
 resolver la política de datos personales y, con autorización aparte, activar el
 vínculo con ventas.
+
+## Etapa A de WhatsApp — 2026-12-23
+
+El propietario autorizó publicarla y desplegarla. #52 se fusionó en `main` y #53 la
+promovió a staging desde la rama de la función, no desde `main`: `main` ya contenía #51
+(ADR-030), cuya migración no está aplicada en staging y exige autorización aparte. **La
+próxima promoción desde `main` arrastrará #51.**
+
+- Solo cambió la web, activa en `23aaa64` a las 05:20 UTC. La API sigue en `bd04efc`.
+- Páginas principales en 200, `health` y `ready` en 200, CRM sin sesión en 401, el
+  enlace presente en el código servido y ningún error en los logs tras el despliegue.
+- Pendiente: abrir un chat real. `wa.me` no es accesible desde el entorno de pruebas.
