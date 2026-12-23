@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 import type { appConfig } from '../../config/app.config.js';
+import {
+  isNeonHost,
+  isStagingDatabase,
+  isStagingService,
+} from '../staging-target.js';
 
 const staging = z.strictObject({
-  databaseHost: z
-    .string()
-    .regex(/^ep-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.us-east-1\.aws\.neon\.tech$/u),
+  databaseHost: z.string().refine(isNeonHost),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   catalog: z.literal('available').optional(),
@@ -15,26 +18,6 @@ const staging = z.strictObject({
 // Render service, origins and pinned staging DB may opt in together.
 export const stagingWeb = 'https://sgi.lacomarcanic.com';
 const backupWeb = 'https://sgi-comarca-web-staging.onrender.com';
-
-function stagingDatabase(db: URL, host: string) {
-  const params = db.searchParams;
-  return (
-    ['postgres:', 'postgresql:'].includes(db.protocol) &&
-    db.hostname === host &&
-    (!db.port || db.port === '5432') &&
-    db.username === 'sgi_staging_owner' &&
-    db.pathname === '/sgi_comarca_staging' &&
-    !db.hash &&
-    params.get('sslmode') === 'verify-full' &&
-    [...params].every(
-      ([key, value]) =>
-        params.getAll(key).length === 1 &&
-        (key === 'sslmode' ||
-          (key === 'channel_binding' && value === 'require') ||
-          (key === 'schema' && value === 'public')),
-    )
-  );
-}
 
 export function pilotWindow(config: ReturnType<typeof appConfig>) {
   const db = URL.parse(config.databaseUrl);
@@ -53,13 +36,9 @@ export function pilotWindow(config: ReturnType<typeof appConfig>) {
   }
   const web = config.webOrigins;
   if (
-    config.nodeEnvironment !== 'production' ||
-    config.mcpChatGptRenderOrigin !==
-      'https://sgi-comarca-api-staging.onrender.com' ||
-    config.apiOrigin !== 'https://api-sgi.lacomarcanic.com' ||
+    !isStagingService(config) ||
     web[0] !== stagingWeb ||
-    !(web.length === 1 || (web.length === 2 && web[1] === backupWeb)) ||
-    config.mcpLocalKeyId
+    !(web.length === 1 || (web.length === 2 && web[1] === backupWeb))
   )
     return null;
   try {
@@ -78,7 +57,8 @@ export function pilotWindow(config: ReturnType<typeof appConfig>) {
     const endsAt = Date.parse(input.endsAt);
     if (
       !(endsAt > startsAt && endsAt - startsAt <= 3_600_000) ||
-      !stagingDatabase(db, input.databaseHost)
+      db.hostname !== input.databaseHost ||
+      !isStagingDatabase(db)
     )
       return null;
     return { startsAt, endsAt, staging: true };

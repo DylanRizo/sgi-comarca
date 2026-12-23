@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  IntegrationKeyScope,
   IntegrationKeyStatus,
   IntegrationKeySummary,
 } from '@sgi/contracts';
@@ -16,6 +17,17 @@ const statusLabels: Record<IntegrationKeyStatus, string> = {
   EXPIRED: 'Caducada',
   REVOKED: 'Revocada',
 };
+
+const purposeLabels: Record<IntegrationKeyScope, string> = {
+  'inventory.read': 'Lectura de catálogo',
+  'marketplace-bot.sync': 'Bot',
+  'mcp.catalog.read': 'Asistente de IA',
+};
+
+const purposes = ['catalog', 'assistant', 'bot'] as const;
+type Purpose = (typeof purposes)[number];
+
+const defaultName = 'Bot de Marketplace';
 
 const statusTones: Record<IntegrationKeyStatus, string> = {
   ACTIVE: 'success',
@@ -44,9 +56,9 @@ export default function IntegrationsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
-  const [name, setName] = useState('Bot de Marketplace');
+  const [name, setName] = useState(defaultName);
   const [expiresInDays, setExpiresInDays] = useState(90);
-  const [purpose, setPurpose] = useState<'catalog' | 'bot'>('catalog');
+  const [purpose, setPurpose] = useState<Purpose>('catalog');
   const [instanceKey, setInstanceKey] = useState('');
   const [busy, setBusy] = useState('');
   const [secret, setSecret] = useState('');
@@ -85,6 +97,9 @@ export default function IntegrationsPage() {
           name: name.trim(),
           ...(purpose === 'bot'
             ? { marketplaceBotInstanceKey: instanceKey.trim() }
+            : {}),
+          ...(purpose === 'assistant'
+            ? { scope: 'mcp.catalog.read' as const }
             : {}),
         },
         await getCsrfToken(),
@@ -135,8 +150,8 @@ export default function IntegrationsPage() {
         <div>
           <h1>Integraciones</h1>
           <p>
-            Gestiona las llaves de lectura del catálogo y de sincronización del
-            bot.
+            Gestiona las llaves de lectura del catálogo, de asistentes de IA y
+            de sincronización del bot.
           </p>
         </div>
         {allowed ? (
@@ -205,14 +220,28 @@ export default function IntegrationsPage() {
           <section className="work-panel">
             <h2>Nueva llave</h2>
             <form onSubmit={(event) => void createKey(event)}>
-              <FormField label="Uso de la llave">
+              <FormField
+                label="Uso de la llave"
+                {...(purpose === 'assistant'
+                  ? {
+                      hint: 'Para Claude Code, Codex o Gemini CLI. Solo consulta existencias y precios de venta; no modifica nada. Crea una llave por asistente.',
+                    }
+                  : {})}
+              >
                 <select
                   value={purpose}
-                  onChange={(event) =>
-                    setPurpose(event.target.value === 'bot' ? 'bot' : 'catalog')
-                  }
+                  onChange={(event) => {
+                    const next =
+                      purposes.find((item) => item === event.target.value) ??
+                      'catalog';
+                    setPurpose(next);
+                    // The suggested name would mislabel an assistant key.
+                    if (next === 'assistant' && name === defaultName)
+                      setName('');
+                  }}
                 >
                   <option value="catalog">Lectura de catálogo</option>
+                  <option value="assistant">Asistente de IA</option>
                   <option value="bot">Sincronización del bot</option>
                 </select>
               </FormField>
@@ -291,7 +320,9 @@ export default function IntegrationsPage() {
                         <small>
                           {key.marketplaceBotInstanceKey
                             ? `Bot · ${key.marketplaceBotInstanceKey}`
-                            : 'Lectura de catálogo'}
+                            : key.scopes
+                                .map((scope) => purposeLabels[scope])
+                                .join(', ')}
                         </small>
                         <br />
                         <small>Empieza por {key.keyPrefix}…</small>

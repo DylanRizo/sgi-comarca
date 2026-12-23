@@ -1,37 +1,69 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
 import { appConfig } from '../config/app.config.js';
 import { createCatalogServer } from './catalog-server.js';
-import { localPilotEnabled } from './mcp-local.guard.js';
+import { mcpKeyAccess } from './mcp-key-access.guard.js';
 
-describe('MCP local pilot', () => {
-  it('requires explicit opt-in, a loopback API and database, and no proxy', () => {
-    const defaults = appConfig();
+describe('MCP catalog', () => {
+  const defaults = appConfig();
+  const integrationKeys = { ...defaults.integrationKeys, enabled: true };
+
+  it('opens assistant keys locally only on opt-in, a loopback API and database, and no proxy', () => {
     const config = {
       ...defaults,
       nodeEnvironment: 'test',
       apiOrigin: 'http://127.0.0.1:3001',
       databaseUrl: 'postgresql://localhost:5433/test',
       trustProxyHops: 0,
-      integrationKeys: { ...defaults.integrationKeys, enabled: true },
-      mcpLocalKeyId: randomUUID(),
+      integrationKeys,
+      mcpKeysEnabled: true,
     };
-    expect(localPilotEnabled(config)).toBe(true);
+    expect(mcpKeyAccess(config)).toBe('local');
     for (const change of [
-      { mcpLocalKeyId: null },
-      { mcpLocalKeyId: 'invalid' },
+      { mcpKeysEnabled: false },
       { nodeEnvironment: 'production' },
       { nodeEnvironment: 'staging' },
       { apiOrigin: 'https://example.org' },
       { databaseUrl: 'postgresql://example.org/test' },
       { databaseUrl: 'postgresql://localhost/test?host=example.org' },
       { trustProxyHops: 1 },
-      { integrationKeys: { ...config.integrationKeys, enabled: false } },
-    ]) {
-      expect(localPilotEnabled({ ...config, ...change })).toBe(false);
-    }
+      { integrationKeys: defaults.integrationKeys },
+    ])
+      expect(mcpKeyAccess({ ...config, ...change })).toBeNull();
+  });
+
+  it('opens assistant keys remotely only in the designated staging service and database', () => {
+    const databaseUrl =
+      'postgresql://sgi_staging_owner@ep-example.c-2.us-east-1.aws.neon.tech/sgi_comarca_staging?sslmode=verify-full&channel_binding=require';
+    const config = {
+      ...defaults,
+      nodeEnvironment: 'production',
+      apiOrigin: 'https://api-sgi.lacomarcanic.com',
+      renderOrigin: 'https://sgi-comarca-api-staging.onrender.com',
+      databaseUrl,
+      trustProxyHops: 1,
+      integrationKeys,
+      mcpKeysEnabled: true,
+    };
+    expect(mcpKeyAccess(config)).toBe('staging');
+    for (const change of [
+      { mcpKeysEnabled: false },
+      { integrationKeys: defaults.integrationKeys },
+      { nodeEnvironment: 'test' },
+      { renderOrigin: undefined },
+      { renderOrigin: 'https://production.onrender.com' },
+      { apiOrigin: 'https://api.example.test' },
+      ...[
+        databaseUrl.replace('sgi_comarca_staging', 'production'),
+        databaseUrl.replace('sgi_staging_owner', 'other'),
+        databaseUrl.replace('verify-full', 'require'),
+        databaseUrl.replace('.neon.tech', '.example.test'),
+        databaseUrl + '&host=localhost',
+        'not a url',
+      ].map((databaseUrl) => ({ databaseUrl })),
+    ])
+      expect(mcpKeyAccess({ ...config, ...change })).toBeNull();
   });
 
   it('offers only paginated read tools for the available staging catalog', async () => {

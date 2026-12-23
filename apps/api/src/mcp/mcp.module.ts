@@ -11,13 +11,13 @@ import {
   ChatGptDiscoveryController,
 } from './chatgpt/chatgpt.controller.js';
 import { McpController } from './mcp.controller.js';
-import { McpLocalGuard } from './mcp-local.guard.js';
+import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Module({
   imports: [AuthModule, IntegrationsModule],
   controllers: [McpController, ChatGptDiscoveryController, ChatGptController],
   providers: [
-    McpLocalGuard,
+    McpKeyAccessGuard,
     {
       provide: ChatGptAccessService,
       inject: [DatabaseService, appConfig.KEY, EffectivePermissionsService],

@@ -151,7 +151,8 @@ No usa JWT, `localStorage` ni `sessionStorage` para autenticación. Las rutas so
 privadas por defecto; solo health, ready, activación, login y el intercambio
 OAuth servidor-a-servidor de Alexa (`POST /api/v1/alexa/oauth/token`, ADR-016)
 son públicas. Las llaves de integración de solo lectura (ADR-017) solo
-autorizan `GET /api/v1/integrations/catalog`.
+autorizan `GET /api/v1/integrations/catalog`; las de asistente de IA (ADR-030)
+solo `POST /api/v1/mcp`.
 
 ## Validaciones
 

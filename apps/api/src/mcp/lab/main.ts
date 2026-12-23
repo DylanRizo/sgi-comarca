@@ -26,7 +26,7 @@ async function serve() {
     SESSION_COOKIE_NAME: 'sgi_catalog_lab',
     MCP_CHATGPT_ENABLED: 'true',
     MCP_CHATGPT_PRODUCT_CODES: 'synthetic-all',
-    MCP_LOCAL_CATALOG_KEY_ID: '',
+    MCP_KEYS_ENABLED: 'false',
     INTEGRATION_KEYS_ENABLED: 'false',
     ALEXA_INTEGRATION_ENABLED: 'false',
     MARKETPLACE_BOT_CONTROL_ENABLED: 'false',

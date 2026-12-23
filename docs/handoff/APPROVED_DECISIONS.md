@@ -6,6 +6,11 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
+- On 2026-12-23 the owner chose terminal assistants (Claude Code, Codex and
+  Gemini CLI) with one revocable key each as the next MCP phase, ahead of web
+  apps. [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) covers code, one
+  constraint-only migration and local tests. Merge, staging migration,
+  deployment, activation and real keys were not approved.
 - On 2026-12-20 and 2026-12-21 the owner approved the five-code staging
   promotion with MCP disabled, verified TLS, a 60-minute read-only window
   in private ChatGPT and a separate 30-minute maximum revocation test

@@ -206,6 +206,26 @@ test.describe('Integration keys', () => {
     expect((await readCatalog(request, secret)).status()).toBe(401);
   });
 
+  test('issues an assistant key that is separate from the publisher catalog', async ({
+    page,
+    request,
+  }) => {
+    const name = `Asistente E2E ${String(Date.now())}`;
+    await login(request, page);
+    await page.goto('/settings/integrations');
+    await page.getByLabel('Uso de la llave').selectOption('assistant');
+    // The bot's suggested name must not label an assistant key.
+    await expect(page.getByLabel('Nombre')).toHaveValue('');
+    await expect(page.getByText(/no modifica nada/u)).toBeVisible();
+    await page.getByLabel('Nombre').fill(name);
+    await page.getByRole('button', { name: 'Crear llave' }).click();
+    const secret = await page.getByLabel('Llave de integración').inputValue();
+    expect((await readCatalog(request, secret)).status()).toBe(403);
+    await expect(page.getByRole('row').filter({ hasText: name })).toContainText(
+      'Asistente de IA',
+    );
+  });
+
   test('connects a bot installation and respects listing action eligibility', async ({
     page,
     request,
