@@ -501,8 +501,9 @@ la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 
 CRM-5 (Marketplace y WhatsApp): el propietario aprobó el 2026-12-22 la etapa A de
 [ADR-029](../decisions/ADR-029-whatsapp-channel.md), «Abrir en WhatsApp» en la
-ficha. Está implementada en la rama `claude/crm-whatsapp-link`, solo en la web y sin
-desplegar. Las etapas B y C y
+ficha. Está en `main` (#52) y en staging desde el 2026-12-23: web en `23aaa64`; la API
+sigue en `bd04efc`, sin cambios. La promoción #53 no incluyó #51 (ADR-030), que
+necesita antes su migración. Las etapas B y C y
 [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) siguen `PROPOSED`: no hay
 migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
 reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de

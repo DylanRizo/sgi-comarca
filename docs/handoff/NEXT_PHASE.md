@@ -69,9 +69,8 @@ mutación.
 6. Aclarar el valor `new_value` de `daily_closing_status` que existe en staging y
    no en el repositorio.
 7. Acordar con el MCP (ADR-026) qué acciones del CRM se permiten a un agente.
-8. CRM-5: publicar y desplegar la etapa A de WhatsApp
-   ([ADR-029](../decisions/ADR-029-whatsapp-channel.md)), aprobada e implementada.
-   Decidir sobre el riesgo de automatización con Meta que ya tiene el bot antes de
+8. CRM-5: comprobar con un teléfono real la etapa A de WhatsApp
+   ([ADR-029](../decisions/ADR-029-whatsapp-channel.md)), ya en staging. Decidir sobre el riesgo de automatización con Meta que ya tiene el bot antes de
    [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de Marketplace
    sin datos del comprador). No implementar ADR-028 ni las etapas B y C de WhatsApp
    sin aprobación.
