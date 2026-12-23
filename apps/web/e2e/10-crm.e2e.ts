@@ -196,6 +196,97 @@ test.describe('ADR-027 CRM directory', () => {
     ).toHaveCount(0);
   });
 
+  test('opens the WhatsApp chat and offers to write it down', async ({
+    context,
+    page,
+    request,
+  }) => {
+    // The chat page is served here, so the test does not depend on WhatsApp.
+    await context.route('https://wa.me/**', (route) =>
+      route.fulfill({ body: 'WhatsApp', contentType: 'text/html' }),
+    );
+    await database.grantCrm(['crm.read', 'crm.manage']);
+    await activateAndLogin(request, page);
+    const phone = uniqueNumber();
+    await page.goto('/crm');
+    await createCustomer(page, `WhatsApp E2E ${phone}`, phone);
+    const main = page.locator('#main-content');
+    const link = main.getByRole('link', { name: /^Abrir en WhatsApp/u });
+    await expect(link).toHaveAttribute('href', `https://wa.me/505${phone}`);
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(
+      main.getByText('Sin interacciones registradas.'),
+    ).toBeVisible();
+
+    const opened = context.waitForEvent('page');
+    await link.focus();
+    await page.keyboard.press('Enter');
+    const chat = await opened;
+    await expect(chat).toHaveURL(`https://wa.me/505${phone}`);
+    await chat.close();
+
+    // Opening the chat records nothing until a person writes it down.
+    await expect(
+      main.getByText('Sin interacciones registradas.'),
+    ).toBeVisible();
+    await main.getByRole('button', { name: 'Anotar conversación' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Registrar interacción' });
+    await expect(dialog.getByLabel('Medio')).toHaveValue('WHATSAPP');
+    await dialog.getByLabel('Resumen').fill('Preguntó por disponibilidad');
+    await dialog.getByRole('button', { name: 'Registrar' }).click();
+    await expect(main.getByText('Interacción registrada.')).toBeVisible();
+    await expect(main.getByText('Preguntó por disponibilidad')).toBeVisible();
+    await expect(
+      main.getByRole('button', { name: 'Anotar conversación' }),
+    ).toHaveCount(0);
+  });
+
+  test('asks for the country code when a WhatsApp number is incomplete', async ({
+    page,
+    request,
+  }) => {
+    await database.grantCrm(['crm.read', 'crm.manage']);
+    await activateAndLogin(request, page);
+    const phone = uniqueNumber();
+    await page.goto('/crm');
+    await createCustomer(page, `Incompleto E2E ${phone}`, `${phone}123`);
+    const main = page.locator('#main-content');
+    await expect(
+      main.getByText('Número incompleto para WhatsApp.'),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('link', { name: /^Abrir en WhatsApp/u }),
+    ).toHaveCount(0);
+  });
+
+  test('lets a reader open the chat without offering to record it', async ({
+    context,
+    page,
+    request,
+  }) => {
+    await context.route('https://wa.me/**', (route) =>
+      route.fulfill({ body: 'WhatsApp', contentType: 'text/html' }),
+    );
+    await database.grantCrm(['crm.read', 'crm.manage']);
+    await activateAndLogin(request, page);
+    const phone = uniqueNumber();
+    await page.goto('/crm');
+    await createCustomer(page, `Lectura E2E ${phone}`, phone);
+    await expect(page).toHaveURL(/\/crm\/customers\/[0-9a-f-]{36}$/u);
+    await database.reset();
+    await database.grantCrm(['crm.read']);
+    const customerUrl = page.url();
+    await activateAndLogin(request, page);
+    await page.goto(customerUrl);
+    const main = page.locator('#main-content');
+    const opened = context.waitForEvent('page');
+    await main.getByRole('link', { name: /^Abrir en WhatsApp/u }).click();
+    await (await opened).close();
+    await expect(
+      main.getByRole('button', { name: 'Anotar conversación' }),
+    ).toHaveCount(0);
+  });
+
   test.describe('on a 390 px phone', () => {
     test.use({ viewport: { height: 844, width: 390 } });
 
@@ -222,6 +313,30 @@ test.describe('ADR-027 CRM directory', () => {
         await expect(
           page.getByRole('button', { name: 'Nuevo contacto' }),
         ).toBeFocused();
+      });
+
+      test(`keeps the WhatsApp link and prompt inside the viewport (${scheme})`, async ({
+        context,
+        page,
+        request,
+      }) => {
+        await context.route('https://wa.me/**', (route) =>
+          route.fulfill({ body: 'WhatsApp', contentType: 'text/html' }),
+        );
+        await page.emulateMedia({ colorScheme: scheme });
+        await database.grantCrm(['crm.read', 'crm.manage']);
+        await activateAndLogin(request, page);
+        const phone = uniqueNumber();
+        await page.goto('/crm');
+        await createCustomer(page, `Móvil E2E ${phone}`, phone);
+        const main = page.locator('#main-content');
+        const opened = context.waitForEvent('page');
+        await main.getByRole('link', { name: /^Abrir en WhatsApp/u }).click();
+        await (await opened).close();
+        await expect(
+          main.getByRole('button', { name: 'Anotar conversación' }),
+        ).toBeVisible();
+        expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
       });
     }
   });

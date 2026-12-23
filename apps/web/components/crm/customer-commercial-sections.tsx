@@ -31,14 +31,22 @@ interface Loaded {
 
 type Dialog =
   | { kind: 'follow-up' }
-  | { kind: 'interaction' }
   | { kind: 'opportunity' }
   | { kind: 'close-follow-up'; followUp: CrmFollowUpView };
 
 /** ADR-027 CRM-2 sections of the customer record. */
 export function CustomerCommercialSections({
   customer,
-}: Readonly<{ customer: CrmCustomerDetail }>) {
+  onRecorded,
+  onRecordingChange,
+  recording,
+}: Readonly<{
+  customer: CrmCustomerDetail;
+  onRecorded: () => void;
+  onRecordingChange: (recording: boolean) => void;
+  /** Also opened from the contacts, so the page owns this one dialog. */
+  recording: boolean;
+}>) {
   const { state } = useAuth();
   const canManage =
     state.kind === 'authenticated' &&
@@ -96,21 +104,46 @@ export function CustomerCommercialSections({
 
   const open = data?.opportunities.filter((entry) => entry.status === 'OPEN');
 
+  // The key keeps the typed text if the activity finishes loading meanwhile.
+  const interactionDialog = recording ? (
+    <InteractionFormDialog
+      customer={reference}
+      key="interaction"
+      onCancel={() => onRecordingChange(false)}
+      onSaved={() => {
+        onRecordingChange(false);
+        onRecorded();
+        refresh('Interacción registrada.');
+      }}
+      opportunities={open ?? []}
+    />
+  ) : null;
+
   if (failed) {
     return (
-      <div className="form-feedback" data-tone="error" role="alert">
-        No se pudo cargar la actividad comercial.{' '}
-        <button
-          className="secondary-button"
-          onClick={() => setReload((value) => value + 1)}
-          type="button"
-        >
-          Reintentar
-        </button>
-      </div>
+      <>
+        <div className="form-feedback" data-tone="error" role="alert">
+          No se pudo cargar la actividad comercial.{' '}
+          <button
+            className="secondary-button"
+            onClick={() => setReload((value) => value + 1)}
+            type="button"
+          >
+            Reintentar
+          </button>
+        </div>
+        {interactionDialog}
+      </>
     );
   }
-  if (!data) return <p className="field-help">Cargando actividad comercial…</p>;
+  if (!data) {
+    return (
+      <>
+        <p className="field-help">Cargando actividad comercial…</p>
+        {interactionDialog}
+      </>
+    );
+  }
 
   return (
     <>
@@ -240,7 +273,7 @@ export function CustomerCommercialSections({
           {canManage ? (
             <button
               className="secondary-button"
-              onClick={() => setDialog({ kind: 'interaction' })}
+              onClick={() => onRecordingChange(true)}
               type="button"
             >
               Registrar interacción
@@ -298,14 +331,7 @@ export function CustomerCommercialSections({
           onSaved={() => refresh('Seguimiento programado.')}
         />
       ) : null}
-      {dialog?.kind === 'interaction' ? (
-        <InteractionFormDialog
-          customer={reference}
-          onCancel={() => setDialog(null)}
-          onSaved={() => refresh('Interacción registrada.')}
-          opportunities={open ?? []}
-        />
-      ) : null}
+      {interactionDialog}
       {dialog?.kind === 'close-follow-up' ? (
         <CloseFollowUpDialog
           followUp={dialog.followUp}

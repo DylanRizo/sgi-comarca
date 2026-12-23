@@ -56,7 +56,7 @@ plan no modifica ese módulo.
 | CRM-2 | Embudo Kanban (etapas, oportunidades, historial de etapas), interacciones, seguimientos, panel «Seguimientos de hoy» en inicio | En staging (#35) |
 | CRM-3 | Activación (`sale_link_from`), vínculo atómico desde la creación de venta, vínculo manual de ventas posteriores a la activación, sección Compras, intereses y lista de espera, `crm.sales.link` | En staging (#36) |
 | CRM-4 | Segmentos guardados y compartidos, exportación CSV auditada con `crm.export`, analítica comercial con cobertura de vínculo | En staging (#42) |
-| CRM-5 | [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de Marketplace) y [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas); sin código hasta aprobar | ADR propuestos |
+| CRM-5 | [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md) (bandeja de Marketplace) y [ADR-029](../decisions/ADR-029-whatsapp-channel.md) (WhatsApp por etapas) | WhatsApp etapa A aprobada e implementada, sin desplegar; el resto, propuesto |
 
 ## CRM-1 — superficie
 
@@ -165,17 +165,17 @@ Comercial.
 
 ## CRM-5 — alcance propuesto
 
-Solo documentos. Cada fila necesita su aprobación antes de escribir código.
+Cada fila necesita su aprobación antes de escribir código.
 
 | Tramo | Depende de |
 |---|---|
-| WhatsApp, etapa A: «Abrir en WhatsApp» en la ficha | Aprobar la etapa A y la regla de código de país |
+| WhatsApp, etapa A: «Abrir en WhatsApp» en la ficha | Aprobada el 2026-12-22 e implementada; falta desplegarla |
 | Bandeja de Marketplace | Decidir sobre el riesgo de automatización con Meta y comprobar que el bot puede dar una referencia estable por chat |
 | WhatsApp, etapa B: recibir y responder | Necesidad medida, vía de coexistencia, costo, API siempre activa, revisión legal y ruta pública |
 | WhatsApp, etapa C: plantillas con consentimiento | Etapa B estable y política de consentimiento |
 
-Orden recomendado: la etapa A, porque no necesita migración, ruta pública ni
-gasto, y permite medir si hace falta lo demás.
+La etapa A va primero porque no necesita migración, ruta pública ni gasto, y permite
+medir si hace falta lo demás.
 
 ## Gates de publicación
 
