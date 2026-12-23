@@ -899,4 +899,82 @@ describe.sequential('Read-only integration keys and catalog', () => {
     expect(failedLong.status).toBe('FAILED');
     expect(failedLong.resultDetail).toHaveLength(500);
   });
+
+  it('answers the light bot check from memory and asks for a sync only when needed', async () => {
+    const instanceKey = 'pc-consulta-ligera';
+    const created = await createKey('Consulta ligera', 30, instanceKey).expect(
+      201,
+    );
+    const secret = String(created.body.data.secret);
+    const keyId = String(created.body.data.key.id);
+    const check = (bearer: string) =>
+      request(app.getHttpServer())
+        .get('/api/v1/integrations/marketplace-bot/pending')
+        .set('Host', host)
+        .set('Authorization', `Bearer ${bearer}`);
+    const syncNow = async () =>
+      (await check(secret).expect(200)).body.data as unknown;
+    const sync = (extra: object = { commandProtocolVersion: 1 }) =>
+      request(app.getHttpServer())
+        .post('/api/v1/integrations/marketplace-bot/sync')
+        .set('Host', host)
+        .set('Authorization', `Bearer ${secret}`)
+        .send({
+          botVersion: 'monitor-control-3',
+          commandResults: [],
+          instanceKey,
+          instanceName: 'Consulta ligera',
+          snapshot: { worker: { enabled: true } },
+          ...extra,
+        });
+    const signedPost = (path: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/v1/integrations/${path}`)
+        .set('Host', host)
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', csrfToken)
+        .send(body);
+
+    const catalogKey = String((await createKey('Catálogo')).body.data.secret);
+    await check(catalogKey).expect(403);
+    await check('x'.repeat(43)).expect(401);
+    await check('corta').expect(401);
+
+    // Unknown to this process (first contact or restart): a full pulse.
+    expect(await syncNow()).toEqual({ syncNow: true });
+    await sync().expect(200);
+    expect(await syncNow()).toEqual({ syncNow: false });
+
+    // The quiet answer does not read the key row; the sync still does.
+    await client.integrationKey.update({
+      data: { revokedAt: new Date() },
+      where: { id: keyId },
+    });
+    expect(await syncNow()).toEqual({ syncNow: false });
+    await sync().expect(401);
+    await client.integrationKey.update({
+      data: { revokedAt: null },
+      where: { id: keyId },
+    });
+
+    const instance = await client.marketplaceBotInstance.findFirstOrThrow({
+      where: { instanceKey },
+    });
+    await signedPost(`marketplace-bot/${instance.id}/commands`, {
+      command: { type: 'SYNC_SGI_CATALOG' },
+      requestId: randomUUID(),
+    }).expect(201);
+    expect(await syncNow()).toEqual({ syncNow: true });
+
+    // Busy publishing, the bot does not take the order: keep asking.
+    await sync({}).expect(200);
+    expect(await syncNow()).toEqual({ syncNow: true });
+    const delivered = await sync().expect(200);
+    expect(delivered.body.data.pendingCommands).toHaveLength(1);
+    expect(await syncNow()).toEqual({ syncNow: false });
+
+    await signedPost(`keys/${keyId}/revoke`, {}).expect(200);
+    await check(secret).expect(401);
+  });
 });

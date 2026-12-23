@@ -133,29 +133,63 @@ publicarla ya. Las horas son las del equipo del bot (Nicaragua) y se muestran
 tal cual, sin convertir zonas horarias.
 
 El cliente `monitor-control-2` envía el pulso desde un hilo aparte (ver el
-[ritmo del pulso](#ritmo-del-pulso-y-plan-gratuito-2026-12-21)), también mientras publica. En ese caso informa qué publica y deja las
+[ritmo del pulso](#ritmo-del-pulso-y-plan-gratuito-2026-12-23)), también mientras publica. En ese caso informa qué publica y deja las
 órdenes pendientes hasta terminar. Un cliente anterior sigue funcionando: el
 panel indica que su versión no informa el horario y las órdenes nuevas
 terminan como fallidas sin efecto.
 
-## Ritmo del pulso y plan gratuito (2026-12-21)
+## Ritmo del pulso y plan gratuito (2026-12-23)
 
 Neon Free incluye 100 CU-hora al mes por proyecto (400 horas a 0,25 CU) y se
 suspende tras 5 minutos sin consultas. Render Free incluye 750 horas al mes
-compartidas por API y web, y duerme tras 15 minutos sin tráfico. Con un pulso
-cada 30 segundos y `/ready` como chequeo de Render, ninguno dormía: el
-2026-12-21 el proyecto llevaba 109,7 CU-hora en el mes.
+compartidas por API y web, y duerme tras 15 minutos sin tráfico. Un pulso
+completo cada 5 minutos no dejaría dormir a Neon, así que se separan dos
+contactos:
 
-- El bot envía el pulso cada 10 minutos dentro de su horario y cada hora fuera
-  de él. Tras recibir una orden pregunta cada minuto durante 5 minutos.
-- Una orden puede tardar hasta 10 minutos en llegar en horario y hasta una hora
-  fuera de él. El vencimiento a las 2 horas no cambia.
-- La conexión se muestra `ONLINE` hasta 15 minutos, `DELAYED` hasta 75 y
-  `OFFLINE` después. Fuera de horario es normal ver `Con retraso`.
-- El monitor web se refresca cada minuto solo con la pestaña visible y se
-  detiene si la sesión venció.
-- Render comprueba `/api/v1/health`, que no consulta la base. `/api/v1/ready`
-  sigue disponible para verificar PostgreSQL después de un despliegue.
+| Contacto        | Cuándo                                       | Neon                               |
+| --------------- | -------------------------------------------- | ---------------------------------- |
+| Pulso completo  | Cada 30 minutos, o cuando la consulta lo pide | Lee y escribe                      |
+| Consulta ligera | Cada 5 minutos entre pulsos                  | Dormido, salvo que haya algo nuevo |
+| Ninguno         | De 23:00 a 8:00, hora de Nicaragua           | Dormido                            |
 
-Desplegar primero el SGI y después el bot. En el orden inverso, el panel muestra
-el bot `Sin señal` entre pulsos hasta que se actualicen los umbrales.
+**Consulta ligera.** `GET /api/v1/integrations/marketplace-bot/pending`, con la
+misma llave del pulso, responde `{ "syncNow": boolean }`. El `false` sale de la
+memoria de la API; el `true` indica que toca un pulso. Las órdenes solo viajan en
+el pulso, que siempre valida la llave contra la base.
+
+- La API recuerda, por llave, cuándo fue el último pulso y si después entró una
+  orden. Guarda el hash de la llave, no la llave.
+- Tras un reinicio, con una llave desconocida o si el último pulso tiene más de
+  35 minutos, la consulta valida la llave en la base y pide un pulso.
+- Revocar la llave desde el SGI borra esa memoria al instante. Si la llave deja de
+  valer por otra vía (vencimiento, cambio de contraseña, permiso retirado), la
+  consulta puede seguir respondiendo `false` hasta 35 minutos. No entrega
+  órdenes ni datos.
+- La memoria supone una sola instancia de la API, como en Render Free. Durante el
+  relevo de un despliegue, una orden puede esperar al siguiente pulso completo.
+
+**Órdenes.** De 8:00 a 23:00 llegan en unos 5 minutos; si la consulta no está
+disponible, en 30 como máximo. Con el bot publicando esperan a que termine. Tras
+recibir una, el bot consulta cada minuto durante 5 minutos. El vencimiento a las
+2 horas no cambia: una orden enviada entre las 23:00 y las 6:00 vence antes de que
+el bot despierte, y el panel lo avisa durante la pausa.
+
+**Conexión.** `ONLINE` hasta 35 minutos, `DELAYED` hasta 75 y `OFFLINE` después.
+De 23:00 a 8:15, un bot que estaba activo al empezar la pausa se muestra
+`RESTING` («En pausa nocturna»).
+
+**Otros consumos.** El monitor web se refresca cada minuto solo con la pestaña
+visible y se detiene si la sesión venció. Render comprueba `/api/v1/health`, que
+no consulta la base; `/api/v1/ready` sigue disponible para verificar PostgreSQL
+después de un despliegue. La pausa cubre el monitor: el catálogo se sigue
+refrescando cada 6 horas fuera del horario de publicación.
+
+**Despliegue.** Primero el SGI y después el bot. El bot anterior sigue
+funcionando con el SGI nuevo. En el orden inverso no hay consulta ligera y el
+panel muestra `Con retraso` o `Sin señal` entre pulsos.
+
+La consulta cada 5 minutos mantiene despierto a Render 15 horas al día.
+`sgi.monitor.check_minutes` en el bot fija el intervalo (1 a 30; 5 si se omite) y
+se relee sin reiniciar. Con `30` solo quedan los pulsos completos y Render puede
+dormir entre ellos. Recomendación: `30` hasta el 31 de diciembre de 2026, porque
+las horas de Render de ese mes van justas, y `5` desde el 1 de enero.

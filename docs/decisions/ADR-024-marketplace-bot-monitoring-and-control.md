@@ -152,5 +152,24 @@ admite texto de hasta 40 caracteres.
 El propietario pidió reducir el consumo de Render y Neon. El pulso pasa de 30
 segundos a 10 minutos en horario y una hora fuera de él, y los umbrales de
 conexión a 15 y 75 minutos. No cambia el contrato, los permisos ni el esquema.
-El despliegue en staging requiere autorización. Ver el
-[detalle y el orden de despliegue](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-21).
+El despliegue en staging requiere autorización. La enmienda siguiente reemplaza
+este ritmo.
+
+## Enmienda 2026-12-23 — pausa nocturna y consulta ligera
+
+El propietario pidió que el bot no llame al SGI de 11 p. m. a 8 a. m. y que de día
+pregunte cada 5 minutos, y eligió preparar una consulta ligera. Un pulso completo
+cada 5 minutos no dejaría suspenderse a Neon.
+
+- El pulso completo pasa a 30 minutos. Entre pulsos, el bot usa
+  `GET /api/v1/integrations/marketplace-bot/pending`, con la misma llave y el
+  mismo alcance `marketplace-bot.sync`. Solo responde si hace falta un pulso.
+- La respuesta «sin novedades» sale de la memoria del proceso, sin validar la
+  llave contra la base. Se acepta porque es un booleano, dura 35 minutos como
+  máximo y la revocación desde el SGI la borra. Las órdenes, los resultados y el
+  estado siguen exigiendo la validación completa en `/sync`.
+- `RESTING` se añade a los estados de conexión. `ONLINE` llega a 35 minutos.
+- No cambian el esquema, los permisos ni el vencimiento de las órdenes.
+
+El despliegue requiere autorización. Ver el
+[detalle y el orden de despliegue](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-23).

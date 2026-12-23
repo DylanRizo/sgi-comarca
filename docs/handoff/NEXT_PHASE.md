@@ -2,6 +2,14 @@
 
 Updated: 2026-12-23.
 
+## Bot Marketplace: pausa nocturna y consulta ligera — revisión y staging
+
+Implementado y probado en local en `claude/focused-goldberg-75jf6v`.
+REQUIRES_HUMAN_APPROVAL para fusionar y desplegar. Primero el SGI y después el bot,
+con `sgi.monitor.check_minutes` en `30` hasta el 31 de diciembre y en `5` desde el
+1 de enero. Medir después las CU-hora de Neon y las horas de Render de una semana.
+Ver el [detalle](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-23).
+
 ## Asistentes de terminal por MCP (ADR-030) — encendido
 
 Desplegado en staging con el acceso apagado y la migración aplicada. Antes de
