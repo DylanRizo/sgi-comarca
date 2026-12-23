@@ -72,5 +72,7 @@ asistente, así que se puede volver a la versión previa sin revertir la migraci
   Se guarda en una variable de entorno, nunca en un archivo del repositorio.
 - Las apps web de Claude, ChatGPT y Gemini necesitan OAuth para varios clientes y
   conexiones persistentes. Requieren otra decisión.
+  Actualización del 2026-12-23: el conector propio de Claude admite una llave fija y ya
+  funciona con este acceso. ChatGPT y Gemini están por comprobar.
 
 Ver la [guía de conexión](../integrations/mcp-assistants.md).

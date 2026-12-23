@@ -2,7 +2,7 @@
 
 Lectura del catálogo disponible con llaves propias
 ([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). Está encendido en
-staging desde el 2026-12-23, con una llave activa para Claude Code en la nube.
+staging desde el 2026-12-23, en uso desde Claude Code en la nube y el chat de Claude.
 
 ## 1. Crear una llave por asistente
 
@@ -59,6 +59,12 @@ curl -s -X POST https://api-sgi.lacomarcanic.com/api/v1/mcp \
   -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_products","arguments":{"query":"falda"}}}'
 ```
+
+**Chat de Claude (web y app).** No necesita OAuth. En `claude.ai/customize/connectors`,
+**Add custom connector** con la URL del MCP, **Sign-in method: API key** y **Send as:
+Authorization: Bearer**. Activarlo en cada chat desde **+ → Conectores**. Para cambiar la
+llave hay que quitar el conector y agregarlo de nuevo
+([documentación](https://claude.com/docs/connectors/custom/add-unlisted)).
 
 ## 3. Usarlo
 
@@ -139,5 +145,8 @@ y quedó activa a las 06:36 UTC, sin cambiar otras variables.
 - **Llave definitiva de la nube (paso 5, parcial):** el propietario emitió «Claude nube»,
   vigente hasta el 2027-03-23, y la guardó como secreto de red. Leyó el catálogo completo.
   Dos intentos anteriores con el mismo nombre quedaron revocados sin usarse.
-- Pendiente: las consultas se hicieron con peticiones HTTP directas desde la nube; falta
+- **Conector de Claude:** el propietario lo agregó con la llave «Claude chat». Conectó con
+  200 y una consulta de existencias devolvió el dato esperado. El último uso de una llave
+  solo cambia al consultar productos, no al conectarse.
+- Pendiente: las consultas de «Claude nube» se hicieron con peticiones HTTP directas; falta
   emitir las llaves de los clientes de terminal y probar con datos reales los clientes Claude Code, Codex y Gemini CLI.

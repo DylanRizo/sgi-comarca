@@ -4,9 +4,9 @@ Updated: 2026-12-23.
 
 ## Asistentes de terminal por MCP (ADR-030) — llaves definitivas
 
-Encendido en staging y en uso desde Claude Code en la nube. Faltan las llaves y la prueba
+Encendido en staging y en uso desde Claude Code en la nube y el chat de Claude. Faltan las llaves y la prueba
 de los clientes de terminal, paso 5 del [orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
-Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
+Después, comprobar si las apps web de ChatGPT y Gemini admiten una llave fija o necesitan OAuth.
 
 ## MCP de catálogo — siguiente decisión
 
