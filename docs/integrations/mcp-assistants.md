@@ -102,6 +102,8 @@ El propietario autorizó los pasos 1 y 2. No se autorizó encender ni emitir lla
 - **Despliegue:** API a las 05:36 UTC y web a las 05:45 UTC, en `721157c`. `health` y
   `ready` en 200, rutas privadas en 401, páginas principales en 200, `POST /api/v1/mcp`
   en 404 y ningún error de la API en los minutos posteriores a su despliegue.
+- **Bot de Marketplace:** sincronizó a las 06:04 UTC contra la API nueva, en su hora
+  prevista, y el pulso avanzó en la base.
 - **CI:** una prueba que compara tiempos de inicio de sesión falló en una de las dos
   ejecuciones del mismo commit (940 ms, límite 500) y pasó al repetirla.
 - **Pendiente antes del paso 3:** fusionar y desplegar la corrección del control de
