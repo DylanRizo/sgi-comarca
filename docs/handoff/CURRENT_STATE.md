@@ -2,16 +2,34 @@
 
 Updated: 2026-12-23.
 
+## Bot Marketplace: pausa nocturna y consulta ligera — implementado en local, 23 de diciembre de 2026
+
+El bot deja de llamar al SGI de 23:00 a 8:00 (hora de Nicaragua), envía el pulso
+completo cada 30 minutos y entre medias hace una consulta que la API responde de
+memoria, sin despertar a Neon. Está en `claude/focused-goldberg-75jf6v`, sin fusionar
+ni desplegar, y necesita también el cliente nuevo del repositorio del bot. No hay
+migración ni permisos nuevos. Ver el
+[ritmo y el orden de despliegue](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratuito-2026-12-23)
+y la enmienda de
+[ADR-024](../decisions/ADR-024-marketplace-bot-monitoring-and-control.md).
+
+Con PostgreSQL 18.4 desechable y datos ficticios pasaron lint (una advertencia
+previa), tipos, compilación, 527 pruebas unitarias, 486 de integración y los 5 casos
+de Playwright de `08-integrations`, con el control del bot encendido y apagado. El
+cliente nuevo del bot se probó contra la API local: diez consultas ligeras seguidas
+no generaron ninguna transacción en PostgreSQL y un pulso completo generó 58. No se
+midió en staging el ahorro real.
+
 ## MCP para asistentes de terminal — encendido en staging, 23 de diciembre de 2026
 
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) da a Claude Code, Codex y
 Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está encendido en
 staging (`MCP_KEYS_ENABLED`): API en `0316415` y web en `721157c`, con la migración
-aplicada. Rechaza las peticiones sin llave válida. Una llave de un día
-leyó el catálogo real, coincidió con el SGI y se revocó con 401 inmediato. Hay dos
-llaves de asistente activas: «Claude nube» y «Claude chat», esta para el conector de
-Claude, que admite una llave fija y no necesitó OAuth. Falta probar los clientes de terminal con datos
-reales. Ver la
+aplicada. Rechaza las peticiones sin llave válida. Una llave de un día leyó el catálogo
+real, coincidió con el SGI y se revocó con 401 inmediato. Hay dos llaves de asistente
+activas: «Claude nube» y «Claude chat», esta para el conector de Claude, que admite una
+llave fija y no necesitó OAuth. Falta probar los clientes de terminal con datos reales.
+Ver la
 [evidencia](../integrations/mcp-assistants.md#encendido--2026-12-23).
 
 Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una

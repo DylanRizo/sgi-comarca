@@ -130,7 +130,18 @@ export function isValidMarketplaceBotLocalDateTime(value: string): boolean {
 export type MarketplaceBotCommandStatus =
   'PENDING' | 'DISPATCHED' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
 
-export type MarketplaceBotConnection = 'ONLINE' | 'DELAYED' | 'OFFLINE';
+export type MarketplaceBotConnection =
+  'ONLINE' | 'RESTING' | 'DELAYED' | 'OFFLINE';
+
+/**
+ * The bot does not contact the SGI at night, so the free tiers can sleep. It
+ * keeps publishing on its own schedule. The client hard-codes the same hours.
+ */
+export const marketplaceBotNightPause = {
+  endTime: '08:00',
+  startTime: '23:00',
+  timeZone: 'America/Managua',
+} as const;
 
 export interface MarketplaceBotCommandView {
   id: string;
@@ -298,6 +309,12 @@ export interface MarketplaceBotPendingCommand {
 
 export interface MarketplaceBotSyncData {
   pendingCommands: readonly MarketplaceBotPendingCommand[];
+}
+
+/** Response of `GET /api/v1/integrations/marketplace-bot/pending`. */
+export interface MarketplaceBotPendingData {
+  /** The bot should send a full pulse now; orders only travel in the sync. */
+  syncNow: boolean;
 }
 
 /** Body of `POST /api/v1/integrations/marketplace-bot/:instanceId/commands`. */

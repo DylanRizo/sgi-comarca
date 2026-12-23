@@ -10,7 +10,10 @@ import type {
   MarketplaceBotStateData,
   MarketplaceBotSyncData,
 } from '@sgi/contracts';
-import { marketplaceBotInstanceKeyPattern } from '@sgi/contracts';
+import {
+  marketplaceBotInstanceKeyPattern,
+  marketplaceBotNightPause,
+} from '@sgi/contracts';
 import type { DatabaseClient, Prisma } from '@sgi/database';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -21,15 +24,19 @@ import { SystemClock } from '../auth/domain/authentication.ports.js';
 import { IntegrationAuditService } from './integration-audit.service.js';
 import { IntegrationKeyError } from './integration-key.errors.js';
 import type { ValidIntegrationKey } from './integration-key.service.js';
+import { MarketplaceBotPulseMemory } from './marketplace-bot-pulse-memory.js';
 import {
   parseMarketplaceBotCommandPayload,
   sanitizeMarketplaceBotSnapshot,
 } from './marketplace-bot-snapshot.js';
 
-// The bot reports every 10 minutes during its schedule and hourly outside it,
-// with a few one-minute retries while the free Render instance wakes up.
-const ONLINE_THRESHOLD_MS = 15 * 60 * 1000;
+// The bot sends a full pulse every 30 minutes and is silent during its night
+// pause, with a few one-minute retries while the free Render instance wakes up.
+const MINUTE_MS = 60 * 1000;
+const ONLINE_THRESHOLD_MS = 35 * 60 * 1000;
 const DELAYED_THRESHOLD_MS = 75 * 60 * 1000;
+/** Time for the first pulse of the morning to arrive. */
+const PAUSE_GRACE_MINUTES = 15;
 const COMMAND_EXPIRY_MS = 2 * 60 * 60 * 1000;
 const MAX_PENDING_PER_SYNC = 25;
 const MAX_RECENT_COMMANDS = 25;
@@ -39,12 +46,40 @@ const recentCommands = {
   take: MAX_RECENT_COMMANDS,
 } satisfies Prisma.MarketplaceBotCommandFindManyArgs;
 
+const pauseClock = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  hourCycle: 'h23',
+  minute: '2-digit',
+  timeZone: marketplaceBotNightPause.timeZone,
+});
+
+function clockMinutes(value: string): number {
+  const [hour, minute] = value.split(':').map(Number);
+  return (hour ?? 0) * 60 + (minute ?? 0);
+}
+
+/** Minutes from `start` to `end` on a 24-hour clock, across midnight. */
+function minutesBetween(start: string, end: string): number {
+  return (clockMinutes(end) - clockMinutes(start) + 1440) % 1440;
+}
+
+/** Silent as agreed, as long as the bot was alive when the pause began. */
+function isNightPause(ageMs: number, now: Date): boolean {
+  const { endTime, startTime } = marketplaceBotNightPause;
+  const elapsed = minutesBetween(startTime, pauseClock.format(now));
+  return (
+    elapsed < minutesBetween(startTime, endTime) + PAUSE_GRACE_MINUTES &&
+    ageMs <= elapsed * MINUTE_MS + DELAYED_THRESHOLD_MS
+  );
+}
+
 export function computeConnection(
   lastHeartbeatAt: Date,
   now: Date,
 ): MarketplaceBotConnection {
   const ageMs = now.getTime() - lastHeartbeatAt.getTime();
   if (ageMs <= ONLINE_THRESHOLD_MS) return 'ONLINE';
+  if (isNightPause(ageMs, now)) return 'RESTING';
   if (ageMs <= DELAYED_THRESHOLD_MS) return 'DELAYED';
   return 'OFFLINE';
 }
@@ -54,6 +89,7 @@ export class MarketplaceBotService {
     private readonly client: DatabaseClient,
     private readonly permissions: EffectivePermissionsService,
     private readonly controlEnabled: boolean,
+    private readonly pulses = new MarketplaceBotPulseMemory(),
     private readonly clock: Clock = new SystemClock(),
     private readonly audit = new IntegrationAuditService(),
   ) {}
@@ -95,8 +131,9 @@ export class MarketplaceBotService {
     const now = this.clock.now();
     const expireBefore = new Date(now.getTime() - COMMAND_EXPIRY_MS);
     const results = input.commandResults ?? [];
+    const revision = this.pulses.revision;
 
-    return this.client.$transaction(async (transaction) => {
+    const synced = await this.client.$transaction(async (transaction) => {
       const activeKey = await transaction.integrationKey.updateMany({
         data: { lastUsedAt: now },
         where: { id: key.keyId, revokedAt: null, expiresAt: { gt: now } },
@@ -166,8 +203,19 @@ export class MarketplaceBotService {
         }
       }
 
-      if (!this.controlEnabled || input.commandProtocolVersion !== 1) {
-        return { pendingCommands: [] };
+      if (!this.controlEnabled) {
+        return { ordersWaiting: false, pendingCommands: [] };
+      }
+      const countWaiting = () =>
+        transaction.marketplaceBotCommand.count({
+          where: { instanceId: instance.id, status: 'PENDING' },
+        });
+      if (input.commandProtocolVersion !== 1) {
+        // Busy publishing: the orders stay queued and the bot must come back.
+        return {
+          ordersWaiting: (await countWaiting()) > 0,
+          pendingCommands: [],
+        };
       }
 
       const candidates = await transaction.marketplaceBotCommand.findMany({
@@ -201,8 +249,10 @@ export class MarketplaceBotService {
         }),
       );
 
-      return { pendingCommands };
+      return { ordersWaiting: (await countWaiting()) > 0, pendingCommands };
     });
+    this.pulses.recordSync(key.keyId, now, revision, synced.ordersWaiting);
+    return { pendingCommands: synced.pendingCommands };
   }
 
   /**
@@ -284,7 +334,7 @@ export class MarketplaceBotService {
       .digest('hex');
     const now = this.clock.now();
 
-    return this.client.$transaction(async (transaction) => {
+    const queued = await this.client.$transaction(async (transaction) => {
       const instance = await transaction.marketplaceBotInstance.findUnique({
         select: { id: true },
         where: { id: instanceId },
@@ -348,6 +398,8 @@ export class MarketplaceBotService {
         type: payload.type,
       };
     });
+    this.pulses.orderQueued();
+    return queued;
   }
 
   /**

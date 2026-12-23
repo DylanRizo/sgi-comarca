@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { IntegrationKeyScope } from '@sgi/contracts';
+import type { Request } from 'express';
 
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import {
@@ -25,6 +26,10 @@ import {
 
 const bearerPattern = /^Bearer ([A-Za-z0-9_-]{43})$/u;
 const INTEGRATION_SCOPE = Symbol('integration-scope');
+
+export function readBearerKey(request: Request): string | null {
+  return bearerPattern.exec(request.header('authorization') ?? '')?.[1] ?? null;
+}
 
 export function RequireIntegrationKeyScope(scope: IntegrationKeyScope) {
   return SetMetadata(INTEGRATION_SCOPE, scope);
@@ -45,11 +50,11 @@ export class IntegrationKeyGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<IntegrationAuthenticatedRequest>();
-    const match = bearerPattern.exec(request.header('authorization') ?? '');
-    if (!match?.[1]) throw new UnauthorizedException();
+    const rawKey = readBearerKey(request);
+    if (!rawKey) throw new UnauthorizedException();
 
     try {
-      const key = await this.keys.authenticate(match[1]);
+      const key = await this.keys.authenticate(rawKey);
       const scope =
         this.reflector.getAllAndOverride<IntegrationKeyScope>(
           INTEGRATION_SCOPE,
