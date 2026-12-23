@@ -7,8 +7,8 @@ Claude Code, Codex y Gemini CLI con una llave por asistente y dejar las apps web
 para una fase posterior. Autoriza código, migración reproducible y pruebas
 locales.
 
-`REQUIRES_HUMAN_APPROVAL` para fusionar, migrar o desplegar en staging,
-encender `MCP_KEYS_ENABLED` y emitir llaves reales. Producción sigue bloqueada.
+El mismo día autorizó fusionar, migrar y desplegar en staging con el acceso apagado.
+`REQUIRES_HUMAN_APPROVAL` para encender `MCP_KEYS_ENABLED` y emitir llaves reales. Producción sigue bloqueada.
 
 ## Contexto
 

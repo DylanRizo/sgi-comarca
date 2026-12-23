@@ -2,11 +2,12 @@
 
 Updated: 2026-12-23.
 
-## Asistentes de terminal por MCP (ADR-030) — revisión y staging
+## Asistentes de terminal por MCP (ADR-030) — encendido
 
-Implementado y probado en local en `claude/peaceful-dijkstra-rn4bp2`, apagado por
-defecto. REQUIRES_HUMAN_APPROVAL para fusionar, migrar, desplegar, encender
-`MCP_KEYS_ENABLED` y emitir llaves. Seguir el
+Desplegado en staging con el acceso apagado y la migración aplicada. Antes de
+encender hay que fusionar y desplegar la corrección del control de destino, que está
+en `claude/peaceful-dijkstra-rn4bp2`. REQUIRES_HUMAN_APPROVAL para eso, para encender
+`MCP_KEYS_ENABLED` y para emitir llaves. Seguir desde el paso 3 el
 [orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
 Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
 
