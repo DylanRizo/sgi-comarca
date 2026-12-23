@@ -1,5 +1,3 @@
-import { performance } from 'node:perf_hooks';
-
 import { createDatabaseClient, type DatabaseClient } from '@sgi/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -68,6 +66,43 @@ class RecordingSleeper implements Sleeper {
   async sleep(milliseconds: number): Promise<void> {
     this.delays.push(milliseconds);
   }
+}
+
+/** Runs the real hasher and records each Argon2 operation with its cost. */
+class RecordingPasswordHasher implements PasswordHasher {
+  readonly operations: string[] = [];
+
+  constructor(private readonly inner: PasswordHasher) {}
+
+  async hash(password: string): Promise<string> {
+    this.operations.push('hash');
+    return this.inner.hash(password);
+  }
+
+  needsRehash(passwordHash: string): boolean {
+    return this.inner.needsRehash(passwordHash);
+  }
+
+  async verify(passwordHash: string, password: string): Promise<boolean> {
+    const verified = await this.inner.verify(passwordHash, password);
+    this.operations.push(`verify ${argon2Cost(passwordHash)}`);
+    return verified;
+  }
+}
+
+/**
+ * Keeps what determines the cost of verifying an encoded hash (variant, version,
+ * parameters, salt and digest sizes) and drops the salt and digest themselves.
+ * A malformed hash is reported as such because verifying it does no Argon2 work.
+ */
+function argon2Cost(passwordHash: string): string {
+  const encoded =
+    /^\$(argon2id\$v=\d+\$[a-z0-9=,]+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/u.exec(
+      passwordHash,
+    );
+  if (!encoded) return 'malformed';
+  const [, parameters, salt = '', digest = ''] = encoded;
+  return `${parameters}$salt=${salt.length}$digest=${digest.length}`;
 }
 
 type ServiceContext = ReturnType<typeof createServiceContext>;
@@ -519,12 +554,16 @@ describe.sequential('authentication services', () => {
   });
 
   it('uses one public authentication error and equivalent Argon2 verification across invalid categories', async () => {
-    const context = createServiceContext(client);
+    const passwordHasher = new RecordingPasswordHasher(
+      new Argon2PasswordHasher(minimumArgon2idParameters),
+    );
+    const context = createServiceContext(client, passwordHasher);
     const dylan = await client.user.findUniqueOrThrow({
       where: { loginIdentifier: 'dylan' },
     });
     const realHash = await context.passwordHasher.hash(approvedPassword);
-    const durations: number[] = [];
+    const realCost = argon2Cost(realHash);
+    expect(realCost).not.toBe('malformed');
     const messages: string[] = [];
 
     const cases: Array<() => Promise<void>> = [
@@ -582,7 +621,7 @@ describe.sequential('authentication services', () => {
         data: { activatedAt: null, status: 'PENDING_ACTIVATION' },
       });
       await arrange();
-      const startedAt = performance.now();
+      passwordHasher.operations.length = 0;
       try {
         await context.login.login(
           index === 0 ? 'does-not-exist' : 'dylan',
@@ -590,15 +629,19 @@ describe.sequential('authentication services', () => {
           `198.51.100.${20 + index}`,
         );
       } catch (error) {
-        durations.push(performance.now() - startedAt);
         expect(error).toBeInstanceOf(AuthenticationError);
         messages.push((error as Error).message);
       }
+      // Counting the work instead of timing it keeps this independent of the
+      // machine: any missing, extra or cheaper operation reveals the category.
+      expect(
+        passwordHasher.operations,
+        `Argon2 work for invalid category ${index}`,
+      ).toEqual([`verify ${realCost}`]);
     }
 
     expect(new Set(messages)).toEqual(new Set(['Authentication failed.']));
-    expect(durations).toHaveLength(cases.length);
-    expect(Math.max(...durations) - Math.min(...durations)).toBeLessThan(500);
+    expect(messages).toHaveLength(cases.length);
     expect(await client.session.count()).toBe(0);
   });
 
