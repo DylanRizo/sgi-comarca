@@ -412,7 +412,26 @@ tipos y compilación normal. El HTML generado para el ingreso mostró la
 pantalla habitual, sin el aviso del laboratorio. El ensayo no habilita
 el SGI real.
 
-## CRM nativo (ADR-027) — CRM-1 a CRM-4 en PR borrador
+## CRM nativo (ADR-027) — CRM-1 a CRM-4 en staging
+
+Desde el 2026-12-22, CRM-1 a CRM-4 están fusionados en `main` (#34, #35, #36 y
+#42) y desplegados en staging con la promoción
+[#46](https://github.com/DylanRizo/sgi-comarca/pull/46). Las correcciones posteriores
+del ingreso (#47) y del cambio de contraseña (#49) también están en staging: API y
+web en `bd04efc`.
+La base principal del piloto tiene 21 migraciones, 35 permisos, 66 tablas y 81
+triggers. Ver la [evidencia](../deployment/crm-pilot.md).
+
+Por decisión del propietario, la base creada el 2026-12-22 es la principal y la
+original queda de contingencia, todavía desactualizada y sin el CRM.
+
+Las cuatro personas del equipo tienen los cuatro permisos `crm.*`. Los canales y las
+etapas están sembrados. No hay fichas y el vínculo con ventas no está activado.
+Falta la revisión visual autenticada. Staging tiene además un valor `new_value` en
+`daily_closing_status` que no viene del repositorio; no se tocó.
+
+Los párrafos siguientes describen cada fase tal como se preparó, antes de esta
+liberación.
 
 La rama `claude/crm-foundation` (worktree aislado desde `origin/main` `6ef834d`)
 contiene la propuesta [ADR-027](../decisions/ADR-027-crm-native.md), el
@@ -458,6 +477,13 @@ lista cerrada de filtros, el directorio filtrado por segmento, la exportación
 CSV auditada (contactos primarios, sin notas ni ventas, máximo 5 000 filas) y
 la analítica comercial con `crm.read`, donde las cifras de ventas exigen
 `sales.read` y los montos `finances.read`, con la cobertura de vínculo visible.
+
+CRM-5 (Marketplace y WhatsApp) son solo documentos en la rama apilada
+`claude/crm-channels`: [ADR-028](../decisions/ADR-028-marketplace-lead-inbox.md)
+y [ADR-029](../decisions/ADR-029-whatsapp-channel.md), ambos `PROPOSED`. No hay
+código, migración, permiso, ruta pública, cuenta de Meta ni cambio en el bot. Las
+reglas y costos de Meta se consultaron el 2026-12-22 y deben revalidarse antes de
+implementar.
 
 ## Integration flake — invitation lock probe scoped, 2026-12-17
 
