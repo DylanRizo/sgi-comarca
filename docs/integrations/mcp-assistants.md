@@ -2,7 +2,7 @@
 
 Lectura del catálogo disponible con llaves propias
 ([ADR-030](../decisions/ADR-030-mcp-assistant-keys.md)). Está encendido en
-staging desde el 2026-12-23, todavía sin llaves de asistente.
+staging desde el 2026-12-23, probado con una llave corta ya revocada.
 
 ## 1. Crear una llave por asistente
 
@@ -118,4 +118,11 @@ y quedó activa a las 06:36 UTC, sin cambiar otras variables.
   o cookies. Esto confirma que la conexión configurada cumple el control de destino.
 - Ninguna de las 7 llaves existentes tiene `mcp.catalog.read`. El acceso de ChatGPT sigue
   en 404. `health` y `ready` en 200 y ningún error en los registros.
-- Pendiente: pasos 4 y 5. Aún no se ha leído el catálogo con una llave real.
+- **Prueba con llave (paso 4):** el propietario emitió una llave de un día y la guardó
+  como secreto de red de su entorno de Claude Code en la nube, sin pasar por el chat. El
+  catálogo completo coincidió con la base en número de productos y unidades. El
+  propietario cotejó código, cantidad y precio de tres productos con la pantalla.
+- **Revocación:** 401 en la primera petición posterior, unos segundos después. Las otras
+  7 llaves no cambiaron.
+- Pendiente: paso 5. Las consultas se hicieron con peticiones HTTP directas desde la nube;
+  falta probar con datos reales los clientes Claude Code, Codex y Gemini CLI.

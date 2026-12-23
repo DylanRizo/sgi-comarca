@@ -2,10 +2,10 @@
 
 Updated: 2026-12-23.
 
-## Asistentes de terminal por MCP (ADR-030) — prueba con llave
+## Asistentes de terminal por MCP (ADR-030) — llaves definitivas
 
-Encendido en staging y sin llaves. REQUIRES_HUMAN_APPROVAL para emitirlas. Seguir desde
-el paso 4 el [orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
+Encendido en staging y probado con una llave corta ya revocada. El propietario emite las
+definitivas. Falta el paso 5 del [orden de encendido](../integrations/mcp-assistants.md#encender-en-staging).
 Después, decidir el OAuth para las apps web de Claude, ChatGPT y Gemini.
 
 ## MCP de catálogo — siguiente decisión
