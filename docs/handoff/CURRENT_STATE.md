@@ -24,8 +24,7 @@ midió en staging el ahorro real.
 
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) da a Claude Code, Codex y
 Gemini CLI una llave propia de solo lectura para `POST /api/v1/mcp`. Está encendido en
-staging (`MCP_KEYS_ENABLED`): API en `0316415` y web en `721157c`, con la migración
-aplicada. Rechaza las peticiones sin llave válida. Una llave de un día leyó el catálogo
+staging (`MCP_KEYS_ENABLED`): API y web en `8d4f8f9`, con la migración aplicada. Rechaza las peticiones sin llave válida. Una llave de un día leyó el catálogo
 real, coincidió con el SGI y se revocó con 401 inmediato. Hay dos llaves de asistente
 activas: «Claude nube» y «Claude chat», esta para el conector de Claude, que admite una
 llave fija y no necesitó OAuth. Falta probar los clientes de terminal con datos reales.
@@ -33,10 +32,18 @@ Ver la
 [evidencia](../integrations/mcp-assistants.md#encendido--2026-12-23).
 
 El 2026-12-24 el propietario aprobó `get_restock_candidates`, que lista agotados y pocas
-existencias con unidades vendidas en 30 días. Está en `claude/peaceful-dijkstra-rn4bp2`,
-sin fusionar ni desplegar. No cambia la base ni el acceso de ChatGPT. Pasaron tipos, lint,
+existencias con unidades vendidas en 30 días. Está en staging desde ese día (#62 y
+#63): API y web en `8d4f8f9`. Los 107 productos que devuelve coincidieron con la base en
+código, estado, cantidad y unidades. No cambia la base ni el acceso de ChatGPT. Pasaron tipos, lint,
 compilación, 531 pruebas unitarias y 487 de integración. No se corrió Playwright. Ver
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md#productos-por-reponer--2026-12-24).
+
+El 2026-12-24 el propietario pidió lectura financiera.
+[ADR-031](../decisions/ADR-031-mcp-finance-read.md) añade una llave aparte con resumen
+financiero, dinero disponible y cierres. Está en `claude/peaceful-dijkstra-rn4bp2`, sin
+fusionar ni desplegar, y trae la migración `20261224120000_mcp_finance_keys`.
+Pasaron tipos, lint, compilación, 531 pruebas unitarias, 488 de integración y las 5 de
+Playwright de integraciones. La migración conservó llaves previas de los tres usos.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los

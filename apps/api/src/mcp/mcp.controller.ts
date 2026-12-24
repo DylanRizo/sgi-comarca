@@ -32,14 +32,14 @@ import {
   createCatalogServer,
   type AuditRead,
   type CatalogAccess,
-  type ReadRestock,
 } from './catalog-server.js';
+import { McpFinanceReader, type FinanceReads } from './finance-reader.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Controller({ path: 'mcp', version: '1' })
 @ExternalBearerRoute()
 @ServerToServerRoute()
-@RequireIntegrationKeyScope('mcp.catalog.read')
+@RequireIntegrationKeyScope('mcp.catalog.read', 'mcp.finance.read')
 @UseGuards(McpKeyAccessGuard, IntegrationKeyGuard)
 export class McpController {
   constructor(
@@ -49,6 +49,7 @@ export class McpController {
     @Inject(RestockReadService) private readonly restock: RestockReadService,
     @Inject(EffectivePermissionsService)
     private readonly permissions: EffectivePermissionsService,
+    @Inject(McpFinanceReader) private readonly finance: McpFinanceReader,
   ) {}
 
   @Post()
@@ -57,6 +58,18 @@ export class McpController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    const may = (permission: string) =>
+      this.permissions.hasPermission(key.ownerUserId, permission);
+    // Permissions are read again on every request, so a DENY removes a tool at once.
+    let finance: FinanceReads | undefined;
+    if (key.scopes.includes('mcp.finance.read')) {
+      const [sales, treasury, closings] = await Promise.all([
+        may('sales.read'),
+        may('treasury.read'),
+        may('closings.read'),
+      ]);
+      finance = this.finance.forOwner({ sales, treasury, closings });
+    }
     return serveCatalog(
       request,
       response,
@@ -64,12 +77,12 @@ export class McpController {
       (tool, page, count) =>
         this.keys.recordCatalogRead(key, page, count, tool),
       'key',
-      // Units sold are sales data, so they also need the owner's permission.
-      async (input) =>
-        this.restock.list(
-          input,
-          await this.permissions.hasPermission(key.ownerUserId, 'sales.read'),
-        ),
+      {
+        // Units sold are sales data, so they also need the owner's permission.
+        restock: async (input) =>
+          this.restock.list(input, await may('sales.read')),
+        finance,
+      },
     );
   }
 
@@ -88,7 +101,7 @@ export async function serveCatalog(
   catalog: IntegrationCatalogService,
   audit: AuditRead,
   authorization: CatalogAccess,
-  restock?: ReadRestock,
+  extras?: Parameters<typeof createCatalogServer>[3],
 ) {
   if (!request.is('application/json'))
     throw new UnsupportedMediaTypeException();
@@ -98,7 +111,7 @@ export async function serveCatalog(
   }
   // Never share an MCP server, pending result or identity across HTTP requests.
   const handler = createMcpHandler(() =>
-    createCatalogServer(catalog, audit, authorization, restock),
+    createCatalogServer(catalog, audit, authorization, extras),
   );
   try {
     await toNodeHandler({

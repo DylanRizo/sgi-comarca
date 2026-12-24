@@ -1,24 +1,45 @@
 import { Module } from '@nestjs/common';
 
 import { AnalyticsModule } from '../analytics/analytics.module.js';
+import { AnalyticsReadService } from '../analytics/analytics-read.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { appConfig } from '../config/app.config.js';
 import { DatabaseService } from '../database/database.service.js';
+import { FinanceReadService } from '../finances/finance-read.service.js';
+import { FinancesModule } from '../finances/finances.module.js';
 import { IntegrationsModule } from '../integrations/integrations.module.js';
+import { TreasuryModule } from '../treasury/treasury.module.js';
+import { TreasuryService } from '../treasury/treasury.service.js';
 import { ChatGptAccessService } from './chatgpt/chatgpt-access.service.js';
 import {
   ChatGptController,
   ChatGptDiscoveryController,
 } from './chatgpt/chatgpt.controller.js';
+import { McpFinanceReader } from './finance-reader.js';
 import { McpController } from './mcp.controller.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Module({
-  imports: [AnalyticsModule, AuthModule, IntegrationsModule],
+  imports: [
+    AnalyticsModule,
+    AuthModule,
+    FinancesModule,
+    IntegrationsModule,
+    TreasuryModule,
+  ],
   controllers: [McpController, ChatGptDiscoveryController, ChatGptController],
   providers: [
     McpKeyAccessGuard,
+    {
+      provide: McpFinanceReader,
+      inject: [FinanceReadService, AnalyticsReadService, TreasuryService],
+      useFactory: (
+        finances: FinanceReadService,
+        analytics: AnalyticsReadService,
+        treasury: TreasuryService,
+      ) => new McpFinanceReader(finances, analytics, treasury),
+    },
     {
       provide: ChatGptAccessService,
       inject: [DatabaseService, appConfig.KEY, EffectivePermissionsService],

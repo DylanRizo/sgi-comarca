@@ -6,8 +6,15 @@ export const integrationKeyScopes = [
   'inventory.read',
   'marketplace-bot.sync',
   'mcp.catalog.read',
+  'mcp.finance.read',
 ] as const;
 export type IntegrationKeyScope = (typeof integrationKeyScopes)[number];
+/** `mcp.finance.read` offers everything `mcp.catalog.read` does, plus finances. */
+export const assistantKeyScopes = [
+  'mcp.catalog.read',
+  'mcp.finance.read',
+] as const satisfies readonly IntegrationKeyScope[];
+export type AssistantKeyScope = (typeof assistantKeyScopes)[number];
 export const marketplaceBotInstanceKeyPattern = /^[A-Za-z0-9_-]{8,64}$/u;
 
 export type IntegrationKeyStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED';
@@ -30,7 +37,7 @@ export interface CreateIntegrationKeyRequest {
   name: string;
   expiresInDays: number;
   /** Omit both optional fields for a read-only catalog key. */
-  scope?: 'mcp.catalog.read';
+  scope?: AssistantKeyScope;
   /** Issues a bot key. Cannot be combined with `scope`. */
   marketplaceBotInstanceKey?: string;
 }
