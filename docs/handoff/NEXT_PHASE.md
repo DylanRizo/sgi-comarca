@@ -18,8 +18,8 @@ las llaves y la prueba de los clientes de terminal, paso 5 del
 decidir si se amplía el OAuth de ChatGPT: ni ChatGPT ni Gemini admiten una llave fija, y
 Gemini limita los conectores propios a Estados Unidos.
 
-`get_restock_candidates` está implementada y probada en local. REQUIRES_HUMAN_APPROVAL
-para fusionarla y desplegar la API.
+`get_restock_candidates` está en staging. Los clientes conectados antes pueden conservar
+la lista anterior de herramientas hasta abrir otro chat o reconectar.
 
 ## MCP de catálogo — siguiente decisión
 
