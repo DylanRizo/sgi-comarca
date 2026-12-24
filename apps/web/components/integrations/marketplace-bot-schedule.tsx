@@ -138,7 +138,7 @@ export function BotSchedulePanel({
       {pendingSchedule && !editing ? (
         <p className="form-feedback" data-tone="info" role="status">
           Hay un cambio de horario en cola; se reflejará aquí en el próximo
-          pulso del bot (hasta 10 minutos en horario, una hora fuera de él).
+          contacto del bot (hasta 30 minutos, de 8:00 a 23:00).
         </p>
       ) : null}
 

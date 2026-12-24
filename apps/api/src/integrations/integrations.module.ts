@@ -13,8 +13,13 @@ import { IntegrationKeyGuard } from './integration-key.guard.js';
 import { IntegrationKeyService } from './integration-key.service.js';
 import { IntegrationKeysController } from './integration-keys.controller.js';
 import { MarketplaceBotController } from './marketplace-bot.controller.js';
+import { MarketplaceBotPendingGuard } from './marketplace-bot-pending.guard.js';
+import { MarketplaceBotPulseMemory } from './marketplace-bot-pulse-memory.js';
 import { MarketplaceBotService } from './marketplace-bot.service.js';
-import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.js';
+import {
+  MarketplaceBotPendingController,
+  MarketplaceBotSyncController,
+} from './marketplace-bot-sync.controller.js';
 
 @Module({
   imports: [AuthModule, InventoryModule],
@@ -22,9 +27,14 @@ import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.
     IntegrationCatalogController,
     IntegrationKeysController,
     MarketplaceBotSyncController,
+    MarketplaceBotPendingController,
     MarketplaceBotController,
   ],
   providers: [
+    {
+      provide: MarketplaceBotPulseMemory,
+      useFactory: () => new MarketplaceBotPulseMemory(),
+    },
     {
       provide: IntegrationKeyService,
       inject: [DatabaseService, appConfig.KEY, EffectivePermissionsService],
@@ -40,11 +50,17 @@ import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.
     },
     {
       provide: MarketplaceBotService,
-      inject: [DatabaseService, EffectivePermissionsService, appConfig.KEY],
+      inject: [
+        DatabaseService,
+        EffectivePermissionsService,
+        appConfig.KEY,
+        MarketplaceBotPulseMemory,
+      ],
       useFactory: (
         database: DatabaseService,
         permissions: EffectivePermissionsService,
         configuration: ConfigType<typeof appConfig>,
+        pulses: MarketplaceBotPulseMemory,
       ) =>
         database.instantiateProvider(
           (client) =>
@@ -53,6 +69,7 @@ import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.
               permissions,
               configuration.integrationKeys.enabled &&
                 configuration.integrationKeys.marketplaceBotControlEnabled,
+              pulses,
             ),
         ),
     },
@@ -63,6 +80,7 @@ import { MarketplaceBotSyncController } from './marketplace-bot-sync.controller.
         new IntegrationCatalogService(inventory),
     },
     IntegrationKeyGuard,
+    MarketplaceBotPendingGuard,
   ],
   exports: [
     IntegrationKeyService,

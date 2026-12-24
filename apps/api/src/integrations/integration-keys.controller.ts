@@ -30,6 +30,7 @@ import {
 } from './dto/integration-key.dto.js';
 import { IntegrationKeyError } from './integration-key.errors.js';
 import { IntegrationKeyService } from './integration-key.service.js';
+import { MarketplaceBotPulseMemory } from './marketplace-bot-pulse-memory.js';
 
 function mapIntegrationKeyError(error: unknown): never {
   if (error instanceof IntegrationKeyError) {
@@ -53,6 +54,8 @@ export class IntegrationKeysController {
   constructor(
     @Inject(IntegrationKeyService)
     private readonly keys: IntegrationKeyService,
+    @Inject(MarketplaceBotPulseMemory)
+    private readonly pulses: MarketplaceBotPulseMemory,
   ) {}
 
   @Get()
@@ -92,11 +95,9 @@ export class IntegrationKeysController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiSuccess<IntegrationKeySummary>> {
     try {
-      return readSuccess(
-        await this.keys.revoke(current.userId, params.id),
-        request,
-        response,
-      );
+      const revoked = await this.keys.revoke(current.userId, params.id);
+      this.pulses.forgetKey(params.id);
+      return readSuccess(revoked, request, response);
     } catch (error) {
       mapIntegrationKeyError(error);
     }

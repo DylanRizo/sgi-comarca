@@ -7,8 +7,8 @@ Claude Code, Codex y Gemini CLI con una llave por asistente y dejar las apps web
 para una fase posterior. Autoriza código, migración reproducible y pruebas
 locales.
 
-El mismo día autorizó fusionar, migrar y desplegar en staging con el acceso apagado.
-`REQUIRES_HUMAN_APPROVAL` para encender `MCP_KEYS_ENABLED` y emitir llaves reales. Producción sigue bloqueada.
+El mismo día autorizó fusionar, migrar y desplegar en staging con el acceso apagado,
+y después encender `MCP_KEYS_ENABLED`. `REQUIRES_HUMAN_APPROVAL` para emitir llaves reales. Producción sigue bloqueada.
 
 ## Contexto
 
@@ -72,5 +72,7 @@ asistente, así que se puede volver a la versión previa sin revertir la migraci
   Se guarda en una variable de entorno, nunca en un archivo del repositorio.
 - Las apps web de Claude, ChatGPT y Gemini necesitan OAuth para varios clientes y
   conexiones persistentes. Requieren otra decisión.
+  Actualización del 2026-12-23: el conector propio de Claude admite una llave fija y ya
+  funciona con este acceso. ChatGPT y Gemini están por comprobar.
 
 Ver la [guía de conexión](../integrations/mcp-assistants.md).

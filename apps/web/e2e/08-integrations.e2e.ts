@@ -355,6 +355,30 @@ test.describe('Integration keys', () => {
       page.getByText('Instalación de prueba', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('En línea', { exact: true })).toBeVisible();
+
+    const botState = `${apiUrl}/api/v1/integrations/marketplace-bot`;
+    await page.route(botState, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        data: { instances: { connection: string }[] };
+      };
+      for (const instance of body.data.instances) {
+        instance.connection = 'RESTING';
+      }
+      await route.fulfill({ json: body, response });
+    });
+    await page.getByRole('button', { name: 'Actualizar ahora' }).click();
+    await expect(
+      page.getByText('En pausa nocturna', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Una orden sin entregar vence a las 2 horas'),
+    ).toHaveCount(
+      process.env.MARKETPLACE_BOT_CONTROL_ENABLED === 'true' ? 1 : 0,
+    );
+    await page.unroute(botState);
+    await page.getByRole('button', { name: 'Actualizar ahora' }).click();
+    await expect(page.getByText('En línea', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Horario de publicación' }),
     ).toBeVisible();

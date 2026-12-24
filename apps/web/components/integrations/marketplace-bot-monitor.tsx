@@ -50,12 +50,14 @@ import {
 const connectionLabels: Record<MarketplaceBotConnection, string> = {
   DELAYED: 'Con retraso',
   OFFLINE: 'Sin señal',
+  RESTING: 'En pausa nocturna',
   ONLINE: 'En línea',
 };
 
 const connectionTones: Record<MarketplaceBotConnection, string> = {
   DELAYED: 'warning',
   OFFLINE: 'cancelled',
+  RESTING: 'transit',
   ONLINE: 'completed',
 };
 
@@ -445,6 +447,21 @@ export function MarketplaceBotMonitor() {
           ) : null}
         </div>
       </header>
+
+      {activeInstance?.connection === 'RESTING' ? (
+        <section className="bot-readonly-banner" role="status">
+          <div>
+            <h2>Pausa nocturna</h2>
+            <p>
+              De 23:00 a 8:00 el bot no consulta al SGI y estos datos no se
+              actualizan.
+              {canControl
+                ? ' Una orden sin entregar vence a las 2 horas: envíala después de las 6:00 para que la reciba al despertar.'
+                : ''}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       {!canControl ? (
         <section className="bot-readonly-banner" role="status">
@@ -1567,7 +1584,7 @@ function InstanceMonitorBody({
                         <span className="bot-card-meta">
                           {cmd.resultDetail ??
                             (cmd.status === 'PENDING'
-                              ? 'Se ejecutará en el próximo pulso del bot (hasta 10 min en horario, 1 h fuera)'
+                              ? 'Se entregará en el próximo contacto del bot (hasta 30 min, de 8:00 a 23:00); sin entregar, vence a las 2 h'
                               : cmd.status === 'DISPATCHED'
                                 ? 'Entregado al bot · esperando confirmación'
                                 : '—')}{' '}
