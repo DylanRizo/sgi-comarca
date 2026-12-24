@@ -87,5 +87,6 @@ class TreasuryController {
     inject: [DatabaseService],
     useFactory: (database: DatabaseService) => database.instantiateProvider((client) => new TreasuryService(client)),
   }],
+  exports: [TreasuryService],
 })
 export class TreasuryModule {}

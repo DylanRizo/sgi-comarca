@@ -109,9 +109,21 @@ agotados y pocas existencias. Las unidades son nulas si el dueño de la llave no
 `sales.read`. Un agotado puede mostrar 0 porque no había qué vender. Ver las
 [reglas](../decisions/ADR-030-mcp-assistant-keys.md#productos-por-reponer--2026-12-24).
 
+### Finanzas
+
+Solo con una llave de **Asistente con finanzas** (`mcp.finance.read`). Ver
+[ADR-031](../decisions/ADR-031-mcp-finance-read.md).
+
+| Herramienta | Argumentos | Uso |
+| --- | --- | --- |
+| `get_financial_summary` | `from` y `to` en `AAAA-MM-DD`, hasta 366 días | Ingresos, gastos, resultado y ventas del período. |
+| `get_cash_position` | Ninguno | Dinero disponible y libre, deuda y ventas por cobrar. |
+| `get_daily_closings` | `from`, `to`, `page` y `pageSize` (hasta 31) opcionales | Cierres diarios, del más reciente al más antiguo. |
+
 ## Auditoría
 
-Buscar `INTEGRATION_MCP_CATALOG_READ` para las consultas completadas. El
+Buscar `INTEGRATION_MCP_CATALOG_READ` para las consultas de catálogo completadas e
+`INTEGRATION_MCP_FINANCE_READ` para las de finanzas. El
 descubrimiento de herramientas no lee inventario. Una falla de catálogo o
 auditoría devuelve un error sin datos internos. El diagnóstico y el corte del
 acceso con llaves están en la [guía de asistentes](mcp-assistants.md#diagnóstico).

@@ -10,6 +10,10 @@ En **Integraciones → Nueva llave**, elegir **Asistente de IA**, poner el nombr
 del asistente y la caducidad. La llave se muestra una sola vez. No pegarla en un
 chat ni en un archivo del repositorio.
 
+Para consultar también ventas, gastos, ganancias, dinero disponible y cierres, elegir
+**Asistente con finanzas** ([ADR-031](../decisions/ADR-031-mcp-finance-read.md)). Esa llave
+incluye el catálogo. Usarla solo donde esos datos deban verse.
+
 En Windows, guardarla como variable del usuario desde PowerShell. Repetir con
 `SGI_MCP_KEY_CODEX` y `SGI_MCP_KEY_GEMINI`, y abrir después una terminal nueva.
 

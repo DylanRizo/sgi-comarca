@@ -20,6 +20,19 @@ import { IntegrationKeyError } from './integration-key.errors.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KEY_PREFIX_LENGTH = 8;
 
+const mcpFinanceTools = [
+  'get_financial_summary',
+  'get_cash_position',
+  'get_daily_closings',
+] as const;
+export type McpFinanceTool = (typeof mcpFinanceTools)[number];
+export type McpTool =
+  | 'search_products'
+  | 'get_stock'
+  | 'get_available_products'
+  | 'get_restock_candidates'
+  | McpFinanceTool;
+
 export type ValidIntegrationKey = {
   keyId: string;
   ownerUserId: string;
@@ -104,13 +117,9 @@ export class IntegrationKeyService {
     const scope: IntegrationKeyScope = instanceKey
       ? 'marketplace-bot.sync'
       : (input.scope ?? 'inventory.read');
-    if (
-      !(await this.permissions.hasPermission(
-        ownerUserId,
-        ownerPermissionForScope(scope),
-      ))
-    ) {
-      throw new IntegrationKeyError('ACCESS_DENIED');
+    for (const permission of ownerPermissionsForScope(scope)) {
+      if (!(await this.permissions.hasPermission(ownerUserId, permission)))
+        throw new IntegrationKeyError('ACCESS_DENIED');
     }
 
     const generated = this.tokens.generate();
@@ -269,11 +278,7 @@ export class IntegrationKeyService {
     key: ValidIntegrationKey,
     page: number,
     itemCount: number,
-    mcpTool?:
-      | 'search_products'
-      | 'get_stock'
-      | 'get_available_products'
-      | 'get_restock_candidates',
+    mcpTool?: McpTool,
   ): Promise<void> {
     const now = this.clock.now();
     await this.client.$transaction(async (transaction) => {
@@ -283,9 +288,11 @@ export class IntegrationKeyService {
       });
       if (mcpTool || page === 1) {
         await this.audit.record(transaction, {
-          action: mcpTool
-            ? 'INTEGRATION_MCP_CATALOG_READ'
-            : 'INTEGRATION_CATALOG_READ',
+          action: !mcpTool
+            ? 'INTEGRATION_CATALOG_READ'
+            : mcpFinanceTools.some((tool) => tool === mcpTool)
+              ? 'INTEGRATION_MCP_FINANCE_READ'
+              : 'INTEGRATION_MCP_CATALOG_READ',
           actorUserId: key.ownerUserId,
           entityId: key.keyId,
           metadata: mcpTool
@@ -304,8 +311,12 @@ export class IntegrationKeyService {
   }
 }
 
-export function ownerPermissionForScope(scope: IntegrationKeyScope): string {
-  return scope === 'marketplace-bot.sync'
-    ? 'integrations.manage'
-    : 'inventory.read';
+/** Every permission the owner needs, when issuing a key and on each request. */
+export function ownerPermissionsForScope(
+  scope: IntegrationKeyScope,
+): readonly string[] {
+  if (scope === 'marketplace-bot.sync') return ['integrations.manage'];
+  return scope === 'mcp.finance.read'
+    ? ['inventory.read', 'finances.read']
+    : ['inventory.read'];
 }

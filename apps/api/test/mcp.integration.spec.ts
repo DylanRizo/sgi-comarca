@@ -13,6 +13,7 @@ import { EffectivePermissionsService } from '../src/auth/application/effective-p
 import { createApplication } from '../src/bootstrap.js';
 import { appConfig } from '../src/config/app.config.js';
 import { IntegrationKeyService } from '../src/integrations/integration-key.service.js';
+import { TreasuryService } from '../src/treasury/treasury.service.js';
 import { chatGptPilotTests } from './chatgpt-pilot.js';
 
 const endpoint = '/api/v1/mcp';
@@ -342,6 +343,7 @@ describe.sequential(
       ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
       for (const scopes of [
         ['inventory.read', 'mcp.catalog.read'],
+        ['mcp.catalog.read', 'mcp.finance.read'],
         ['marketplace-bot.sync'],
         ['mcp.catalog.write'],
         [],
@@ -509,6 +511,262 @@ describe.sequential(
         where: { id: denied.id },
         data: { revokedAt: new Date() },
       });
+    });
+
+    it('offers finances only to a finance key, without people, accounts or notes', async () => {
+      const permission = async (code: string) =>
+        (await db.permission.findUniqueOrThrow({ where: { code } })).id;
+      for (const code of ['treasury.read', 'treasury.manage', 'closings.read'])
+        await db.userPermission.create({
+          data: {
+            userId: owner,
+            permissionId: await permission(code),
+            effect: 'GRANT',
+          },
+        });
+      const managua = (daysAgo = 0) =>
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Managua',
+        }).format(new Date(Date.now() - daysAgo * 86_400_000));
+      const hash = () => randomUUID().replaceAll('-', '').repeat(2);
+      const today = new Date(managua() + 'T00:00:00.000Z');
+      for (const [name, amount] of [
+        ['Publicidad', '30.00'],
+        ['Transporte', '45.50'],
+      ] as const) {
+        const category = await db.financialCategory.create({
+          data: {
+            code: 'MCP_' + name.toUpperCase(),
+            name,
+            entryType: 'EXPENSE',
+          },
+        });
+        await db.financialEntry.create({
+          data: {
+            amount,
+            businessDate: today,
+            categoryId: category.id,
+            createdByUserId: owner,
+            description: 'Nota privada',
+            entryType: 'EXPENSE',
+            idempotencyKeyHash: hash(),
+            origin: 'OPERATIONAL',
+            requestHash: hash(),
+            responsibleUserId: owner,
+          },
+        });
+      }
+      const closing = await db.dailyClosing.create({
+        data: {
+          origin: 'OPERATIONAL',
+          status: 'CLOSED',
+          businessDate: today,
+          realCash: '9.00',
+          realDigital: '0',
+          systemSales: '10.00',
+          difference: '-1.00',
+          toleranceApplied: '0.50',
+          balanced: false,
+          closedByUserId: owner,
+          closedAt: new Date(),
+          observations: 'Nota privada',
+          idempotencyKeyHash: hash(),
+          requestHash: hash(),
+        },
+      });
+      const treasury = app.get(TreasuryService);
+      await treasury.createAccount(owner, randomUUID(), {
+        name: 'Banco Reservado',
+        kind: 'BANK',
+        currencies: ['NIO'],
+        holderUserId: owner,
+      });
+      await treasury.createAccount(owner, randomUUID(), {
+        name: 'Tarjeta Reservada',
+        kind: 'CARD',
+        currencies: ['NIO'],
+      });
+      const { accounts } = await treasury.overview();
+      await treasury.open(owner, randomUUID(), {
+        closingId: closing.id,
+        balances: accounts.flatMap(({ kind, pockets }) =>
+          pockets.map(({ id }) => ({
+            pocketId: id,
+            amount: kind === 'BANK' ? '1000' : '400',
+          })),
+        ),
+      });
+
+      const issued = await keys.create(owner, {
+        name: 'Finanzas',
+        expiresInDays: 1,
+        scope: 'mcp.finance.read',
+      });
+      const finance = new Client({ name: 'sgi-finance', version: '1.0.0' });
+      const connect = () =>
+        finance.connect(
+          new StreamableHTTPClientTransport(url, {
+            requestInit: {
+              headers: { Authorization: 'Bearer ' + issued.secret },
+            },
+          }),
+        );
+      const names = async (from: Client) =>
+        (await from.listTools()).tools.map((tool) => tool.name).sort();
+      const catalogTools = [
+        'get_available_products',
+        'get_restock_candidates',
+        'get_stock',
+        'search_products',
+      ];
+      await connect();
+      try {
+        expect(await names(client)).toEqual(catalogTools);
+        await expect(
+          client.callTool({ name: 'get_cash_position', arguments: {} }),
+        ).rejects.toThrow(/not found/u);
+        expect(await names(finance)).toEqual(
+          [
+            ...catalogTools,
+            'get_cash_position',
+            'get_daily_closings',
+            'get_financial_summary',
+          ].sort(),
+        );
+        const range = { from: managua(29), to: managua() };
+        const summary = await finance.callTool({
+          name: 'get_financial_summary',
+          arguments: range,
+        });
+        expect(summary.structuredContent).toEqual({
+          ...range,
+          currency: 'NIO',
+          income: '20.00',
+          expense: '75.50',
+          net: '-55.50',
+          expensesByCategory: [
+            { category: 'Transporte', amount: '45.50' },
+            { category: 'Publicidad', amount: '30.00' },
+          ],
+          sales: {
+            saleCount: 2,
+            totalRevenue: '20.00',
+            averageTicket: '10.00',
+            grossProfit: '-494.05',
+            marginRatio: '-24.7025',
+            marginCoverage: { coveredLines: 2, totalLines: 2 },
+            byChannel: [
+              { channel: 'No especificado', saleCount: 2, revenue: '20.00' },
+            ],
+            topProducts: [
+              {
+                code: 'RESTOCK-SOLD',
+                name: 'Reposición RESTOCK-SOLD',
+                unitsSold: '3',
+                revenue: '20.00',
+              },
+            ],
+          },
+        });
+        const cash = await finance.callTool({
+          name: 'get_cash_position',
+          arguments: {},
+        });
+        expect(cash.structuredContent).toMatchObject({
+          availableNio: '1000.00',
+          freeNio: '600.00',
+          pendingAdjustments: 0,
+          receivables: { saleCount: 3, total: '30.00' },
+        });
+        const closings = await finance.callTool({
+          name: 'get_daily_closings',
+          arguments: {},
+        });
+        expect(closings.structuredContent).toMatchObject({
+          items: [
+            {
+              businessDate: managua(),
+              difference: '-1.00',
+              balanced: false,
+              realCash: '9.00',
+            },
+          ],
+          pagination: { totalItems: 1 },
+        });
+        expect(JSON.stringify([summary, cash, closings])).not.toMatch(
+          /privada|Reservad|Dylan|holder|userId|171\.35/iu,
+        );
+        expect(
+          await db.auditLog.count({
+            where: {
+              entityId: issued.key.id,
+              action: 'INTEGRATION_MCP_FINANCE_READ',
+            },
+          }),
+        ).toBe(3);
+        for (const args of [
+          { from: managua(), to: managua(1) },
+          { from: '2020-01-01', to: managua() },
+          { from: '2026-02-30', to: managua() },
+        ])
+          expect(
+            (
+              await finance.callTool({
+                name: 'get_financial_summary',
+                arguments: args,
+              })
+            ).isError,
+          ).toBe(true);
+
+        const deny = async (code: string) => {
+          const permissionId = await permission(code);
+          await db.userPermission.updateMany({
+            where: { userId: owner, permissionId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+          return db.userPermission.create({
+            data: { userId: owner, permissionId, effect: 'DENY' },
+          });
+        };
+        const denied = [
+          await deny('sales.read'),
+          await deny('treasury.read'),
+          await deny('closings.read'),
+        ];
+        expect(await names(finance)).toEqual(
+          [...catalogTools, 'get_financial_summary'].sort(),
+        );
+        expect(
+          (
+            await finance.callTool({
+              name: 'get_financial_summary',
+              arguments: range,
+            })
+          ).structuredContent,
+        ).toMatchObject({ income: '20.00', sales: null });
+        denied.push(await deny('finances.read'));
+        await post(issued.secret).send(list).expect(403);
+        await post().send(list).expect(200);
+        await expect(
+          keys.create(owner, {
+            name: 'Denied',
+            expiresInDays: 1,
+            scope: 'mcp.finance.read',
+          }),
+        ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+        await db.userPermission.updateMany({
+          where: { id: { in: denied.map(({ id }) => id) } },
+          data: { revokedAt: new Date() },
+        });
+        // Useless outside MCP, like every assistant key.
+        await request(app.getHttpServer())
+          .get('/api/v1/integrations/catalog')
+          .set('Host', url.host)
+          .set('Authorization', 'Bearer ' + issued.secret)
+          .expect(403);
+      } finally {
+        await finance.close();
+      }
     });
 
     it('rechecks DENY and revocation on every request of an already connected client', async () => {

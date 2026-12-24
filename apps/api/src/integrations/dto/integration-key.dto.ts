@@ -1,7 +1,11 @@
 import { ValidationPipe } from '@nestjs/common';
-import { marketplaceBotInstanceKeyPattern } from '@sgi/contracts';
 import {
-  Equals,
+  assistantKeyScopes,
+  marketplaceBotInstanceKeyPattern,
+  type AssistantKeyScope,
+} from '@sgi/contracts';
+import {
+  IsIn,
   IsInt,
   IsString,
   IsUUID,
@@ -28,8 +32,8 @@ export class CreateIntegrationKeyDto {
   expiresInDays!: number;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
-  @Equals('mcp.catalog.read')
-  scope?: 'mcp.catalog.read';
+  @IsIn(assistantKeyScopes)
+  scope?: AssistantKeyScope;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
