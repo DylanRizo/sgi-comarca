@@ -21,7 +21,7 @@ import {
 import { IntegrationKeyError } from './integration-key.errors.js';
 import {
   IntegrationKeyService,
-  ownerPermissionForScope,
+  ownerPermissionsForScope,
 } from './integration-key.service.js';
 
 const bearerPattern = /^Bearer ([A-Za-z0-9_-]{43})$/u;
@@ -31,8 +31,9 @@ export function readBearerKey(request: Request): string | null {
   return bearerPattern.exec(request.header('authorization') ?? '')?.[1] ?? null;
 }
 
-export function RequireIntegrationKeyScope(scope: IntegrationKeyScope) {
-  return SetMetadata(INTEGRATION_SCOPE, scope);
+/** A key serves one purpose, so holding any of the listed scopes is enough. */
+export function RequireIntegrationKeyScope(...scopes: IntegrationKeyScope[]) {
+  return SetMetadata(INTEGRATION_SCOPE, scopes);
 }
 
 @Injectable()
@@ -55,19 +56,17 @@ export class IntegrationKeyGuard implements CanActivate {
 
     try {
       const key = await this.keys.authenticate(rawKey);
-      const scope =
-        this.reflector.getAllAndOverride<IntegrationKeyScope>(
-          INTEGRATION_SCOPE,
-          [context.getHandler(), context.getClass()],
-        ) ?? 'inventory.read';
-      if (
-        !key.scopes.includes(scope) ||
-        !(await this.permissions.hasPermission(
-          key.ownerUserId,
-          ownerPermissionForScope(scope),
-        ))
-      ) {
-        throw new ForbiddenException();
+      const accepted = this.reflector.getAllAndOverride<IntegrationKeyScope[]>(
+        INTEGRATION_SCOPE,
+        [context.getHandler(), context.getClass()],
+      ) ?? ['inventory.read'];
+      const scope = accepted.find((item) => key.scopes.includes(item));
+      if (!scope) throw new ForbiddenException();
+      for (const permission of ownerPermissionsForScope(scope)) {
+        if (
+          !(await this.permissions.hasPermission(key.ownerUserId, permission))
+        )
+          throw new ForbiddenException();
       }
       await this.keys.consumeQueryAllowance(key.keyId);
       attachIntegrationContext(request, key);

@@ -22,9 +22,17 @@ const purposeLabels: Record<IntegrationKeyScope, string> = {
   'inventory.read': 'Lectura de catálogo',
   'marketplace-bot.sync': 'Bot',
   'mcp.catalog.read': 'Asistente de IA',
+  'mcp.finance.read': 'Asistente con finanzas',
 };
 
-const purposes = ['catalog', 'assistant', 'bot'] as const;
+const purposes = ['catalog', 'assistant', 'finance', 'bot'] as const;
+
+const purposeHints: Partial<Record<(typeof purposes)[number], string>> = {
+  assistant:
+    'Para Claude, Codex o Gemini CLI. Solo consulta existencias, precios de venta y unidades vendidas; no modifica nada. Crea una llave por asistente.',
+  finance:
+    'Además del catálogo, consulta ventas, gastos, ganancias, dinero disponible y cierres; no modifica nada. Son datos privados: quien tenga la llave podrá verlos.',
+};
 type Purpose = (typeof purposes)[number];
 
 const defaultName = 'Bot de Marketplace';
@@ -100,6 +108,9 @@ export default function IntegrationsPage() {
             : {}),
           ...(purpose === 'assistant'
             ? { scope: 'mcp.catalog.read' as const }
+            : {}),
+          ...(purpose === 'finance'
+            ? { scope: 'mcp.finance.read' as const }
             : {}),
         },
         await getCsrfToken(),
@@ -222,10 +233,8 @@ export default function IntegrationsPage() {
             <form onSubmit={(event) => void createKey(event)}>
               <FormField
                 label="Uso de la llave"
-                {...(purpose === 'assistant'
-                  ? {
-                      hint: 'Para Claude Code, Codex o Gemini CLI. Solo consulta existencias, precios de venta y unidades vendidas; no modifica nada. Crea una llave por asistente.',
-                    }
+                {...(purposeHints[purpose]
+                  ? { hint: purposeHints[purpose] }
                   : {})}
               >
                 <select
@@ -236,12 +245,16 @@ export default function IntegrationsPage() {
                       'catalog';
                     setPurpose(next);
                     // The suggested name would mislabel an assistant key.
-                    if (next === 'assistant' && name === defaultName)
+                    if (
+                      (next === 'assistant' || next === 'finance') &&
+                      name === defaultName
+                    )
                       setName('');
                   }}
                 >
                   <option value="catalog">Lectura de catálogo</option>
                   <option value="assistant">Asistente de IA</option>
+                  <option value="finance">Asistente con finanzas</option>
                   <option value="bot">Sincronización del bot</option>
                 </select>
               </FormField>

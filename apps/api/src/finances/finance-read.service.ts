@@ -269,6 +269,54 @@ export class FinanceReadService {
     };
   }
 
+  /** Expenses of the finances view by category, largest first. */
+  async expensesByCategory(input: {
+    from: string;
+    to: string;
+  }): Promise<{ category: string; amount: string }[]> {
+    const rows = await this.database.$queryRawUnsafe<
+      { category: string | null; total: string }[]
+    >(
+      `SELECT category.name AS category, sum(line.amount::numeric)::text AS total
+       FROM (${financeLineUnion}) line
+       LEFT JOIN financial_categories category ON category.id = line.category_id::uuid
+       ${financeLineFilters}
+       GROUP BY category.id, category.name
+       ORDER BY sum(line.amount::numeric) DESC, category.name`,
+      ...this.filterParameters({
+        ...input,
+        entryType: 'EXPENSE',
+        page: 1,
+        pageSize: 1,
+      }),
+    );
+    return rows.map((row) => ({
+      category: row.category ?? 'Sin categoría',
+      amount: money(row.total),
+    }));
+  }
+
+  /** Completed sales still waiting for payment, whatever their date. */
+  async receivables(): Promise<{
+    saleCount: number;
+    total: string;
+    oldestDate: string | null;
+  }> {
+    const result = await this.database.sale.aggregate({
+      _count: true,
+      _min: { businessDate: true },
+      _sum: { total: true },
+      where: { paymentStatus: 'PENDING', status: 'COMPLETED' },
+    });
+    return {
+      saleCount: result._count,
+      total: money(result._sum.total?.toFixed(2) ?? '0'),
+      oldestDate: result._min.businessDate
+        ? civilDate(result._min.businessDate)
+        : null,
+    };
+  }
+
   async closings(
     input: DailyClosingQueryDto,
   ): Promise<PaginatedData<DailyClosingView>> {

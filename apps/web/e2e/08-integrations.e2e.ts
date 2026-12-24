@@ -224,6 +224,14 @@ test.describe('Integration keys', () => {
     await expect(page.getByRole('row').filter({ hasText: name })).toContainText(
       'Asistente de IA',
     );
+
+    await page.getByLabel('Uso de la llave').selectOption('finance');
+    await expect(page.getByText(/Son datos privados/u)).toBeVisible();
+    await page.getByLabel('Nombre').fill(`${name} finanzas`);
+    await page.getByRole('button', { name: 'Crear llave' }).click();
+    await expect(
+      page.getByRole('row').filter({ hasText: `${name} finanzas` }),
+    ).toContainText('Asistente con finanzas');
   });
 
   test('connects a bot installation and respects listing action eligibility', async ({

@@ -22,8 +22,10 @@ export {
   type AlexaScope,
 } from './alexa.js';
 export {
+  assistantKeyScopes,
   integrationKeyScopes,
   marketplaceBotInstanceKeyPattern,
+  type AssistantKeyScope,
   type CreateIntegrationKeyRequest,
   type CreatedIntegrationKeyData,
   type IntegrationCatalogItem,
