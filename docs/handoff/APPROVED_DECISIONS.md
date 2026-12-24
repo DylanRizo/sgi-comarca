@@ -6,6 +6,9 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
+- On 2026-12-24 the owner approved a fourth read-only tool for assistant keys, listing
+  products to restock with units sold in 30 days, without amounts, customers or
+  sellers. See [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md).
 - On 2026-12-23 the owner chose terminal assistants (Claude Code, Codex and
   Gemini CLI) with one revocable key each as the next MCP phase, ahead of web
   apps. [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md) covers code, one

@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { DatabaseService } from '../database/database.service.js';
 import { AnalyticsReadService } from './analytics-read.service.js';
 import { AnalyticsController } from './analytics.controller.js';
+import { RestockReadService } from './restock-read.service.js';
 
 @Module({
   imports: [AuthModule],
@@ -17,7 +18,15 @@ import { AnalyticsController } from './analytics.controller.js';
           (client) => new AnalyticsReadService(client),
         ),
     },
+    {
+      provide: RestockReadService,
+      inject: [DatabaseService],
+      useFactory: (database: DatabaseService) =>
+        database.instantiateProvider(
+          (client) => new RestockReadService(client),
+        ),
+    },
   ],
-  exports: [AnalyticsReadService],
+  exports: [AnalyticsReadService, RestockReadService],
 })
 export class AnalyticsModule {}

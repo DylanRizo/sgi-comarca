@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AnalyticsModule } from '../analytics/analytics.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { appConfig } from '../config/app.config.js';
@@ -14,7 +15,7 @@ import { McpController } from './mcp.controller.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Module({
-  imports: [AuthModule, IntegrationsModule],
+  imports: [AnalyticsModule, AuthModule, IntegrationsModule],
   controllers: [McpController, ChatGptDiscoveryController, ChatGptController],
   providers: [
     McpKeyAccessGuard,

@@ -15,7 +15,11 @@ Ver el [detalle](../integrations/marketplace-bot.md#ritmo-del-pulso-y-plan-gratu
 Encendido en staging y en uso desde Claude Code en la nube y el chat de Claude. Faltan
 las llaves y la prueba de los clientes de terminal, paso 5 del
 [orden de encendido](../integrations/mcp-assistants.md#encender-en-staging). Después,
-comprobar si las apps web de ChatGPT y Gemini admiten una llave fija o necesitan OAuth.
+decidir si se amplía el OAuth de ChatGPT: ni ChatGPT ni Gemini admiten una llave fija, y
+Gemini limita los conectores propios a Estados Unidos.
+
+`get_restock_candidates` está implementada y probada en local. REQUIRES_HUMAN_APPROVAL
+para fusionarla y desplegar la API.
 
 ## MCP de catálogo — siguiente decisión
 

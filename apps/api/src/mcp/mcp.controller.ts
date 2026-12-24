@@ -14,6 +14,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { RestockReadService } from '../analytics/restock-read.service.js';
+import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { ExternalBearerRoute } from '../auth/decorators/external-bearer-route.decorator.js';
 import { ServerToServerRoute } from '../auth/decorators/server-to-server-route.decorator.js';
 import { CurrentIntegrationKey } from '../integrations/current-integration-key.decorator.js';
@@ -30,6 +32,7 @@ import {
   createCatalogServer,
   type AuditRead,
   type CatalogAccess,
+  type ReadRestock,
 } from './catalog-server.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
@@ -43,6 +46,9 @@ export class McpController {
     @Inject(IntegrationCatalogService)
     private readonly catalog: IntegrationCatalogService,
     @Inject(IntegrationKeyService) private readonly keys: IntegrationKeyService,
+    @Inject(RestockReadService) private readonly restock: RestockReadService,
+    @Inject(EffectivePermissionsService)
+    private readonly permissions: EffectivePermissionsService,
   ) {}
 
   @Post()
@@ -58,6 +64,12 @@ export class McpController {
       (tool, page, count) =>
         this.keys.recordCatalogRead(key, page, count, tool),
       'key',
+      // Units sold are sales data, so they also need the owner's permission.
+      async (input) =>
+        this.restock.list(
+          input,
+          await this.permissions.hasPermission(key.ownerUserId, 'sales.read'),
+        ),
     );
   }
 
@@ -76,6 +88,7 @@ export async function serveCatalog(
   catalog: IntegrationCatalogService,
   audit: AuditRead,
   authorization: CatalogAccess,
+  restock?: ReadRestock,
 ) {
   if (!request.is('application/json'))
     throw new UnsupportedMediaTypeException();
@@ -85,7 +98,7 @@ export async function serveCatalog(
   }
   // Never share an MCP server, pending result or identity across HTTP requests.
   const handler = createMcpHandler(() =>
-    createCatalogServer(catalog, audit, authorization),
+    createCatalogServer(catalog, audit, authorization, restock),
   );
   try {
     await toNodeHandler({
