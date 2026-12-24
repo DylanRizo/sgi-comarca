@@ -69,7 +69,7 @@ llave hay que quitar el conector y agregarlo de nuevo
 ## 3. Usarlo
 
 Ejemplos: «¿Cuánto queda de la variante X?», «Busca camisetas verdes
-disponibles». Las herramientas y sus límites están en la
+disponibles», «¿Qué debería reponer primero?». Las herramientas y sus límites están en la
 [guía del MCP](mcp.md#herramientas).
 
 Una lista vacía no prueba que un producto esté agotado: también puede estar

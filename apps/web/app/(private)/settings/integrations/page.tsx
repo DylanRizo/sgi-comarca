@@ -224,7 +224,7 @@ export default function IntegrationsPage() {
                 label="Uso de la llave"
                 {...(purpose === 'assistant'
                   ? {
-                      hint: 'Para Claude Code, Codex o Gemini CLI. Solo consulta existencias y precios de venta; no modifica nada. Crea una llave por asistente.',
+                      hint: 'Para Claude Code, Codex o Gemini CLI. Solo consulta existencias, precios de venta y unidades vendidas; no modifica nada. Crea una llave por asistente.',
                     }
                   : {})}
               >

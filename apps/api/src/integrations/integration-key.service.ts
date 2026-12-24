@@ -269,7 +269,11 @@ export class IntegrationKeyService {
     key: ValidIntegrationKey,
     page: number,
     itemCount: number,
-    mcpTool?: 'search_products' | 'get_stock' | 'get_available_products',
+    mcpTool?:
+      | 'search_products'
+      | 'get_stock'
+      | 'get_available_products'
+      | 'get_restock_candidates',
   ): Promise<void> {
     const now = this.clock.now();
     await this.client.$transaction(async (transaction) => {

@@ -155,10 +155,11 @@ describe.sequential(
       vi.unstubAllEnvs();
     }, 60_000);
 
-    it('discovers only the three read-only tools with a real SDK client', async () => {
+    it('discovers only the four read-only tools with a real SDK client', async () => {
       const { tools } = await client.listTools();
       expect(tools.map((tool) => tool.name).sort()).toEqual([
         'get_available_products',
+        'get_restock_candidates',
         'get_stock',
         'search_products',
       ]);
@@ -357,6 +358,158 @@ describe.sequential(
       localUrl: url,
       localKey: token,
     }));
+
+    it('lists what to restock with units sold only while the owner may read sales', async () => {
+      const { id: warehouseId } = await db.warehouse.findFirstOrThrow({
+        orderBy: { code: 'asc' },
+      });
+      const product = (code: string, quantity?: string) =>
+        db.product.create({
+          data: {
+            code,
+            name: 'Reposición ' + code,
+            minimumStock: '2',
+            ...(quantity === undefined
+              ? {}
+              : {
+                  inventoryBalances: {
+                    create: {
+                      warehouseId,
+                      quantity,
+                      currentUnitCost: '171.35',
+                    },
+                  },
+                }),
+          },
+        });
+      const sold = await product('RESTOCK-SOLD', '0');
+      await product('RESTOCK-LOW', '2');
+      await product('RESTOCK-NEVER');
+      const managua = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Managua',
+      }).format(new Date());
+      const sell = (
+        daysAgo: number,
+        quantity: string,
+        status: 'COMPLETED' | 'IN_TRANSIT' = 'COMPLETED',
+      ) =>
+        db.$transaction(async (transaction) => {
+          const occurredAt = new Date();
+          const businessDate = new Date(managua + 'T00:00:00.000Z');
+          businessDate.setUTCDate(businessDate.getUTCDate() - daysAgo);
+          const hash = () => randomUUID().replaceAll('-', '').repeat(2);
+          const sale = await transaction.sale.create({
+            data: {
+              businessDate,
+              completedAt: status === 'COMPLETED' ? occurredAt : null,
+              createdByUserId: owner,
+              currencyCode: 'NIO',
+              idempotencyKeyHash: hash(),
+              requestHash: hash(),
+              items: {
+                create: {
+                  lineSubtotal: '10.00',
+                  productId: sold.id,
+                  quantity,
+                  unitCostSnapshot: '171.35',
+                  unitPriceSnapshot: '10.00',
+                  warehouseId,
+                },
+              },
+              origin: 'OPERATIONAL',
+              paymentStatus: 'PENDING',
+              shippingAmount: '0.00',
+              status,
+              subtotal: '10.00',
+              total: '10.00',
+            },
+            select: { items: { select: { id: true } } },
+          });
+          await transaction.inventoryMovement.create({
+            data: {
+              actorUserId: owner,
+              balanceAfter: '0',
+              balanceBefore: quantity,
+              occurredAt,
+              productId: sold.id,
+              quantityDelta: '-' + quantity,
+              saleItemId: sale.items[0]!.id,
+              sourceType: 'SALE',
+              type: 'SALE',
+              warehouseId,
+            },
+          });
+        });
+      await sell(0, '1');
+      await sell(29, '2');
+      await sell(30, '4');
+      await sell(0, '8', 'IN_TRANSIT');
+
+      const read = async (args = {}) =>
+        client.callTool({ name: 'get_restock_candidates', arguments: args });
+      const result = await read();
+      const empty = {
+        code: 'EMPTY',
+        name: 'Camiseta EMPTY',
+        status: 'OUT',
+        totalQuantity: '0',
+        minimumStock: '0',
+        unitsSoldLast30Days: '0',
+      };
+      expect(result.structuredContent).toEqual({
+        items: [
+          {
+            code: 'RESTOCK-SOLD',
+            name: 'Reposición RESTOCK-SOLD',
+            status: 'OUT',
+            totalQuantity: '0',
+            minimumStock: '2',
+            unitsSoldLast30Days: '3',
+          },
+          empty,
+          {
+            code: 'RESTOCK-LOW',
+            name: 'Reposición RESTOCK-LOW',
+            status: 'LOW',
+            totalQuantity: '2',
+            minimumStock: '2',
+            unitsSoldLast30Days: '0',
+          },
+        ],
+        pagination: { page: 1, pageSize: 25, totalItems: 3, totalPages: 1 },
+      });
+      expect(JSON.stringify(result)).not.toMatch(/171\.35|10\.00|HIDDEN/u);
+      expect(
+        (await read({ status: 'NEVER_STOCKED' })).structuredContent,
+      ).toMatchObject({ items: [{ code: 'RESTOCK-NEVER' }] });
+      expect((await read({ status: 'ALL' })).isError).toBe(true);
+      expect(
+        await db.auditLog.findFirst({
+          orderBy: { occurredAt: 'desc' },
+          where: { entityId: keyId, action: 'INTEGRATION_MCP_CATALOG_READ' },
+        }),
+      ).toMatchObject({
+        metadata: { tool: 'get_restock_candidates', page: 1, itemCount: 1 },
+      });
+
+      const permission = await db.permission.findUniqueOrThrow({
+        where: { code: 'sales.read' },
+      });
+      const denied = await db.userPermission.create({
+        data: { userId: owner, permissionId: permission.id, effect: 'DENY' },
+      });
+      expect((await read()).structuredContent).toMatchObject({
+        items: [
+          { ...empty, unitsSoldLast30Days: null },
+          { code: 'RESTOCK-SOLD', unitsSoldLast30Days: null },
+          { code: 'RESTOCK-LOW', unitsSoldLast30Days: null },
+        ],
+      });
+      await db.userPermission.update({
+        where: { id: denied.id },
+        data: { revokedAt: new Date() },
+      });
+    });
 
     it('rechecks DENY and revocation on every request of an already connected client', async () => {
       const permission = await db.permission.findUniqueOrThrow({
