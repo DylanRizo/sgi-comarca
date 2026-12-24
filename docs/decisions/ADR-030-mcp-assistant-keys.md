@@ -64,11 +64,32 @@ La migración `20261223120000_mcp_catalog_keys` solo reemplaza la restricción
 existentes siguen siendo válidas. El código anterior responde 403 a una llave de
 asistente, así que se puede volver a la versión previa sin revertir la migración.
 
+## Productos por reponer — 2026-12-24
+
+El propietario aprobó una cuarta herramienta de solo lectura para las llaves de
+asistente, `get_restock_candidates`, con las unidades vendidas por producto.
+
+- Devuelve código, nombre, estado, cantidad total, mínimo y unidades vendidas en 30
+  días. Sin importes, costos, clientes, vendedores ni bodegas.
+- Estados: `OUT` tuvo existencias y se agotó, `LOW` está en su mínimo o por debajo y
+  `NEVER_STOCKED` nunca tuvo saldo. Este último solo aparece si se pide.
+- Las unidades exigen que el dueño de la llave tenga `sales.read`, revisado en cada
+  consulta. Sin ese permiso el campo es nulo y las ventas no influyen en el orden.
+- Cuenta ventas completadas por fecha de negocio, 30 días de Managua incluido hoy, igual
+  que la analítica. Primero salen las más vendidas y luego las de menor cantidad.
+- Compara el total de todas las bodegas con el mínimo del producto. El tablero compara
+  cada bodega por separado, así que sus números pueden diferir.
+- Las llaves ya emitidas la reciben al desplegar. **ChatGPT no**: conserva las tres
+  herramientas y los cinco campos de ADR-026.
+
+Sin migraciones, permisos ni variables nuevas.
+
 ## Consecuencias
 
 - Los datos consultados llegan al proveedor de cada asistente (Anthropic, OpenAI
   o Google) según las condiciones de la cuenta usada.
-- Una llave filtrada permite leer cantidades y precios de venta hasta revocarla.
+- Una llave filtrada permite leer cantidades, precios de venta y unidades vendidas en
+  30 días hasta revocarla.
   Se guarda en una variable de entorno, nunca en un archivo del repositorio.
 - Las apps web de Claude, ChatGPT y Gemini necesitan OAuth para varios clientes y
   conexiones persistentes. Requieren otra decisión.

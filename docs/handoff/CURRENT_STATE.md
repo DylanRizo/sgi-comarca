@@ -32,7 +32,13 @@ llave fija y no necesitó OAuth. Falta probar los clientes de terminal con datos
 Ver la
 [evidencia](../integrations/mcp-assistants.md#encendido--2026-12-23).
 
-Con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
+El 2026-12-24 el propietario aprobó `get_restock_candidates`, que lista agotados y pocas
+existencias con unidades vendidas en 30 días. Está en `claude/peaceful-dijkstra-rn4bp2`,
+sin fusionar ni desplegar. No cambia la base ni el acceso de ChatGPT. Pasaron tipos, lint,
+compilación, 531 pruebas unitarias y 487 de integración. No se corrió Playwright. Ver
+[ADR-030](../decisions/ADR-030-mcp-assistant-keys.md#productos-por-reponer--2026-12-24).
+
+Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
 casos de Playwright de ajustes, integraciones, adaptación a pantallas y diálogos.
 La migración se aplicó también sobre una base con llaves previas de catálogo y de
