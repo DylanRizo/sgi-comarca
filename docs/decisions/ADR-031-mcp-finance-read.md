@@ -5,8 +5,8 @@
 `ACCEPTED_FOR_IMPLEMENTATION`. El 2026-12-24 el propietario pidió que el MCP pueda
 consultar datos financieros. Autoriza código, migración reproducible y pruebas locales.
 
-`REQUIRES_HUMAN_APPROVAL` para fusionar, migrar y desplegar en staging. El propietario
-emite la llave. Producción sigue bloqueada.
+El mismo día autorizó fusionar, migrar y desplegar en staging. El propietario emite la
+llave. Producción sigue bloqueada.
 
 ## Contexto
 

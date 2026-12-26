@@ -38,12 +38,13 @@ código, estado, cantidad y unidades. No cambia la base ni el acceso de ChatGPT.
 compilación, 531 pruebas unitarias y 487 de integración. No se corrió Playwright. Ver
 [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md#productos-por-reponer--2026-12-24).
 
-El 2026-12-24 el propietario pidió lectura financiera.
+El 2026-12-24 el propietario pidió lectura financiera y autorizó llevarla a staging.
 [ADR-031](../decisions/ADR-031-mcp-finance-read.md) añade una llave aparte con resumen
-financiero, dinero disponible y cierres. Está en `claude/peaceful-dijkstra-rn4bp2`, sin
-fusionar ni desplegar, y trae la migración `20261224120000_mcp_finance_keys`.
-Pasaron tipos, lint, compilación, 531 pruebas unitarias, 488 de integración y las 5 de
-Playwright de integraciones. La migración conservó llaves previas de los tres usos.
+financiero, dinero disponible y cierres. La copia `checkpoint-pre-mcp-finance-2026-12-24` y
+la migración `20261224120000_mcp_finance_keys` se aplicaron ese día sin cambiar datos (23
+migraciones). API y web se desplegaron el 2026-12-26 UTC en `8e09c74` (#64 y #65). Una llave
+de catálogo no ve las herramientas nuevas. Falta que el propietario emita la llave de
+finanzas y coteje las cifras.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los

@@ -18,9 +18,9 @@ las llaves y la prueba de los clientes de terminal, paso 5 del
 decidir si se amplía el OAuth de ChatGPT: ni ChatGPT ni Gemini admiten una llave fija, y
 Gemini limita los conectores propios a Estados Unidos.
 
-Lectura financiera ([ADR-031](../decisions/ADR-031-mcp-finance-read.md)) implementada en
-local. REQUIRES_HUMAN_APPROVAL para fusionar, aplicar su migración con respaldo previo y
-desplegar API y web. Después, el propietario emite la llave y coteja las cifras.
+Lectura financiera ([ADR-031](../decisions/ADR-031-mcp-finance-read.md)) desplegada en
+staging. El propietario emite la llave, reconecta Claude con ella, coteja las cifras con el
+SGI y revoca la llave de catálogo que deje de usar.
 
 `get_restock_candidates` está en staging. Los clientes conectados antes pueden conservar
 la lista anterior de herramientas hasta abrir otro chat o reconectar.
