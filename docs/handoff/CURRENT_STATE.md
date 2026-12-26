@@ -40,11 +40,13 @@ compilación, 531 pruebas unitarias y 487 de integración. No se corrió Playwri
 
 El 2026-12-24 el propietario pidió lectura financiera y autorizó llevarla a staging.
 [ADR-031](../decisions/ADR-031-mcp-finance-read.md) añade una llave aparte con resumen
-financiero, dinero disponible y cierres. La copia `checkpoint-pre-mcp-finance-2026-12-24` y
-la migración `20261224120000_mcp_finance_keys` se aplicaron ese día sin cambiar datos (23
-migraciones). API y web se desplegaron el 2026-12-26 UTC en `8e09c74` (#64 y #65). Una llave
-de catálogo no ve las herramientas nuevas. Falta que el propietario emita la llave de
-finanzas y coteje las cifras.
+financiero, dinero disponible y cierres. La copia
+`checkpoint-pre-mcp-finance-2026-12-24` y la migración `20261224120000_mcp_finance_keys`
+se aplicaron ese día sin cambiar datos (23 migraciones). API y web se desplegaron el
+2026-12-26 UTC en `8e09c74` (#64 y #65). Una llave de catálogo no ve las herramientas
+nuevas. El propietario emitió la llave «Claude finanzas», reconectó Claude y confirmó
+que ventas, ingresos y ganancia bruta de diciembre coinciden con la analítica del SGI.
+Tesorería y cierres aún no se cotejaron desde el asistente.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
