@@ -24,6 +24,9 @@ const mcpFinanceTools = [
   'get_financial_summary',
   'get_cash_position',
   'get_daily_closings',
+  'get_warehouse_stock',
+  'get_seller_sales',
+  'get_inventory_movements',
 ] as const;
 export type McpFinanceTool = (typeof mcpFinanceTools)[number];
 export type McpTool =

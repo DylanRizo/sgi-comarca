@@ -79,6 +79,7 @@ export interface TopProductPoint {
 
 export interface SellerPoint {
   saleCount: number;
+  unitsSold: string;
   sellerUserId: string | null;
   /** Display name, or a stated placeholder when the sale named no seller. */
   sellerName: string;

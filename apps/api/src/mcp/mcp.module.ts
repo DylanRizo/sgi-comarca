@@ -18,6 +18,7 @@ import {
 } from './chatgpt/chatgpt.controller.js';
 import { McpFinanceReader } from './finance-reader.js';
 import { McpController } from './mcp.controller.js';
+import { McpOperationsReadService } from './operations-read.service.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Module({
@@ -32,13 +33,27 @@ import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
   providers: [
     McpKeyAccessGuard,
     {
+      provide: McpOperationsReadService,
+      inject: [DatabaseService],
+      useFactory: (database: DatabaseService) =>
+        database.instantiateProvider(
+          (client) => new McpOperationsReadService(client),
+        ),
+    },
+    {
       provide: McpFinanceReader,
-      inject: [FinanceReadService, AnalyticsReadService, TreasuryService],
+      inject: [
+        FinanceReadService,
+        AnalyticsReadService,
+        TreasuryService,
+        McpOperationsReadService,
+      ],
       useFactory: (
         finances: FinanceReadService,
         analytics: AnalyticsReadService,
         treasury: TreasuryService,
-      ) => new McpFinanceReader(finances, analytics, treasury),
+        operations: McpOperationsReadService,
+      ) => new McpFinanceReader(finances, analytics, treasury, operations),
     },
     {
       provide: ChatGptAccessService,

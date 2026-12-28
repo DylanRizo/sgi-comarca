@@ -9,6 +9,7 @@ import {
 import type { McpTool } from '../integrations/integration-key.service.js';
 import { pageResult } from '../common/pagination.js';
 import { financeInstructions, registerFinanceTools } from './finance-tools.js';
+import { literalSearch } from './operations-read.service.js';
 import type { FinanceReads } from './finance-reader.js';
 import type { ChatGptProducts } from '../config/chatgpt-products.js';
 import type { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
@@ -199,8 +200,7 @@ export function createCatalogServer(
       },
       ({ query, ...page }) =>
         read('search_products', page, {
-          // Prisma "contains" uses ILIKE on PostgreSQL. Treat user wildcards literally.
-          search: query.replace(/[\\%_]/gu, '\\$&'),
+          search: literalSearch(query),
         }),
     );
   }

@@ -6,10 +6,12 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
-- On 2026-12-24 the owner asked for finance reads through MCP. They use a separate key,
-  so existing assistant keys do not gain access.
-  [ADR-031](../decisions/ADR-031-mcp-finance-read.md) covers code, one constraint-only
-  migration and local tests. Merge, staging migration and deployment were not approved.
+- On 2026-12-27 the owner asked the finance key to also show stock by warehouse, sales by
+  seller and movements by person, including team names. See
+  [ADR-031](../decisions/ADR-031-mcp-finance-read.md).
+- On 2026-12-24 the owner asked for finance reads through MCP and approved merging,
+  migrating and deploying them to staging. They use a separate key, so existing assistant
+  keys do not gain access. See [ADR-031](../decisions/ADR-031-mcp-finance-read.md).
 - On 2026-12-24 the owner approved a fourth read-only tool for assistant keys, listing
   products to restock with units sold in 30 days, without amounts, customers or
   sellers. See [ADR-030](../decisions/ADR-030-mcp-assistant-keys.md).
