@@ -631,6 +631,9 @@ describe.sequential(
             'get_cash_position',
             'get_daily_closings',
             'get_financial_summary',
+            'get_inventory_movements',
+            'get_seller_sales',
+            'get_warehouse_stock',
           ].sort(),
         );
         const range = { from: managua(29), to: managua() };
@@ -734,7 +737,12 @@ describe.sequential(
           await deny('closings.read'),
         ];
         expect(await names(finance)).toEqual(
-          [...catalogTools, 'get_financial_summary'].sort(),
+          [
+            ...catalogTools,
+            'get_financial_summary',
+            'get_inventory_movements',
+            'get_warehouse_stock',
+          ].sort(),
         );
         expect(
           (
@@ -766,6 +774,255 @@ describe.sequential(
           .expect(403);
       } finally {
         await finance.close();
+      }
+    });
+
+    it('shows the owner what each warehouse holds and what each person sold and moved', async () => {
+      const [north, south] = await Promise.all(
+        ['Bodega Norte', 'Bodega 100%'].map((name, index) =>
+          db.warehouse.create({ data: { code: 'TEAM-' + index, name } }),
+        ),
+      );
+      const seller = await db.user.create({
+        data: {
+          activatedAt: new Date(),
+          displayName: 'Marta Vendedora',
+          loginIdentifier: 'marta-' + randomUUID(),
+          status: 'ACTIVE',
+        },
+      });
+      const item = await db.product.create({
+        data: {
+          code: 'TEAM-1',
+          name: 'Producto de equipo',
+          inventoryBalances: {
+            create: [
+              { warehouseId: north!.id, quantity: '7' },
+              { warehouseId: south!.id, quantity: '2.5' },
+            ],
+          },
+        },
+      });
+      await db.product.create({
+        data: {
+          active: false,
+          code: 'TEAM-HIDDEN',
+          name: 'Inactivo',
+          inventoryBalances: {
+            create: { warehouseId: north!.id, quantity: '4' },
+          },
+        },
+      });
+      const hash = () => randomUUID().replaceAll('-', '').repeat(2);
+      // 23:30 in Managua on the 9th, already the 10th in UTC.
+      const occurredAt = new Date('2025-03-10T05:30:00.000Z');
+      await db.$transaction(async (transaction) => {
+        const sale = await transaction.sale.create({
+          data: {
+            businessDate: new Date('2025-03-09T00:00:00.000Z'),
+            completedAt: occurredAt,
+            createdByUserId: owner,
+            currencyCode: 'NIO',
+            idempotencyKeyHash: hash(),
+            requestHash: hash(),
+            items: {
+              create: {
+                lineSubtotal: '600.00',
+                productId: item.id,
+                quantity: '2',
+                unitCostSnapshot: '171.35',
+                unitPriceSnapshot: '300.00',
+                warehouseId: north!.id,
+              },
+            },
+            origin: 'OPERATIONAL',
+            paymentStatus: 'PENDING',
+            sellerUserId: seller.id,
+            shippingAmount: '0.00',
+            status: 'COMPLETED',
+            subtotal: '600.00',
+            total: '600.00',
+          },
+          select: { items: { select: { id: true } }, saleNumber: true },
+        });
+        await transaction.inventoryMovement.create({
+          data: {
+            actorUserId: owner,
+            balanceAfter: '7',
+            balanceBefore: '9',
+            observation: 'Nota privada',
+            occurredAt,
+            productId: item.id,
+            quantityDelta: '-2',
+            saleItemId: sale.items[0]!.id,
+            sourceType: 'SALE',
+            type: 'SALE',
+            warehouseId: north!.id,
+          },
+        });
+        await transaction.inventoryMovement.create({
+          data: {
+            actorUserId: seller.id,
+            balanceAfter: '2.5',
+            balanceBefore: '0',
+            occurredAt: new Date('2025-03-08T18:00:00.000Z'),
+            productId: item.id,
+            quantityDelta: '2.5',
+            sourceType: 'MCP_TEST',
+            type: 'INITIAL_BALANCE',
+            warehouseId: south!.id,
+          },
+        });
+      });
+
+      const issued = await keys.create(owner, {
+        name: 'Equipo',
+        expiresInDays: 1,
+        scope: 'mcp.finance.read',
+      });
+      const team = new Client({ name: 'sgi-team', version: '1.0.0' });
+      await team.connect(
+        new StreamableHTTPClientTransport(url, {
+          requestInit: {
+            headers: { Authorization: 'Bearer ' + issued.secret },
+          },
+        }),
+      );
+      const call = (name: string, args: Record<string, unknown> = {}) =>
+        team.callTool({ name, arguments: args });
+      try {
+        const stock = await call('get_warehouse_stock', {
+          warehouse: 'bodega norte',
+        });
+        expect(stock.structuredContent).toMatchObject({
+          items: [
+            {
+              warehouse: 'Bodega Norte',
+              code: 'TEAM-1',
+              name: 'Producto de equipo',
+              quantity: '7',
+            },
+          ],
+          pagination: { totalItems: 1 },
+        });
+        expect(
+          (stock.structuredContent as { warehouses: unknown[] }).warehouses,
+        ).toEqual(
+          expect.arrayContaining([
+            { warehouse: 'Bodega Norte', products: 1, units: '7' },
+            { warehouse: 'Bodega 100%', products: 1, units: '2.5' },
+          ]),
+        );
+        expect(
+          (await call('get_warehouse_stock', { warehouse: '%' }))
+            .structuredContent,
+        ).toMatchObject({ items: [{ warehouse: 'Bodega 100%' }] });
+        expect(
+          (await call('get_warehouse_stock', { query: 'TEAM-1' }))
+            .structuredContent,
+        ).toMatchObject({ pagination: { totalItems: 2 } });
+
+        const march = { from: '2025-03-01', to: '2025-03-09' };
+        expect(
+          (await call('get_seller_sales', march)).structuredContent,
+        ).toEqual({
+          ...march,
+          currency: 'NIO',
+          saleCount: 1,
+          totalRevenue: '600.00',
+          sellers: [
+            {
+              seller: 'Marta Vendedora',
+              saleCount: 1,
+              unitsSold: '2',
+              revenue: '600.00',
+              averageTicket: '600.00',
+            },
+          ],
+        });
+
+        const moved = await call('get_inventory_movements', {
+          ...march,
+          person: 'marta',
+        });
+        expect(moved.structuredContent).toEqual({
+          byType: expect.arrayContaining([
+            { type: 'SALE', movements: 1, units: '-2' },
+            { type: 'INITIAL_BALANCE', movements: 1, units: '2.5' },
+          ]),
+          people: [],
+          items: [
+            {
+              occurredAt: '2025-03-09 23:30',
+              type: 'SALE',
+              code: 'TEAM-1',
+              name: 'Producto de equipo',
+              warehouse: 'Bodega Norte',
+              quantity: '-2',
+              balanceAfter: '7',
+              registeredBy: 'Dylan',
+              sale: {
+                number: expect.stringMatching(/^VTA-/u),
+                seller: 'Marta Vendedora',
+                amount: '600.00',
+              },
+            },
+            expect.objectContaining({
+              occurredAt: '2025-03-08 12:00',
+              registeredBy: 'Marta Vendedora',
+              sale: null,
+            }),
+          ],
+          pagination: { page: 1, pageSize: 25, totalItems: 2, totalPages: 1 },
+        });
+        expect(JSON.stringify([stock, moved])).not.toMatch(
+          /privada|171\.35|HIDDEN|loginIdentifier|marta-/u,
+        );
+        const paged = await call('get_inventory_movements', {
+          ...march,
+          pageSize: 1,
+          page: 2,
+        });
+        expect(paged.structuredContent).toMatchObject({
+          items: [{ type: 'INITIAL_BALANCE' }],
+          pagination: { totalItems: 2, totalPages: 2 },
+        });
+        expect(
+          (await call('get_inventory_movements', { person: 'nadie' }))
+            .structuredContent,
+        ).toMatchObject({
+          items: [],
+          people: expect.arrayContaining(['Marta Vendedora']),
+        });
+
+        const denied = await db.userPermission.create({
+          data: {
+            userId: owner,
+            permissionId: (
+              await db.permission.findUniqueOrThrow({
+                where: { code: 'sales.read' },
+              })
+            ).id,
+            effect: 'DENY',
+          },
+        });
+        const { structuredContent } = await call('get_inventory_movements', {
+          ...march,
+          person: 'marta',
+        });
+        expect(structuredContent).toMatchObject({
+          items: [{ registeredBy: 'Marta Vendedora' }],
+          pagination: { totalItems: 1 },
+        });
+        await expect(call('get_seller_sales', march)).rejects.toThrow(
+          /not found/u,
+        );
+        await db.userPermission.update({
+          where: { id: denied.id },
+          data: { revokedAt: new Date() },
+        });
+      } finally {
+        await team.close();
       }
     });
 

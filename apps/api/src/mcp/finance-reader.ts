@@ -1,6 +1,10 @@
 import type { AnalyticsReadService } from '../analytics/analytics-read.service.js';
 import { DailyClosingQueryDto } from '../finances/dto/finance-query.dto.js';
 import type { FinanceReadService } from '../finances/finance-read.service.js';
+import type {
+  McpOperationsReadService,
+  MovementFilter,
+} from './operations-read.service.js';
 import type { TreasuryService } from '../treasury/treasury.service.js';
 
 export interface FinanceRange {
@@ -17,8 +21,9 @@ export interface FinanceAccess {
 
 /**
  * ADR-031. Projects the existing finance, analytics and treasury reads, so an
- * assistant sees the same figures as the SGI screens. People, account names,
- * notes and identifiers stay out: they are private or free text.
+ * assistant sees the same figures as the SGI screens. Team names appear only as
+ * sellers and authors of movements. Customers, account names, notes and
+ * identifiers stay out: they are private or free text.
  */
 export class McpFinanceReader {
   constructor(
@@ -28,11 +33,23 @@ export class McpFinanceReader {
     >,
     private readonly analytics: Pick<AnalyticsReadService, 'sales'>,
     private readonly treasury: Pick<TreasuryService, 'overview'>,
+    private readonly operations: Pick<
+      McpOperationsReadService,
+      'movements' | 'warehouseStock'
+    >,
   ) {}
 
   forOwner(access: FinanceAccess) {
     return {
       summary: (range: FinanceRange) => this.summary(range, access.sales),
+      warehouseStock: (
+        input: Parameters<McpOperationsReadService['warehouseStock']>[0],
+      ) => this.operations.warehouseStock(input),
+      movements: (input: MovementFilter) =>
+        this.operations.movements(input, access.sales),
+      ...(access.sales
+        ? { sellerSales: (range: FinanceRange) => this.sellerSales(range) }
+        : {}),
       ...(access.treasury
         ? { cashPosition: () => this.cashPosition(access.sales) }
         : {}),
@@ -83,6 +100,26 @@ export class McpFinanceReader {
           revenue: product.revenue,
         })),
       },
+    };
+  }
+
+  private async sellerSales(range: FinanceRange) {
+    const sales = await this.analytics.sales(
+      { ...range, granularity: 'month' },
+      true,
+    );
+    return {
+      ...range,
+      currency: 'NIO' as const,
+      saleCount: sales.saleCount,
+      totalRevenue: sales.totalRevenue,
+      sellers: sales.bySeller.map((seller) => ({
+        seller: seller.sellerName,
+        saleCount: seller.saleCount,
+        unitsSold: seller.unitsSold,
+        revenue: seller.revenue,
+        averageTicket: seller.averageTicket,
+      })),
     };
   }
 

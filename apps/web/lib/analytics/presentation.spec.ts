@@ -27,6 +27,7 @@ const sampleSellers: readonly SellerPoint[] = [
     saleCount: 10,
     sellerName: 'Valeria Gómez',
     sellerUserId: 'u-1',
+    unitsSold: '1',
   },
   {
     averageTicket: '1600.00',
@@ -34,6 +35,7 @@ const sampleSellers: readonly SellerPoint[] = [
     saleCount: 6,
     sellerName: 'Dylan Rizo',
     sellerUserId: 'u-2',
+    unitsSold: '1',
   },
 ];
 

@@ -31,7 +31,7 @@ const purposeHints: Partial<Record<(typeof purposes)[number], string>> = {
   assistant:
     'Para Claude, Codex o Gemini CLI. Solo consulta existencias, precios de venta y unidades vendidas; no modifica nada. Crea una llave por asistente.',
   finance:
-    'Además del catálogo, consulta ventas, gastos, ganancias, dinero disponible y cierres; no modifica nada. Son datos privados: quien tenga la llave podrá verlos.',
+    'Además del catálogo, consulta ventas, gastos, ganancias, dinero disponible, cierres, existencias por bodega y lo que vendió y movió cada persona; no modifica nada. Son datos privados: quien tenga la llave podrá verlos.',
 };
 type Purpose = (typeof purposes)[number];
 

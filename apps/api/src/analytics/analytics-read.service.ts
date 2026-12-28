@@ -186,7 +186,7 @@ export class AnalyticsReadService {
     >();
     const sellers = new Map<
       string,
-      { name: string; revenue: bigint; sales: number }
+      { name: string; revenue: bigint; sales: number; units: bigint }
     >();
     const channels = new Map<string, { revenue: bigint; sales: number }>();
     const products = new Map<
@@ -220,6 +220,7 @@ export class AnalyticsReadService {
         name: resolvedSellerName ?? 'Sin vendedor',
         revenue: 0n,
         sales: 0,
+        units: 0n,
       };
       seller.revenue += saleTotal;
       seller.sales += 1;
@@ -238,6 +239,7 @@ export class AnalyticsReadService {
         const quantity = inventoryScaledInteger(item.quantity.toFixed(4)) ?? 0n;
         const revenue = moneyToCents(item.lineSubtotal.toFixed(2)) ?? 0n;
         period.units += quantity;
+        seller.units += quantity;
 
         const product = products.get(item.product.id) ?? {
           code: item.product.code,
@@ -316,6 +318,7 @@ export class AnalyticsReadService {
         saleCount: value.sales,
         sellerName: value.name,
         sellerUserId: sellerUserId === '' ? null : sellerUserId,
+        unitsSold: inventoryDecimalString(value.units),
       }));
 
     const byChannel: ChannelPoint[] = [...channels.entries()]
