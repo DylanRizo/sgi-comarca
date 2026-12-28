@@ -49,8 +49,9 @@ que ventas, ingresos y ganancia bruta de diciembre coinciden con la analítica d
 Tesorería y cierres aún no se cotejaron desde el asistente.
 
 El 2026-12-27 el propietario pidió ver existencias por bodega, ventas por vendedor y
-movimientos por persona. Está en `claude/peaceful-dijkstra-rn4bp2` con la misma llave de
-finanzas, sin migraciones, sin fusionar ni desplegar.
+movimientos por persona. Está en staging desde el 2026-12-28 UTC (#66 y #67), con la misma
+llave de finanzas y sin migraciones: API y web en `e857f03`. Una llave de catálogo no ve
+las herramientas nuevas. Falta cotejar sus respuestas con el SGI.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
