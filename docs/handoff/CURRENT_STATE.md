@@ -48,6 +48,10 @@ nuevas. El propietario emitió la llave «Claude finanzas», reconectó Claude y
 que ventas, ingresos y ganancia bruta de diciembre coinciden con la analítica del SGI.
 Tesorería y cierres aún no se cotejaron desde el asistente.
 
+El 2026-12-27 el propietario pidió ver existencias por bodega, ventas por vendedor y
+movimientos por persona. Está en `claude/peaceful-dijkstra-rn4bp2` con la misma llave de
+finanzas, sin migraciones, sin fusionar ni desplegar.
+
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
 casos de Playwright de ajustes, integraciones, adaptación a pantallas y diálogos.

@@ -119,6 +119,9 @@ Solo con una llave de **Asistente con finanzas** (`mcp.finance.read`). Ver
 | `get_financial_summary` | `from` y `to` en `AAAA-MM-DD`, hasta 366 días | Ingresos, gastos, resultado y ventas del período. |
 | `get_cash_position` | Ninguno | Dinero disponible y libre, deuda y ventas por cobrar. |
 | `get_daily_closings` | `from`, `to`, `page` y `pageSize` (hasta 31) opcionales | Cierres diarios, del más reciente al más antiguo. |
+| `get_warehouse_stock` | `warehouse`, `query`, `page` y `pageSize` (hasta 50) opcionales | Qué producto y cuántas unidades tiene cada bodega. |
+| `get_seller_sales` | `from` y `to`, hasta 366 días | Cuánto vendió cada persona. |
+| `get_inventory_movements` | `from`, `to`, `person`, `warehouse`, `type`, `page` y `pageSize` (hasta 50) opcionales | Movimientos por persona, bodega, tipo o fecha. |
 
 ## Auditoría
 
