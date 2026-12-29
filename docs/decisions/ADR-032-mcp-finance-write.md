@@ -5,8 +5,9 @@
 `ACCEPTED_FOR_IMPLEMENTATION`. El propietario lo aprobó el 2026-12-28 y autorizó código,
 migración reproducible y pruebas locales.
 
-`REQUIRES_HUMAN_APPROVAL` por separado para fusionar, migrar, desplegar en staging,
-preparar categorías, encender la escritura y emitir la llave. Producción sigue bloqueada.
+El 2026-12-29 autorizó fusionar, respaldar, migrar y desplegar en staging con la escritura
+apagada. `REQUIRES_HUMAN_APPROVAL` por separado para preparar categorías, encender la
+escritura y emitir la llave. Producción sigue bloqueada.
 
 ## Contexto
 
