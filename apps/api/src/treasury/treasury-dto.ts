@@ -54,6 +54,13 @@ export class TreasuryAccountDto implements TreasuryAccountInput {
   holderUserId?: string;
 }
 
+export class TreasuryReasonDto {
+  @IsString()
+  @MaxLength(400)
+  @Matches(/\S/u)
+  reason!: string;
+}
+
 class OpeningBalanceDto {
   @IsUUID()
   pocketId!: string;

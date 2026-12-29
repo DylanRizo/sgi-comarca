@@ -13,7 +13,10 @@ import {
   parseRate,
   rateValue,
 } from '../treasury/treasury-values.js';
-import type { TreasuryService } from '../treasury/treasury.service.js';
+import {
+  adjustmentResolutions,
+  type TreasuryService,
+} from '../treasury/treasury.service.js';
 
 type Transaction = Prisma.TransactionClient;
 
@@ -522,7 +525,7 @@ export class McpFinanceLedger {
             where: {
               adjustmentAmount: amount,
               adjustmentPocketId: input.pocketId,
-              derivedEvents: { none: { kind: 'ADJUSTMENT' } },
+              derivedEvents: { none: { kind: { in: adjustmentResolutions } } },
               kind: 'ADJUSTMENT_REQUEST',
             },
           });
@@ -542,7 +545,7 @@ export class McpFinanceLedger {
         eventId: id,
         warnings: [
           'El saldo cambia solo cuando otro socio con permiso apruebe el ajuste en la web. No puede aprobarlo quien lo pide ni el titular de la cuenta.',
-          'Una solicitud no se puede retirar.',
+          'Si es un error, quien la pidió puede retirarla en la web.',
           ...(pending
             ? [
                 'Ya hay una solicitud pendiente igual para esa cuenta. Aprobar las dos duplicaría el ajuste.',

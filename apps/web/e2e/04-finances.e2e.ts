@@ -459,6 +459,105 @@ test.describe('FASE 8C finances and closings UI flows', () => {
     await expect(page.getByText('La apertura está pendiente.')).toBeVisible();
   });
 
+  test('offers only the adjustment actions each person has', async ({
+    page,
+    request,
+  }) => {
+    // Treasury rows are immutable and shared by the run, so this one is fed.
+    const pending = (id: string, extra: object) => ({
+      id,
+      kind: 'ADJUSTMENT_REQUEST',
+      occurredAt: '2026-08-05T18:00:00.000Z',
+      actorName: 'Persona ficticia',
+      note: `Diferencia ${id}`,
+      resultNio: null,
+      exchangeDifferenceNio: null,
+      adjustment: {
+        accountName: 'Banco Ficticio',
+        currency: 'NIO',
+        amount: '-300.00',
+      },
+      withdrawn: null,
+      postings: [],
+      requestedByViewer: false,
+      heldByViewer: false,
+      repeated: null,
+      ...extra,
+    });
+    const sent: { path: string; body: unknown }[] = [];
+    await page.route(/\/api\/v1\/treasury(\/|$)/u, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const data =
+        route.request().method() === 'POST'
+          ? { id: 'nuevo' }
+          : pathname.endsWith('/choices')
+            ? {
+                closings: [],
+                financeEntries: [],
+                saleReceipts: [],
+                cardCharges: [],
+              }
+            : {
+                openedAt: '2026-08-03T21:00:00.000Z',
+                accounts: [],
+                unallocated: { financeEntries: 0, saleReceipts: 0 },
+                byCurrency: [],
+                availableNio: '0.00',
+                freeNio: '0.00',
+                rate: null,
+                pendingAdjustments: [
+                  pending('propia', { requestedByViewer: true }),
+                  pending('custodia', { heldByViewer: true }),
+                  pending('ajena', { repeated: 'APPROVED' }),
+                ],
+                recent: [
+                  {
+                    ...pending('cerrada', { withdrawn: true }),
+                    kind: 'ADJUSTMENT_REJECTION',
+                    note: 'Era una repetida',
+                  },
+                ],
+              };
+      if (route.request().method() === 'POST')
+        sent.push({ path: pathname, body: route.request().postDataJSON() });
+      await route.fulfill({
+        json: { data, meta: { requestId: 'e2e' } },
+      });
+    });
+    await database.grantFinancePermission('treasury.adjustments.approve');
+    await activateAndLogin(request, page);
+    await page.goto('/finances/treasury');
+
+    const item = (id: string) =>
+      page.getByRole('listitem').filter({ hasText: `Diferencia ${id}` });
+    await expect(item('propia').getByText('Retirar solicitud')).toBeVisible();
+    await expect(item('propia').getByText(/Aprobar|Rechazar/u)).toHaveCount(0);
+    await expect(item('custodia')).toContainText('La resuelve otro socio');
+    await expect(item('custodia').getByRole('button')).toHaveCount(0);
+    await expect(item('ajena')).toContainText('Ya se aprobó un ajuste igual');
+    await expect(
+      item('ajena').getByRole('button', { name: 'Aprobar ajuste' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('row').filter({ hasText: 'Era una repetida' }),
+    ).toContainText('Solicitud de ajuste retirada');
+
+    await item('ajena').getByText('Rechazar solicitud').click();
+    // Without a reason nothing is sent.
+    await item('ajena').getByRole('button', { name: 'Confirmar' }).click();
+    expect(sent).toEqual([]);
+    await item('ajena').getByLabel('Motivo').fill('Ya estaba registrado');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await item('ajena').getByRole('button', { name: 'Confirmar' }).click();
+    await expect(page.getByText('Operación registrada.')).toBeVisible();
+    expect(sent).toEqual([
+      {
+        path: '/api/v1/treasury/adjustments/ajena/reject',
+        body: { reason: 'Ya estaba registrado' },
+      },
+    ]);
+  });
+
   test('hides finances entirely from a user denied finances.read', async ({
     page,
     request,

@@ -940,6 +940,20 @@ export class AuthenticationDatabase {
     return { closings, entries, reopenings };
   }
 
+  async grantFinancePermission(
+    code: 'treasury.adjustments.approve',
+  ): Promise<void> {
+    const [permission, user] = await Promise.all([
+      this.client.permission.findUniqueOrThrow({ where: { code } }),
+      this.client.user.findUniqueOrThrow({
+        where: { loginIdentifier: 'dylan' },
+      }),
+    ]);
+    await this.client.userPermission.create({
+      data: { effect: 'GRANT', permissionId: permission.id, userId: user.id },
+    });
+  }
+
   async denyFinancePermission(
     code:
       | 'closings.create'

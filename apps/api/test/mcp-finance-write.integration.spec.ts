@@ -257,7 +257,9 @@ describe.sequential('ADR-032 finance writes over MCP', () => {
     );
     for (const tool of tools)
       expect(tool.annotations?.readOnlyHint).toBe(!writes.includes(tool.name));
-    expect(offered.join()).not.toMatch(/approve|delete|closing_|opening/u);
+    expect(offered.join()).not.toMatch(
+      /approve|reject|withdraw|delete|closing_|opening/u,
+    );
 
     const config = app.get<ReturnType<typeof appConfig>>(appConfig.KEY);
     config.mcpFinanceWriteEnabled = false;
@@ -765,6 +767,25 @@ describe.sequential('ADR-032 finance writes over MCP', () => {
     ).rejects.toThrow(/otro socio/u);
     await treasury.approve(partner, randomUUID(), saved.eventId!);
     expect(Number(await balance(bank))).toBeCloseTo(Number(start) - 1.5, 2);
+
+    // A person closes a wrong request in the web; the assistant stops listing it.
+    const wrong = await save('request_adjustment', {
+      ...args,
+      reference: 'ajuste-equivocado',
+      amount: '-77',
+    });
+    const pendingIds = async () =>
+      (
+        (
+          await assistant.callTool({
+            name: 'list_treasury_activity',
+            arguments: {},
+          })
+        ).structuredContent as { pendingAdjustments: { id: string }[] }
+      ).pendingAdjustments.map(({ id }) => id);
+    expect(await pendingIds()).toContain(wrong.eventId);
+    await treasury.withdraw(owner, randomUUID(), wrong.eventId!, 'Equivocado');
+    expect(await pendingIds()).not.toContain(wrong.eventId);
 
     // The web keeps its threshold.
     const web = await treasury.record(owner, randomUUID(), {

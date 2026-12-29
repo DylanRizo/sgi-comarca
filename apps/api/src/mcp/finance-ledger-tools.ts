@@ -291,7 +291,7 @@ export function registerLedgerTools(
     'list_treasury_activity',
     {
       description:
-        'Consultá los últimos 30 movimientos, los ajustes pendientes de aprobación, hasta 50 asientos y 50 cobros sin cuenta asignada, y los cargos de tarjeta que admiten reversión. Horas de Nicaragua. Revisala antes de registrar para no duplicar.',
+        'Consultá los últimos 30 movimientos, los ajustes pendientes de aprobación, hasta 50 asientos y 50 cobros sin cuenta asignada, y los cargos de tarjeta que admiten reversión. ADJUSTMENT_REJECTION es una solicitud de ajuste rechazada o retirada: no movió dinero. Horas de Nicaragua. Revisala antes de registrar para no duplicar.',
       annotations: readAnnotations,
       inputSchema: nothing,
       outputSchema: activitySchema,

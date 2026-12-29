@@ -148,4 +148,101 @@ describe('ADR-025 T1 treasury ledger', () => {
     expect((await service.choices(recorder)).financeEntries.map((entry) => entry.occurredAt).sort())
       .toEqual(['2026-08-03', '2026-08-04']);
   });
+
+  it('closes a pending adjustment once, without moving money', async () => {
+    const { accounts } = await service.overview();
+    const bank = accounts.find((account) => account.kind === 'BANK')!;
+    const pocketId = bank.pockets[0]!.id;
+    // The recorder holds the bank account; the third person is a plain approver.
+    const third = await client.user.create({
+      data: { loginIdentifier: 'treasury-' + randomUUID(), displayName: 'Third', status: 'ACTIVE', activatedAt: new Date() },
+      select: { id: true },
+    });
+    const permission = async (code: string) =>
+      (await client.permission.findUniqueOrThrow({ where: { code } })).id;
+    for (const code of ['treasury.manage', 'treasury.adjustments.approve'])
+      await client.userPermission.create({
+        data: { userId: third.id, permissionId: await permission(code), effect: 'GRANT' },
+      });
+    const request = async (actor: string, amount: string) =>
+      (await service.record(actor, randomUUID(), {
+        kind: 'ADJUSTMENT', note: 'Solicitud ficticia', occurredAt: '2026-08-06T21:00:00Z', pocketId, amount,
+      }, { requireApproval: true })).id;
+    const state = async () => {
+      const { availableNio, freeNio, byCurrency } = await service.overview();
+      const totals = await new FinanceReadService(client).totals({ page: 1, pageSize: 1 });
+      return { availableNio, freeNio, byCurrency, totals, postings: await client.treasuryPosting.count() };
+    };
+    const pending = async (viewer?: string) => (await service.overview(viewer)).pendingAdjustments;
+    const before = await state();
+
+    // Asked by the approver, against the account the recorder holds.
+    const rejected = await request(approver, '-300');
+    const repeated = await request(approver, '-300');
+    expect((await pending()).map((item) => item.repeated)).toEqual(['PENDING', 'PENDING']);
+    expect(await pending(approver)).toMatchObject([
+      { requestedByViewer: true, heldByViewer: false }, { requestedByViewer: true, heldByViewer: false },
+    ]);
+    expect((await pending(recorder))[0]).toMatchObject({ requestedByViewer: false, heldByViewer: true });
+    await expect(service.reject(approver, randomUUID(), rejected, 'Propia')).rejects.toThrow(/retiralo/u);
+    await expect(service.reject(recorder, randomUUID(), rejected, 'Titular')).rejects.toThrow(/titular/u);
+    await expect(service.withdraw(third.id, randomUUID(), rejected, 'Ajena')).rejects.toThrow(/Solo quien pidió/u);
+    await expect(service.reject(third.id, randomUUID(), rejected, '   ')).rejects.toThrow(/motivo/u);
+    await expect(service.reject(third.id, randomUUID(), randomUUID(), 'No existe')).rejects.toThrow(/solicitud de ajuste/u);
+
+    const key = randomUUID();
+    const first = await service.reject(third.id, key, rejected, 'Monto equivocado');
+    expect(await service.reject(third.id, key, rejected, 'Monto equivocado')).toEqual(first);
+    await expect(service.reject(third.id, key, rejected, 'Otro motivo')).rejects.toThrow(/datos distintos/u);
+    await expect(service.approve(third.id, randomUUID(), rejected)).rejects.toThrow(/rechazada o retirada/u);
+    await expect(service.withdraw(approver, randomUUID(), rejected, 'Tarde')).rejects.toThrow(/rechazada o retirada/u);
+    await service.withdraw(approver, randomUUID(), repeated, 'Repetida');
+    expect(await pending()).toEqual([]);
+    const { recent } = await service.overview();
+    expect(recent.filter((event) => event.kind === 'ADJUSTMENT_REJECTION')).toMatchObject([
+      { note: 'Repetida', withdrawn: true, postings: [], adjustment: { amount: '-300.00' } },
+      { note: 'Monto equivocado', withdrawn: false, postings: [], resultNio: null },
+    ]);
+    expect(recent.find((event) => event.id === rejected)).toMatchObject({ kind: 'ADJUSTMENT_REQUEST' });
+
+    // The holder may take back their own request.
+    await service.withdraw(recorder, randomUUID(), await request(recorder, '-301'), 'Me equivoqué');
+    expect(await state()).toEqual(before);
+
+    // Whoever comes first decides, and only once.
+    const contested = await request(approver, '7');
+    const results = await Promise.allSettled([
+      service.approve(third.id, randomUUID(), contested),
+      service.withdraw(approver, randomUUID(), contested, 'A la vez'),
+    ]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(await client.treasuryEvent.count({ where: { sourceEventId: contested } })).toBe(1);
+
+    await service.approve(third.id, randomUUID(), await request(approver, '9'));
+    await expect(service.reject(third.id, randomUUID(), (await client.treasuryEvent.findFirstOrThrow({
+      where: { kind: 'ADJUSTMENT_REQUEST', adjustmentAmount: '9' },
+    })).id, 'Ya aprobado')).rejects.toThrow(/ya fue aprobado/u);
+    const twin = await request(approver, '9');
+    expect((await pending())[0]).toMatchObject({ id: twin, repeated: 'APPROVED' });
+
+    // Losing the permission stops a rejection at once.
+    await client.userPermission.updateMany({
+      where: { userId: third.id, permissionId: await permission('treasury.adjustments.approve') },
+      data: { revokedAt: new Date() },
+    });
+    await expect(service.reject(third.id, randomUUID(), twin, 'Sin permiso')).rejects.toThrow(/permiso/u);
+
+    // The database holds the same rules by itself.
+    const raw = (data: { sourceEventId?: string; note?: string }) => client.treasuryEvent.create({
+      data: {
+        kind: 'ADJUSTMENT_REJECTION', occurredAt: new Date(), actorUserId: approver, note: 'Directo',
+        keyHash: randomUUID().replaceAll('-', '').repeat(2), requestHash: randomUUID().replaceAll('-', '').repeat(2), ...data,
+      },
+    });
+    await expect(raw({})).rejects.toThrow(/treasury_event_rejection/u);
+    await expect(raw({ sourceEventId: twin, note: ' ' })).rejects.toThrow(/treasury_event_rejection/u);
+    await expect(raw({ sourceEventId: rejected })).rejects.toThrow();
+    await expect(raw({ sourceEventId: first.id })).rejects.toThrow(/Only an adjustment request/u);
+    await service.withdraw(approver, randomUUID(), twin, 'Fin de la prueba');
+  });
 });

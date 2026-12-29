@@ -6,9 +6,11 @@ import type {
   TreasuryChoices,
   TreasuryEventView,
   TreasuryOverview,
+  TreasuryPendingAdjustmentView,
 } from '@sgi/contracts';
 import { useEffect, useRef, useState } from 'react';
 
+import { FormField } from '@/components/ui/form-field';
 import { ReadState, RetryButton } from '@/components/inventory/read-state';
 import { ApiHttpError, apiRequest } from '@/lib/http/api-client';
 import { financesApi } from '@/lib/http/finances-api';
@@ -64,13 +66,23 @@ function EventList({ events }: Readonly<{ events: TreasuryEventView[] }>) {
               </td>
               <td data-label="Movimiento">
                 <div>
-                  <strong>{movementNames[event.kind]}</strong>
+                  <strong>
+                    {event.withdrawn
+                      ? 'Solicitud de ajuste retirada'
+                      : movementNames[event.kind]}
+                  </strong>
                   <div>{event.note}</div>
                   <div className="treasury-note">{event.actorName}</div>
                 </div>
               </td>
               <td data-label="Cuentas">
                 <div>
+                  {event.kind === 'ADJUSTMENT_REJECTION' && event.adjustment ? (
+                    <div className="treasury-note">
+                      Sin efecto: {event.adjustment.accountName} ·{' '}
+                      {event.adjustment.currency} {event.adjustment.amount}
+                    </div>
+                  ) : null}
                   {event.postings.map((posting) => (
                     <div key={posting.accountName + posting.currency}>
                       {posting.accountName} · {posting.currency}{' '}
@@ -97,6 +109,117 @@ function EventList({ events }: Readonly<{ events: TreasuryEventView[] }>) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function CloseRequest({
+  title,
+  disabled,
+  onClose,
+}: Readonly<{
+  title: string;
+  disabled: boolean;
+  onClose: (reason: string) => void;
+}>) {
+  return (
+    <details>
+      <summary>{title}</summary>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const reason = String(
+            new FormData(event.currentTarget).get('reason') ?? '',
+          ).trim();
+          if (
+            reason &&
+            window.confirm(`¿${title}? No cambia ningún saldo y es definitivo.`)
+          )
+            onClose(reason);
+        }}
+      >
+        <FormField label="Motivo">
+          <textarea maxLength={400} name="reason" required rows={2} />
+        </FormField>
+        <button className="secondary-button" disabled={disabled} type="submit">
+          Confirmar
+        </button>
+      </form>
+    </details>
+  );
+}
+
+const repeatedNotice = {
+  APPROVED:
+    'Ya se aprobó un ajuste igual en los últimos 30 días. Aprobar este lo duplicaría.',
+  PENDING: 'Hay otra solicitud pendiente con la misma cuenta y monto.',
+} as const;
+
+function PendingAdjustment({
+  adjustment,
+  canApprove,
+  canManage,
+  disabled,
+  submit,
+}: Readonly<{
+  adjustment: TreasuryPendingAdjustmentView;
+  canApprove: boolean;
+  canManage: boolean;
+  disabled: boolean;
+  submit: (path: string, body?: unknown) => void;
+}>) {
+  const path = '/adjustments/' + encodeURIComponent(adjustment.id);
+  const canResolve =
+    canApprove && !adjustment.requestedByViewer && !adjustment.heldByViewer;
+  const canWithdraw = canManage && adjustment.requestedByViewer;
+  return (
+    <li>
+      <strong>
+        {adjustment.adjustment?.accountName} · {adjustment.adjustment?.currency}{' '}
+        {adjustment.adjustment?.amount}
+      </strong>
+      <p className="treasury-note">
+        {adjustment.note} · {adjustment.actorName}
+      </p>
+      {adjustment.repeated ? (
+        <p className="form-feedback" data-tone="warning">
+          {repeatedNotice[adjustment.repeated]}
+        </p>
+      ) : null}
+      {canResolve ? (
+        <>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              if (
+                window.confirm('¿Aprobar y registrar este ajuste de Tesorería?')
+              )
+                submit(path + '/approve');
+            }}
+          >
+            Aprobar ajuste
+          </button>
+          <CloseRequest
+            title="Rechazar solicitud"
+            disabled={disabled}
+            onClose={(reason) => submit(path + '/reject', { reason })}
+          />
+        </>
+      ) : null}
+      {canWithdraw ? (
+        <CloseRequest
+          title="Retirar solicitud"
+          disabled={disabled}
+          onClose={(reason) => submit(path + '/withdraw', { reason })}
+        />
+      ) : null}
+      {canResolve || canWithdraw ? null : (
+        <p className="treasury-note">
+          La resuelve otro socio con permiso para aprobar ajustes.
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -390,38 +513,15 @@ export function TreasuryView() {
         <h2 id="treasury-pending">Ajustes pendientes</h2>
         {overview.pendingAdjustments.length ? (
           <ul className="treasury-adjustments">
-            {overview.pendingAdjustments.map((event) => (
-              <li key={event.id}>
-                <strong>
-                  {event.adjustment?.accountName} · {event.adjustment?.currency}{' '}
-                  {event.adjustment?.amount}
-                </strong>
-                <p className="treasury-note">
-                  {event.note} · {event.actorName}
-                </p>
-                {canApprove ? (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          '¿Aprobar y registrar este ajuste de Tesorería?',
-                        )
-                      ) {
-                        submit(
-                          '/adjustments/' +
-                            encodeURIComponent(event.id) +
-                            '/approve',
-                        );
-                      }
-                    }}
-                  >
-                    Aprobar ajuste
-                  </button>
-                ) : null}
-              </li>
+            {overview.pendingAdjustments.map((adjustment) => (
+              <PendingAdjustment
+                adjustment={adjustment}
+                canApprove={canApprove}
+                canManage={canManage}
+                disabled={disabled}
+                key={adjustment.id}
+                submit={submit}
+              />
             ))}
           </ul>
         ) : (

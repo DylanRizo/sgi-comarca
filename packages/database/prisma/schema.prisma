@@ -1133,6 +1133,7 @@ enum TreasuryEventKind {
   SALE_RECEIPT
   ADJUSTMENT
   ADJUSTMENT_REQUEST
+  ADJUSTMENT_REJECTION
   REFERENCE_RATE
 
   @@map("treasury_event_kind")
