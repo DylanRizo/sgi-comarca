@@ -177,9 +177,7 @@ filas, tablas ni permisos. El código anterior responde 403 a una llave de este 
   compensar. De ahí la caducidad corta, el interruptor y el origen en la auditoría.
 - Un texto malicioso leído por el asistente podría inducir un registro. La confirmación en
   el cliente es la defensa principal.
-- **Hoy no existe forma de rechazar o retirar una solicitud de ajuste.** Una equivocada
-  queda pendiente para siempre y alguien podría aprobarla por error. Requiere una decisión
-  aparte.
+- Una solicitud de ajuste equivocada se rechaza o se retira en la web, según [ADR-033](ADR-033-treasury-adjustment-rejection.md). Los asistentes no pueden hacerlo.
 
 ## Alternativas descartadas
 
