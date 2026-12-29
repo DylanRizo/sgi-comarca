@@ -14,6 +14,11 @@ Para consultar también ventas, gastos, ganancias, dinero disponible y cierres, 
 **Asistente con finanzas** ([ADR-031](../decisions/ADR-031-mcp-finance-read.md)). Esa llave
 incluye el catálogo. Usarla solo donde esos datos deban verse.
 
+**Asistente que registra finanzas** ([ADR-032](../decisions/ADR-032-mcp-finance-write.md))
+además registra a nombre del dueño, y lo registrado no se puede borrar. Caduca en 30 días
+como máximo. Usarla solo en un cliente que pida aprobar cada registro, nunca en uno
+configurado para permitir siempre.
+
 En Windows, guardarla como variable del usuario desde PowerShell. Repetir con
 `SGI_MCP_KEY_CODEX` y `SGI_MCP_KEY_GEMINI`, y abrir después una terminal nueva.
 

@@ -321,6 +321,7 @@ export const appConfig = registerAs('app', () => {
     integrationKeys: parseIntegrationKeys(),
     // ADR-030: assistant keys. The flag alone does not open an unknown target.
     mcpKeysEnabled: parseBoolean(process.env.MCP_KEYS_ENABLED),
+    mcpFinanceWriteEnabled: parseBoolean(process.env.MCP_FINANCE_WRITE_ENABLED),
     mcpChatGptEnabled: parseBoolean(process.env.MCP_CHATGPT_ENABLED),
     mcpChatGptStagingWindow: process.env.MCP_CHATGPT_STAGING_WINDOW,
     renderOrigin:

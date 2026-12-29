@@ -36,6 +36,33 @@ export const legacyFinancialCategories = [
   },
 ] as const;
 
+/** Added by the owner in ADR-032. They have no legacy equivalent. */
+export const approvedFinancialCategories = [
+  {
+    code: 'EXPENSE_SOFTWARE_SUBSCRIPTIONS',
+    name: 'Software y suscripciones',
+    entryType: 'EXPENSE',
+  },
+  {
+    code: 'EXPENSE_HOSTING_DOMAIN',
+    name: 'Hosting y dominio',
+    entryType: 'EXPENSE',
+  },
+  {
+    code: 'EXPENSE_SALES_COMMISSIONS',
+    name: 'Comisiones de venta',
+    entryType: 'EXPENSE',
+  },
+] as const;
+
+const financialCategories = [
+  ...legacyFinancialCategories,
+  ...approvedFinancialCategories,
+];
+const approvedCodes = new Set<string>(
+  approvedFinancialCategories.map(({ code }) => code),
+);
+
 export class FinancialCatalogError extends Error {
   constructor(
     readonly code:
@@ -82,8 +109,8 @@ export async function prepareFinancialCatalogs(
       }
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('financial-catalogs-v1', 0))`;
       const existing = await transaction.financialCategory.findMany();
-      const missing: (typeof legacyFinancialCategories)[number][] = [];
-      for (const expected of legacyFinancialCategories) {
+      const missing: (typeof financialCategories)[number][] = [];
+      for (const expected of financialCategories) {
         const byCode = existing.find(
           (category) => category.code === expected.code,
         );
@@ -118,8 +145,10 @@ export async function prepareFinancialCatalogs(
               entityId: created.id,
               afterData: { ...category, active: created.active },
               metadata: {
-                source: 'legacy.actualizarCategoriasFinanzas',
-                catalogVersion: 1,
+                source: approvedCodes.has(category.code)
+                  ? 'ADR-032'
+                  : 'legacy.actualizarCategoriasFinanzas',
+                catalogVersion: 2,
               },
             },
           });
@@ -129,12 +158,12 @@ export async function prepareFinancialCatalogs(
         mode: commit ? 'commit' : 'dry-run',
         planned: missing.map((category) => category.code),
         created: commit ? missing.length : 0,
-        unchanged: legacyFinancialCategories.length - missing.length,
+        unchanged: financialCategories.length - missing.length,
         inactive: existing
           .filter(
             (category) =>
               !category.active &&
-              legacyFinancialCategories.some(
+              financialCategories.some(
                 (expected) => expected.code === category.code,
               ),
           )

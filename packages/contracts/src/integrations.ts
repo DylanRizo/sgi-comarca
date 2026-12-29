@@ -7,14 +7,18 @@ export const integrationKeyScopes = [
   'marketplace-bot.sync',
   'mcp.catalog.read',
   'mcp.finance.read',
+  'mcp.finance.write',
 ] as const;
 export type IntegrationKeyScope = (typeof integrationKeyScopes)[number];
-/** `mcp.finance.read` offers everything `mcp.catalog.read` does, plus finances. */
+/** Each one offers everything the previous does, plus its own tools. */
 export const assistantKeyScopes = [
   'mcp.catalog.read',
   'mcp.finance.read',
+  'mcp.finance.write',
 ] as const satisfies readonly IntegrationKeyScope[];
 export type AssistantKeyScope = (typeof assistantKeyScopes)[number];
+/** ADR-032. What this key records cannot be deleted, so it expires sooner. */
+export const financeWriteKeyMaxDays = 30;
 export const marketplaceBotInstanceKeyPattern = /^[A-Za-z0-9_-]{8,64}$/u;
 
 export type IntegrationKeyStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED';

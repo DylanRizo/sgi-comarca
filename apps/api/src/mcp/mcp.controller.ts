@@ -12,12 +12,14 @@ import {
   UnsupportedMediaTypeException,
   UseGuards,
 } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
 import { RestockReadService } from '../analytics/restock-read.service.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { ExternalBearerRoute } from '../auth/decorators/external-bearer-route.decorator.js';
 import { ServerToServerRoute } from '../auth/decorators/server-to-server-route.decorator.js';
+import { appConfig } from '../config/app.config.js';
 import { CurrentIntegrationKey } from '../integrations/current-integration-key.decorator.js';
 import { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
 import {
@@ -33,13 +35,18 @@ import {
   type AuditRead,
   type CatalogAccess,
 } from './catalog-server.js';
+import { McpFinanceLedger } from './finance-ledger.js';
 import { McpFinanceReader, type FinanceReads } from './finance-reader.js';
 import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
 
 @Controller({ path: 'mcp', version: '1' })
 @ExternalBearerRoute()
 @ServerToServerRoute()
-@RequireIntegrationKeyScope('mcp.catalog.read', 'mcp.finance.read')
+@RequireIntegrationKeyScope(
+  'mcp.catalog.read',
+  'mcp.finance.read',
+  'mcp.finance.write',
+)
 @UseGuards(McpKeyAccessGuard, IntegrationKeyGuard)
 export class McpController {
   constructor(
@@ -50,6 +57,9 @@ export class McpController {
     @Inject(EffectivePermissionsService)
     private readonly permissions: EffectivePermissionsService,
     @Inject(McpFinanceReader) private readonly finance: McpFinanceReader,
+    @Inject(McpFinanceLedger) private readonly ledger: McpFinanceLedger,
+    @Inject(appConfig.KEY)
+    private readonly config: ConfigType<typeof appConfig>,
   ) {}
 
   @Post()
@@ -62,7 +72,8 @@ export class McpController {
       this.permissions.hasPermission(key.ownerUserId, permission);
     // Permissions are read again on every request, so a DENY removes a tool at once.
     let finance: FinanceReads | undefined;
-    if (key.scopes.includes('mcp.finance.read')) {
+    const records = key.scopes.includes('mcp.finance.write');
+    if (records || key.scopes.includes('mcp.finance.read')) {
       const [sales, treasury, closings] = await Promise.all([
         may('sales.read'),
         may('treasury.read'),
@@ -74,14 +85,18 @@ export class McpController {
       request,
       response,
       this.catalog,
-      (tool, page, count) =>
-        this.keys.recordCatalogRead(key, page, count, tool),
+      (tool, page, count, preview) =>
+        this.keys.recordCatalogRead(key, page, count, tool, preview),
       'key',
       {
         // Units sold are sales data, so they also need the owner's permission.
         restock: async (input) =>
           this.restock.list(input, await may('sales.read')),
         finance,
+        // The guard already required every permission of this key.
+        ledger: records
+          ? this.ledger.forKey(key, this.config.mcpFinanceWriteEnabled)
+          : undefined,
       },
     );
   }

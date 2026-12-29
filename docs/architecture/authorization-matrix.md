@@ -152,6 +152,8 @@ Las llaves de integración (ADR-017) no son permisos de usuario: cada petición 
 llave y solo expone `GET /api/v1/integrations/catalog`. Las llaves de asistente
 (ADR-030) revalidan el mismo permiso y solo sirven en `POST /api/v1/mcp`. Las de
 finanzas (ADR-031) exigen además `finances.read`, y cada herramienta su propio permiso.
+Las que registran (ADR-032) exigen `inventory.read`, `finances.read`, `treasury.read`,
+`treasury.manage` y `finances.manual.create`, y nunca pueden aprobar ajustes.
 
 ## CRM nativo (ADR-027)
 

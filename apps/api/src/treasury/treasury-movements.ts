@@ -208,7 +208,12 @@ async function saleReceipt(transaction: TreasuryTx, input: TreasuryMovementInput
   return { salePaymentId: receipt.id, occurredAt: receipt.paidAt, postings: [...postings.values()] };
 }
 
-export async function prepareMovement(transaction: TreasuryTx, input: TreasuryMovementInput, now: Date): Promise<EventDraft> {
+export async function prepareMovement(
+  transaction: TreasuryTx,
+  input: TreasuryMovementInput,
+  now: Date,
+  requireApproval = false,
+): Promise<EventDraft> {
   const note = input.note.trim();
   const occurredAt = new Date(input.occurredAt);
   const fields = fieldsByKind[input.kind];
@@ -250,7 +255,7 @@ export async function prepareMovement(transaction: TreasuryTx, input: TreasuryMo
       const amount = parseAmount(input.amount, true);
       if (amount === 0n) return invalid('El ajuste debe ser distinto de cero.');
       const nio = await currentNio(transaction, pocket, amount, occurredAt);
-      detail = nio > 20_000n || nio < -20_000n
+      detail = requireApproval || nio > 20_000n || nio < -20_000n
         ? { kind: 'ADJUSTMENT_REQUEST', adjustmentPocketId: pocket.id, adjustmentAmount: moneyValue(amount) }
         : { postings: [await adjustmentPosting(transaction, pocket, amount, occurredAt)] };
       break;

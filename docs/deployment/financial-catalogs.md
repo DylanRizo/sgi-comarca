@@ -7,7 +7,9 @@ no puede registrar asientos hasta preparar este catálogo explícitamente.
 El comando usa las 9 opciones de `actualizarCategoriasFinanzas` del legacy:
 3 ingresos (capital inicial/apertura, préstamo recibido, otros ingresos) y
 6 gastos (logística/aduana, marketing, empaques, pago de deuda/préstamo,
-operativos y retiro de socio). Conserva los nombres originales; no importa
+operativos y retiro de socio). [ADR-032](../decisions/ADR-032-mcp-finance-write.md)
+añade 3 gastos: software y suscripciones, hosting y dominio, y comisiones de
+venta. Su auditoría cita ese ADR. Conserva los nombres originales; no importa
 asientos ni asigna categorías a datos históricos.
 
 ## Procedimiento del operador
@@ -23,7 +25,7 @@ asientos ni asigna categorías a datos históricos.
    ```
 
 5. Revisar `planned`, `unchanged` e `inactive`. Para una base vacía se esperan
-   9 códigos planificados. No continuar si hay un error o conflicto.
+   12 códigos planificados; donde ya estén las 9 originales, solo los 3 nuevos. No continuar si hay un error o conflicto.
 6. Conservar la misma configuración y añadir `--commit` al comando aprobado.
 7. Comprobar de solo lectura las categorías y un evento
    `finances.category_prepared` por categoría añadida. Repetir el ensayo debe

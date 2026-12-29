@@ -123,10 +123,34 @@ Solo con una llave de **Asistente con finanzas** (`mcp.finance.read`). Ver
 | `get_seller_sales` | `from` y `to`, hasta 366 días | Cuánto vendió cada persona. |
 | `get_inventory_movements` | `from`, `to`, `person`, `warehouse`, `type`, `page` y `pageSize` (hasta 50) opcionales | Movimientos por persona, bodega, tipo o fecha. |
 
+### Registro en Finanzas y Tesorería
+
+Solo con una llave de **Asistente que registra finanzas** (`mcp.finance.write`), que
+incluye todo lo anterior. Ver [ADR-032](../decisions/ADR-032-mcp-finance-write.md).
+
+| Herramienta | Uso |
+| --- | --- |
+| `list_treasury_accounts` | Cuentas, tipo, moneda, saldo e id de cada bolsillo. |
+| `list_finance_categories` | Categorías con su id, tipo y si están activas. |
+| `list_treasury_activity` | Últimos movimientos, ajustes pendientes, cobros y gastos sin cuenta, y cargos reversibles. |
+| `create_treasury_account` | Crear un banco o una tarjeta. |
+| `record_card_movement` | `CARD_EXPENSE`, `CARD_PURCHASE`, `CARD_FEE`, `CARD_CREDIT` o `CARD_PAYMENT`. |
+| `record_expense` | Gasto en NIO y la caja o banco que lo pagó. |
+| `assign_expense_account` | Vincular un gasto existente a su cuenta. |
+| `assign_sale_receipt` | Asignar un cobro a su cuenta. |
+| `request_adjustment` | Solicitar un ajuste, siempre pendiente de otro socio. |
+
+Las seis últimas requieren `MCP_FINANCE_WRITE_ENABLED=true`, exigen `reference` y, sin
+`confirm: true`, solo devuelven una vista previa. Reintentar con la misma referencia no
+duplica. Configurar el cliente para que pida aprobación en cada una.
+
 ## Auditoría
 
 Buscar `INTEGRATION_MCP_CATALOG_READ` para las consultas de catálogo completadas e
-`INTEGRATION_MCP_FINANCE_READ` para las de finanzas. El
+`INTEGRATION_MCP_FINANCE_READ` para las de finanzas. Las vistas previas y los registros
+dejan `INTEGRATION_MCP_FINANCE_PREVIEW` e `INTEGRATION_MCP_FINANCE_WRITE`. Además,
+`treasury.event_recorded` y `finances.entry_created` llevan `channel: MCP`, la llave y la
+herramienta cuando registra un asistente. El
 descubrimiento de herramientas no lee inventario. Una falla de catálogo o
 auditoría devuelve un error sin datos internos. El diagnóstico y el corte del
 acceso con llaves están en la [guía de asistentes](mcp-assistants.md#diagnóstico).

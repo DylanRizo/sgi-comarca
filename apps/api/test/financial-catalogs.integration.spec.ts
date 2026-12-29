@@ -12,9 +12,11 @@ import { createApplication } from '../src/bootstrap.js';
 import { CreateFinancialEntryService } from '../src/finances/create-financial-entry.service.js';
 import {
   prepareFinancialCatalogs,
+  approvedFinancialCategories,
   legacyFinancialCategories,
 } from '../src/finances/prepare-financial-catalogs.js';
 
+const catalog = [...legacyFinancialCategories, ...approvedFinancialCategories];
 const originalUrl = process.env.DATABASE_URL!;
 const databaseName = `sgi_fincatalog_${process.pid}_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 
@@ -104,7 +106,7 @@ describe.sequential(
       return call;
     }
 
-    it('plans nine legacy categories without writing anything', async () => {
+    it('plans the whole catalog without writing anything', async () => {
       const audits = await client.auditLog.count();
       const categoriesBefore = await client.financialCategory.findMany({
         orderBy: { code: 'asc' },
@@ -115,7 +117,7 @@ describe.sequential(
         created: 0,
         unchanged: 0,
       });
-      expect(result.planned).toHaveLength(9);
+      expect(result.planned).toHaveLength(12);
       expect(
         await client.financialCategory.findMany({ orderBy: { code: 'asc' } }),
       ).toEqual(categoriesBefore);
@@ -150,19 +152,19 @@ describe.sequential(
       }
     });
 
-    it('prepares the legacy vocabulary once, with actor and audit, and retries safely', async () => {
+    it('prepares the vocabulary once, with actor and audit, and retries safely', async () => {
       expect(
         await prepareFinancialCatalogs(client, 'dylan', true),
-      ).toMatchObject({ created: 9, unchanged: 0 });
+      ).toMatchObject({ created: 12, unchanged: 0 });
       expect(
         await prepareFinancialCatalogs(client, 'samantha', true),
-      ).toMatchObject({ created: 0, unchanged: 9 });
+      ).toMatchObject({ created: 0, unchanged: 12 });
       const categories = await client.financialCategory.findMany({
-        where: { code: { in: legacyFinancialCategories.map(({ code }) => code) } },
+        where: { code: { in: catalog.map(({ code }) => code) } },
       });
       expect(
         categories.filter((category) => category.entryType === 'EXPENSE'),
-      ).toHaveLength(6);
+      ).toHaveLength(9);
       expect(
         categories.filter((category) => category.entryType === 'INCOME'),
       ).toHaveLength(3);
@@ -172,11 +174,20 @@ describe.sequential(
           name,
           entryType,
         })),
-      ).toEqual(expect.arrayContaining([...legacyFinancialCategories]));
+      ).toEqual(expect.arrayContaining([...catalog]));
       const audits = await client.auditLog.findMany({
         where: { action: 'finances.category_prepared' },
       });
-      expect(audits).toHaveLength(9);
+      expect(audits).toHaveLength(12);
+      expect(
+        audits
+          .filter(
+            (audit) =>
+              (audit.metadata as { source: string }).source === 'ADR-032',
+          )
+          .map((audit) => (audit.afterData as { code: string }).code)
+          .sort(),
+      ).toEqual(approvedFinancialCategories.map(({ code }) => code).sort());
       expect(
         audits.every(
           (audit) => audit.actorUserId === dylan && audit.afterData !== null,
@@ -184,6 +195,20 @@ describe.sequential(
       ).toBe(true);
       expect(await client.financialEntry.count()).toBe(0);
       expect(await client.inventoryMovement.count()).toBe(0);
+    });
+
+    it('adds only the approved categories to a catalog prepared before', async () => {
+      const codes = approvedFinancialCategories.map(({ code }) => code);
+      await client.financialCategory.deleteMany({
+        where: { code: { in: codes } },
+      });
+      expect(await prepareFinancialCatalogs(client, 'dylan')).toMatchObject({
+        planned: codes,
+        unchanged: 9,
+      });
+      expect(
+        await prepareFinancialCatalogs(client, 'dylan', true),
+      ).toMatchObject({ created: 3, unchanged: 9 });
     });
 
     it('does not reactivate retired categories or duplicate an existing name', async () => {

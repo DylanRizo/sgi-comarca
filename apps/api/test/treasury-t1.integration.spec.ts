@@ -123,4 +123,29 @@ describe('ADR-025 T1 treasury ledger', () => {
     expect((await service.overview()).availableNio).toBe('4570.00');
     await expect(service.approve(approver, randomUUID(), pending.id)).rejects.toThrow();
   });
+
+  it('asks for an account only for entries dated on or after the opening day', async () => {
+    const category = await client.financialCategory.create({
+      data: { code: 'TREASURY_NOTICE', name: 'Gasto de prueba', entryType: 'EXPENSE' },
+    });
+    const enter = (date: string) => client.financialEntry.create({
+      data: {
+        origin: 'OPERATIONAL', entryType: 'EXPENSE', amount: '10', description: date,
+        businessDate: new Date(date + 'T00:00:00Z'), categoryId: category.id,
+        createdByUserId: recorder, responsibleUserId: recorder,
+        idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+        requestHash: randomUUID().replaceAll('-', '').repeat(2),
+      },
+    });
+    const range = { from: '2026-08-02', to: '2026-08-02', page: 1, pageSize: 25 };
+    await enter('2026-08-02');
+    expect((await service.overview()).unallocated.financeEntries).toBe(0);
+    // It still counts as an expense of its own date.
+    expect(await new FinanceReadService(client).totals(range)).toMatchObject({ expense: '10.00' });
+    await enter('2026-08-03');
+    await enter('2026-08-04');
+    expect((await service.overview()).unallocated.financeEntries).toBe(2);
+    expect((await service.choices(recorder)).financeEntries.map((entry) => entry.occurredAt).sort())
+      .toEqual(['2026-08-03', '2026-08-04']);
+  });
 });
