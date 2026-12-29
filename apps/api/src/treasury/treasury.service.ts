@@ -14,7 +14,7 @@ import { centsToMoney } from '../common/money.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { activeRate, getPocket, opening, TreasuryLedger } from './treasury-ledger.js';
 import { adjustmentPosting, prepareMovement } from './treasury-movements.js';
-import { invalid, parseAmount, parseRate, toNio } from './treasury-values.js';
+import { invalid, managuaDate, parseAmount, parseRate, toNio } from './treasury-values.js';
 
 const activity = {
   actor: { select: { displayName: true } },
@@ -42,6 +42,14 @@ function toEvent(row: Prisma.TreasuryEventGetPayload<{ include: typeof activity 
       amount: amount.toFixed(2),
     })),
   };
+}
+
+/**
+ * ADR-032. An entry dated before the opening left before the cut, so the
+ * opening balance already reflects it and no account can take it.
+ */
+function sinceOpeningDay(start: { occurredAt: Date }) {
+  return { gte: new Date(`${managuaDate(start.occurredAt)}T00:00:00.000Z`) };
 }
 
 export class TreasuryService {
@@ -167,7 +175,7 @@ export class TreasuryService {
         }),
         start ? transaction.financialEntry.count({
           where: { origin: 'OPERATIONAL', currencyCode: { in: [...treasuryCurrencies] },
-            createdAt: { gt: start.occurredAt }, treasuryEvent: null },
+            createdAt: { gt: start.occurredAt }, businessDate: sinceOpeningDay(start), treasuryEvent: null },
         }) : 0,
         start ? transaction.salePayment.count({
           where: { paidAt: { gt: start.occurredAt }, amount: { gt: 0 },
@@ -245,6 +253,7 @@ export class TreasuryService {
           currencyCode: { in: [...treasuryCurrencies] },
           treasuryEvent: null,
           createdAt: { gt: start.occurredAt },
+          businessDate: sinceOpeningDay(start),
         },
         include: { category: { select: { name: true } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
