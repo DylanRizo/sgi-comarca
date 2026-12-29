@@ -60,8 +60,7 @@ origen en la auditoría. Está en staging desde el 2026-12-29 UTC (#68 y #69), A
 copia `checkpoint-pre-mcp-finance-write-2026-12-29` y la migración
 `20261229120000_mcp_finance_write_keys` se aplicaron sin cambiar datos (24 migraciones). Las
 llaves previas no ven las herramientas nuevas. Pasaron 539 pruebas unitarias, 504 de
-integración y las 17 de Playwright de Finanzas e Integraciones, con datos ficticios. Las
-tres categorías nuevas aún no existen en staging. La apertura real de Tesorería ya está
+integración y las 17 de Playwright de Finanzas e Integraciones, con datos ficticios. Las tres categorías nuevas se crearon en staging ese día, en una transacción SQL con las comprobaciones, el candado y la auditoría del comando: el catálogo tiene 15. La apertura real de Tesorería ya está
 registrada.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una

@@ -24,8 +24,7 @@ propietario coteje bodegas, ventas por vendedor y movimientos con las pantallas 
 
 Registro en Finanzas y Tesorería
 ([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) desplegado en staging y apagado.
-REQUIRES_HUMAN_APPROVAL por separado para preparar las tres categorías, encender
-`MCP_FINANCE_WRITE_ENABLED` y emitir la llave. Antes de solicitar ajustes desde el
+REQUIRES_HUMAN_APPROVAL por separado para encender `MCP_FINANCE_WRITE_ENABLED` y emitir la llave. Antes de solicitar ajustes desde el
 asistente, decidir en otro ADR cómo rechazar una solicitud: hoy una equivocada queda
 pendiente para siempre.
 
