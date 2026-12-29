@@ -6,6 +6,7 @@ import type { DatabaseClient } from '@sgi/database';
 
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { centsToMoney, moneyToCents } from '../common/money.js';
+import type { WriteContext } from '../common/write-context.js';
 import { FinanceAuditService } from './finance-audit.service.js';
 import {
   canonicalFinancialEntryRequest,
@@ -54,6 +55,7 @@ export class CreateFinancialEntryService {
     actorUserId: string,
     idempotencyKey: string | undefined,
     input: CreateFinancialEntryRequest,
+    context: WriteContext = {},
   ): Promise<FinanceLineView> {
     if (idempotencyKey === undefined) {
       throw new FinanceError('FINANCE_REQUEST_INVALID');
@@ -66,15 +68,21 @@ export class CreateFinancialEntryService {
     const requestHash = sha256(canonical);
     const idempotencyKeyHash = sha256(idempotencyKey);
 
-    try {
-      return await this.client.$transaction(
-        (transaction) =>
-          this.createInTransaction(transaction, actorUserId, canonical, {
-            idempotencyKeyHash,
-            requestHash,
-          }),
-        { isolationLevel: 'ReadCommitted', timeout: 15_000 },
+    const run = (transaction: TransactionClient) =>
+      this.createInTransaction(
+        transaction,
+        actorUserId,
+        canonical,
+        { idempotencyKeyHash, requestHash },
+        context.origin,
       );
+    try {
+      return await (context.transaction
+        ? run(context.transaction)
+        : this.client.$transaction(run, {
+            isolationLevel: 'ReadCommitted',
+            timeout: 15_000,
+          }));
     } catch (error) {
       if (error instanceof FinanceError) throw error;
       if (transactionConflict(error)) {
@@ -89,6 +97,7 @@ export class CreateFinancialEntryService {
     actorUserId: string,
     canonical: string,
     hashes: { idempotencyKeyHash: string; requestHash: string },
+    origin?: WriteContext['origin'],
   ): Promise<FinanceLineView> {
     const request = JSON.parse(canonical) as {
       amount: string;
@@ -189,6 +198,7 @@ export class CreateFinancialEntryService {
       entryType: request.entryType,
       occurredAt,
       responsibleUserId: request.responsibleUserId,
+      ...(origin ? { origin } : {}),
     });
 
     return this.loadLine(transaction, entry.id);

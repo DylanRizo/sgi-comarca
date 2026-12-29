@@ -6,8 +6,7 @@
 consultar datos financieros. Autoriza código, migración reproducible y pruebas locales.
 
 El mismo día autorizó fusionar, migrar y desplegar en staging. El propietario emite la
-llave. Producción sigue bloqueada. La ampliación de bodegas y equipo
-`REQUIRES_HUMAN_APPROVAL` para fusionar y desplegar.
+llave. Producción sigue bloqueada. El 2026-12-27 autorizó también fusionar y desplegar bodegas y equipo.
 
 ## Contexto
 

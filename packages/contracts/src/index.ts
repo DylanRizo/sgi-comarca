@@ -23,6 +23,7 @@ export {
 } from './alexa.js';
 export {
   assistantKeyScopes,
+  financeWriteKeyMaxDays,
   integrationKeyScopes,
   marketplaceBotInstanceKeyPattern,
   type AssistantKeyScope,

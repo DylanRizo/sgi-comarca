@@ -3,6 +3,7 @@ import type { TreasuryEventKind } from '@sgi/contracts';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
+import type { WriteContext } from '../common/write-context.js';
 import { idempotencyKeyPattern, sha256 } from '../finances/finance-request.canonical.js';
 import { invalid, moneyValue, parseAmount } from './treasury-values.js';
 
@@ -43,6 +44,11 @@ function normalizeRequest(value: unknown): unknown {
   return value;
 }
 
+/** One business ledger and a small pilot: every command takes the same lock. */
+export async function lockTreasury(transaction: TreasuryTx): Promise<void> {
+  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('sgi.treasury.t1', 0))`;
+}
+
 export class TreasuryLedger {
   private readonly permissions: EffectivePermissionsService;
 
@@ -57,68 +63,73 @@ export class TreasuryLedger {
     action: string,
     input: unknown,
     prepare: (transaction: TreasuryTx, now: Date) => Promise<EventDraft>,
+    context: WriteContext = {},
   ): Promise<{ id: string }> {
     if (!key || !idempotencyKeyPattern.test(key)) {
       throw new BadRequestException('La solicitud requiere una clave de idempotencia válida.');
     }
     const keyHash = sha256(key);
     const requestHash = sha256(JSON.stringify([action, normalizeRequest(input)]));
-    try {
-      return await this.client.$transaction(async (transaction) => {
-        // One business ledger and a small pilot. Serialize commands that share a cut,
-        // carrying value, settlement source, or adjustment.
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('sgi.treasury.t1', 0))`;
-        const actor = await transaction.user.findUnique({
-          where: { id: actorUserId },
-          select: { status: true, activatedAt: true },
-        });
-        if (!actor || actor.status !== 'ACTIVE' || !actor.activatedAt ||
-            !(await this.permissions.hasPermissionUsing(transaction, actorUserId, permission))) {
-          throw new ForbiddenException('No tenés permiso para esta operación de Tesorería.');
+    const run = async (transaction: TreasuryTx) => {
+      // Serialize commands that share a cut, carrying value, settlement source,
+      // or adjustment.
+      await lockTreasury(transaction);
+      const actor = await transaction.user.findUnique({
+        where: { id: actorUserId },
+        select: { status: true, activatedAt: true },
+      });
+      if (!actor || actor.status !== 'ACTIVE' || !actor.activatedAt ||
+          !(await this.permissions.hasPermissionUsing(transaction, actorUserId, permission))) {
+        throw new ForbiddenException('No tenés permiso para esta operación de Tesorería.');
+      }
+      const previous = await transaction.treasuryEvent.findUnique({
+        where: { actorUserId_keyHash: { actorUserId, keyHash } },
+        select: { id: true, requestHash: true },
+      });
+      if (previous) {
+        if (previous.requestHash !== requestHash) {
+          throw new ConflictException('La solicitud original tiene datos distintos.');
         }
-        const previous = await transaction.treasuryEvent.findUnique({
-          where: { actorUserId_keyHash: { actorUserId, keyHash } },
-          select: { id: true, requestHash: true },
+        return { id: previous.id };
+      }
+      const { postings, ...draft } = await prepare(transaction, new Date());
+      const event = await transaction.treasuryEvent.create({
+        data: { ...draft, actorUserId, keyHash, requestHash },
+        select: { id: true },
+      });
+      if (postings?.length) {
+        await transaction.treasuryPosting.createMany({
+          data: postings.map(({ pocketId, amount, bookNio }) => ({
+            eventId: event.id,
+            pocketId,
+            amount: moneyValue(amount),
+            bookNio: bookNio === undefined ? null : moneyValue(bookNio),
+          })),
         });
-        if (previous) {
-          if (previous.requestHash !== requestHash) {
-            throw new ConflictException('La solicitud original tiene datos distintos.');
-          }
-          return { id: previous.id };
-        }
-        const { postings, ...draft } = await prepare(transaction, new Date());
-        const event = await transaction.treasuryEvent.create({
-          data: { ...draft, actorUserId, keyHash, requestHash },
-          select: { id: true },
-        });
-        if (postings?.length) {
-          await transaction.treasuryPosting.createMany({
-            data: postings.map(({ pocketId, amount, bookNio }) => ({
-              eventId: event.id,
-              pocketId,
-              amount: moneyValue(amount),
-              bookNio: bookNio === undefined ? null : moneyValue(bookNio),
-            })),
-          });
-        }
-        await transaction.auditLog.create({
-          data: {
-            action: 'treasury.event_recorded',
-            actorUserId,
-            entityType: 'TreasuryEvent',
-            entityId: event.id,
-            metadata: {
-              kind: draft.kind,
-              occurredAt: draft.occurredAt.toISOString(),
-              sourceEventId: draft.sourceEventId ?? null,
-              salePaymentId: draft.salePaymentId ?? null,
-              financialEntryId: draft.financialEntryId ?? null,
-              postingCount: postings?.length ?? 0,
-            },
+      }
+      await transaction.auditLog.create({
+        data: {
+          action: 'treasury.event_recorded',
+          actorUserId,
+          entityType: 'TreasuryEvent',
+          entityId: event.id,
+          metadata: {
+            kind: draft.kind,
+            occurredAt: draft.occurredAt.toISOString(),
+            sourceEventId: draft.sourceEventId ?? null,
+            salePaymentId: draft.salePaymentId ?? null,
+            financialEntryId: draft.financialEntryId ?? null,
+            postingCount: postings?.length ?? 0,
+            ...context.origin,
           },
-        });
-        return event;
-      }, { isolationLevel: 'ReadCommitted', timeout: 15_000 });
+        },
+      });
+      return event;
+    };
+    try {
+      return await (context.transaction
+        ? run(context.transaction)
+        : this.client.$transaction(run, { isolationLevel: 'ReadCommitted', timeout: 15_000 }));
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
         throw new ConflictException('Ya existe un registro para esta operación o cuenta.');

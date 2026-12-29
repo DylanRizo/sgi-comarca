@@ -232,6 +232,20 @@ test.describe('Integration keys', () => {
     await expect(
       page.getByRole('row').filter({ hasText: `${name} finanzas` }),
     ).toContainText('Asistente con finanzas');
+
+    // What this key records cannot be deleted, so it expires sooner.
+    await page.getByLabel('Uso de la llave').selectOption('finance-write');
+    await expect(page.getByText(/no se puede borrar/u)).toBeVisible();
+    await expect(page.getByLabel('Caduca en (días)')).toHaveAttribute(
+      'max',
+      '30',
+    );
+    await expect(page.getByLabel('Caduca en (días)')).toHaveValue('30');
+    await page.getByLabel('Nombre').fill(`${name} registro`);
+    await page.getByRole('button', { name: 'Crear llave' }).click();
+    await expect(
+      page.getByRole('row').filter({ hasText: `${name} registro` }),
+    ).toContainText('Asistente que registra finanzas');
   });
 
   test('connects a bot installation and respects listing action eligibility', async ({

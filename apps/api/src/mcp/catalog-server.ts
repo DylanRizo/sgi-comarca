@@ -10,6 +10,12 @@ import type { McpTool } from '../integrations/integration-key.service.js';
 import { pageResult } from '../common/pagination.js';
 import { financeInstructions, registerFinanceTools } from './finance-tools.js';
 import { literalSearch } from './operations-read.service.js';
+import {
+  ledgerInstructions,
+  ledgerWriteInstructions,
+  registerLedgerTools,
+} from './finance-ledger-tools.js';
+import type { FinanceLedger } from './finance-ledger.js';
 import type { FinanceReads } from './finance-reader.js';
 import type { ChatGptProducts } from '../config/chatgpt-products.js';
 import type { IntegrationCatalogService } from '../integrations/integration-catalog.service.js';
@@ -23,6 +29,7 @@ export type AuditRead = (
   tool: McpTool,
   page: number,
   count: number,
+  preview?: boolean,
 ) => Promise<void>;
 
 const countItems = (data: { items: unknown[] }) => data.items.length;
@@ -78,9 +85,13 @@ export function createCatalogServer(
   catalog: Pick<IntegrationCatalogService, 'list'>,
   audit: AuditRead,
   authorization: CatalogAccess = 'key',
-  extras: { restock?: ReadRestock; finance?: FinanceReads | undefined } = {},
+  extras: {
+    restock?: ReadRestock;
+    finance?: FinanceReads | undefined;
+    ledger?: FinanceLedger | undefined;
+  } = {},
 ): McpServer {
-  const { finance, restock } = extras;
+  const { finance, ledger, restock } = extras;
   const codes =
     authorization !== 'key' &&
     authorization.products !== 'synthetic-all' &&
@@ -103,7 +114,9 @@ export function createCatalogServer(
         (restock
           ? ' Para agotados y pocas existencias usá get_restock_candidates.'
           : '') +
-        (finance ? financeInstructions : ''),
+        (finance ? financeInstructions : '') +
+        (ledger ? ledgerInstructions : '') +
+        (ledger?.writes ? ledgerWriteInstructions : ''),
     },
   );
 
@@ -242,6 +255,7 @@ export function createCatalogServer(
     );
   }
   if (finance) registerFinanceTools(server, finance, respond, annotations);
+  if (ledger) registerLedgerTools(server, ledger, respond, audit, annotations);
 
   return server;
 }

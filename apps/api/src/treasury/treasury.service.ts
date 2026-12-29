@@ -11,10 +11,11 @@ import type {
 } from '@sgi/contracts';
 
 import { centsToMoney } from '../common/money.js';
+import type { WriteContext } from '../common/write-context.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { activeRate, getPocket, opening, TreasuryLedger } from './treasury-ledger.js';
 import { adjustmentPosting, prepareMovement } from './treasury-movements.js';
-import { invalid, parseAmount, parseRate, toNio } from './treasury-values.js';
+import { invalid, managuaDate, parseAmount, parseRate, toNio } from './treasury-values.js';
 
 const activity = {
   actor: { select: { displayName: true } },
@@ -44,6 +45,14 @@ function toEvent(row: Prisma.TreasuryEventGetPayload<{ include: typeof activity 
   };
 }
 
+/**
+ * ADR-032. An entry dated before the opening left before the cut, so the
+ * opening balance already reflects it and no account can take it.
+ */
+function sinceOpeningDay(start: { occurredAt: Date }) {
+  return { gte: new Date(`${managuaDate(start.occurredAt)}T00:00:00.000Z`) };
+}
+
 export class TreasuryService {
   private readonly ledger: TreasuryLedger;
 
@@ -51,7 +60,7 @@ export class TreasuryService {
     this.ledger = new TreasuryLedger(client);
   }
 
-  createAccount(actor: string, key: string | undefined, input: TreasuryAccountInput) {
+  createAccount(actor: string, key: string | undefined, input: TreasuryAccountInput, context?: WriteContext) {
     return this.ledger.write(actor, key, 'treasury.manage', 'account', input, async (transaction, now) => {
       const name = input.name.trim();
       if (!name || (['CASH', 'PARTNER_RECEIVABLE'].includes(input.kind) && !input.holderUserId)) {
@@ -69,7 +78,7 @@ export class TreasuryService {
         },
       });
       return { kind: 'ACCOUNT_CREATED', occurredAt: now, note: name };
-    });
+    }, context);
   }
 
   open(actor: string, key: string | undefined, input: TreasuryOpeningInput) {
@@ -114,9 +123,15 @@ export class TreasuryService {
     });
   }
 
-  record(actor: string, key: string | undefined, input: TreasuryMovementInput) {
+  /** `requireApproval` keeps an adjustment as a request whatever its amount (ADR-032). */
+  record(
+    actor: string,
+    key: string | undefined,
+    input: TreasuryMovementInput,
+    { requireApproval, ...context }: WriteContext & { requireApproval?: boolean } = {},
+  ) {
     return this.ledger.write(actor, key, 'treasury.manage', 'movement', input,
-      (transaction, now) => prepareMovement(transaction, input, now));
+      (transaction, now) => prepareMovement(transaction, input, now, requireApproval), context);
   }
 
   approve(actor: string, key: string | undefined, id: string) {
@@ -167,7 +182,7 @@ export class TreasuryService {
         }),
         start ? transaction.financialEntry.count({
           where: { origin: 'OPERATIONAL', currencyCode: { in: [...treasuryCurrencies] },
-            createdAt: { gt: start.occurredAt }, treasuryEvent: null },
+            createdAt: { gt: start.occurredAt }, businessDate: sinceOpeningDay(start), treasuryEvent: null },
         }) : 0,
         start ? transaction.salePayment.count({
           where: { paidAt: { gt: start.occurredAt }, amount: { gt: 0 },
@@ -245,6 +260,7 @@ export class TreasuryService {
           currencyCode: { in: [...treasuryCurrencies] },
           treasuryEvent: null,
           createdAt: { gt: start.occurredAt },
+          businessDate: sinceOpeningDay(start),
         },
         include: { category: { select: { name: true } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
