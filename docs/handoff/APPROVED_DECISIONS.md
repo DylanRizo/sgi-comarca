@@ -9,8 +9,7 @@ ADR, architecture document, migration, and tests.
 - On 2026-12-29 the owner approved
   [ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md): another partner may
   reject a pending Treasury adjustment, and whoever asked for it may withdraw it. Neither
-  moves money, both need a reason, and assistants can do neither. Code, two migrations and
-  local tests are authorized; merge, staging migration and deployment are not. The same
+  moves money, both need a reason, and assistants can do neither. Code, two migrations, local tests, merge, staging migration and deployment were authorized. The same
   day the owner authorized releasing ADR-032 to staging switched off and creating its
   three categories. The switch and the key keep their own approval.
 - On 2026-12-28 the owner approved [ADR-032](../decisions/ADR-032-mcp-finance-write.md):

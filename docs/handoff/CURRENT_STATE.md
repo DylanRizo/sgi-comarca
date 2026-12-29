@@ -65,11 +65,12 @@ registrada.
 
 El 2026-12-29 el propietario aprobó
 [ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md): una solicitud de ajuste
-puede rechazarla otro socio o retirarla quien la pidió, en la web y con motivo. Está
-implementado en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar ni desplegar, con dos
-migraciones (`20261229180000` y `20261229180100`) que conservaron los datos previos de una
-base de prueba. Pasaron tipos, lint, compilación, 539 pruebas unitarias, 505 de integración
-con PostgreSQL 18.4 y las 13 de Playwright de Finanzas, con datos ficticios.
+puede rechazarla otro socio o retirarla quien la pidió, en la web y con motivo. Está en
+staging desde ese día (#70 y #71), API y web en `b5e586d`. La copia
+`checkpoint-pre-treasury-rejection-2026-12-29` y las migraciones `20261229180000` y
+`20261229180100` se aplicaron sin cambiar datos (26 migraciones). Pasaron 539 pruebas
+unitarias, 505 de integración y las 13 de Playwright de Finanzas, con datos ficticios. Tras
+el primer rechazo o retiro no se puede volver a una versión anterior de la API.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
