@@ -22,6 +22,13 @@ Lectura financiera, bodegas y equipo
 ([ADR-031](../decisions/ADR-031-mcp-finance-read.md)) en uso en staging. Falta que el
 propietario coteje bodegas, ventas por vendedor y movimientos con las pantallas del SGI.
 
+Registro en Finanzas y Tesorería
+([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) implementado en local.
+REQUIRES_HUMAN_APPROVAL por separado para fusionar, migrar con respaldo, desplegar API y
+web, preparar las tres categorías, encender `MCP_FINANCE_WRITE_ENABLED` y emitir la llave.
+Antes de solicitar ajustes desde el asistente, decidir en otro ADR cómo rechazar una
+solicitud: hoy una equivocada queda pendiente para siempre.
+
 `get_restock_candidates` está en staging. Los clientes conectados antes pueden conservar
 la lista anterior de herramientas hasta abrir otro chat o reconectar.
 

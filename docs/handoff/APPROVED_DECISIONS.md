@@ -6,6 +6,11 @@ ADR, architecture document, migration, and tests.
 
 ## Business
 
+- On 2026-12-28 the owner approved [ADR-032](../decisions/ADR-032-mcp-finance-write.md):
+  a separate key that records in Finances and Treasury through the existing services, with
+  a preview by default, a mandatory reference and no approval of adjustments. Code, a
+  constraint-only migration and local tests are authorized. Merge, migration, deployment,
+  the new categories, the switch and the key each need their own approval.
 - On 2026-12-27 the owner asked the finance key to also show stock by warehouse, sales by
   seller and movements by person, including team names. See
   [ADR-031](../decisions/ADR-031-mcp-finance-read.md).

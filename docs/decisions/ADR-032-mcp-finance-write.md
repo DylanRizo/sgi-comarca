@@ -103,7 +103,7 @@ web no lleva esos campos. El actor sigue siendo el dueño de la llave.
 
 Aprobar ajustes, crear o reabrir cierres, registrar la apertura, borrar, registrar
 ingresos, transferencias o tipos de cambio, y tocar ventas, inventario, precios, clientes,
-usuarios o permisos. Notas y nombres con aspecto de número de tarjeta se rechazan.
+usuarios o permisos. Los textos que contengan un número de tarjeta válido se rechazan.
 
 ## Cambios necesarios en los servicios
 
