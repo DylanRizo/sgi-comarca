@@ -8,7 +8,7 @@ import { readSuccess } from '../common/read-http.js';
 import { DatabaseService } from '../database/database.service.js';
 // DTO values are required for the global Nest validation pipe.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-import { TreasuryAccountDto, TreasuryIdDto, TreasuryMovementDto, TreasuryOpeningDto } from './treasury-dto.js';
+import { TreasuryAccountDto, TreasuryIdDto, TreasuryMovementDto, TreasuryOpeningDto, TreasuryReasonDto } from './treasury-dto.js';
 import { TreasuryService } from './treasury.service.js';
 
 @Controller({ path: 'treasury', version: '1' })
@@ -17,8 +17,12 @@ class TreasuryController {
   constructor(@Inject(TreasuryService) private readonly service: TreasuryService) {}
 
   @Get()
-  async overview(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    return readSuccess(await this.service.overview(), request, response);
+  async overview(
+    @CurrentUser() current: AuthenticatedRequestContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return readSuccess(await this.service.overview(current.userId), request, response);
   }
 
   @Get('choices')
@@ -77,6 +81,32 @@ class TreasuryController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return readSuccess(await this.service.approve(current.userId, key, input.id), request, response);
+  }
+
+  @Post('adjustments/:id/reject')
+  @RequirePermission('treasury.adjustments.approve')
+  async reject(
+    @Param() input: TreasuryIdDto,
+    @Body() { reason }: TreasuryReasonDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @CurrentUser() current: AuthenticatedRequestContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return readSuccess(await this.service.reject(current.userId, key, input.id, reason), request, response);
+  }
+
+  @Post('adjustments/:id/withdraw')
+  @RequirePermission('treasury.manage')
+  async withdraw(
+    @Param() input: TreasuryIdDto,
+    @Body() { reason }: TreasuryReasonDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @CurrentUser() current: AuthenticatedRequestContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return readSuccess(await this.service.withdraw(current.userId, key, input.id, reason), request, response);
   }
 }
 

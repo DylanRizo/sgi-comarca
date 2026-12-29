@@ -34,6 +34,7 @@ export const movementNames = {
   OPENING: 'Saldo de apertura',
   ACCOUNT_CREATED: 'Cuenta creada',
   ADJUSTMENT_REQUEST: 'Solicitud de ajuste',
+  ADJUSTMENT_REJECTION: 'Ajuste rechazado',
 } as const;
 
 export const managuaClock = new Intl.DateTimeFormat('es-NI', {

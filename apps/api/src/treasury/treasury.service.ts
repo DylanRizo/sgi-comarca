@@ -4,6 +4,7 @@ import { treasuryCurrencies } from '@sgi/contracts';
 import type {
   TreasuryAccountInput,
   TreasuryChoices,
+  TreasuryEventKind,
   TreasuryEventView,
   TreasuryMovementInput,
   TreasuryOpeningInput,
@@ -13,17 +14,35 @@ import type {
 import { centsToMoney } from '../common/money.js';
 import type { WriteContext } from '../common/write-context.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
-import { activeRate, getPocket, opening, TreasuryLedger } from './treasury-ledger.js';
+import { activeRate, getPocket, opening, TreasuryLedger, type TreasuryTx } from './treasury-ledger.js';
 import { adjustmentPosting, prepareMovement } from './treasury-movements.js';
 import { invalid, managuaDate, parseAmount, parseRate, toNio } from './treasury-values.js';
 
+const requested = { include: { account: { select: { name: true, holderUserId: true } } } };
 const activity = {
   actor: { select: { displayName: true } },
-  adjustmentPocket: { include: { account: { select: { name: true } } } },
+  adjustmentPocket: requested,
+  sourceEvent: { select: { actorUserId: true, adjustmentAmount: true, adjustmentPocket: requested } },
   postings: { include: { pocket: { include: { account: { select: { name: true } } } } } },
 } satisfies Prisma.TreasuryEventInclude;
 
+/** The kinds that end a pending adjustment (ADR-033). Each request has one at most. */
+export const adjustmentResolutions = ['ADJUSTMENT', 'ADJUSTMENT_REJECTION'] satisfies TreasuryEventKind[];
+const unresolved: Prisma.TreasuryEventWhereInput = {
+  kind: 'ADJUSTMENT_REQUEST',
+  derivedEvents: { none: { kind: { in: adjustmentResolutions } } },
+};
+const repeatedApprovalDays = 30;
+
+type AdjustmentTarget = { adjustmentPocketId: string | null; adjustmentAmount: Prisma.Decimal | null };
+function sameAdjustment(left: AdjustmentTarget, right: AdjustmentTarget): boolean {
+  return left.adjustmentPocketId === right.adjustmentPocketId &&
+    left.adjustmentAmount?.toFixed(2) === right.adjustmentAmount?.toFixed(2);
+}
+
 function toEvent(row: Prisma.TreasuryEventGetPayload<{ include: typeof activity }>): TreasuryEventView {
+  const rejection = row.kind === 'ADJUSTMENT_REJECTION' ? row.sourceEvent : null;
+  const { adjustmentPocket, adjustmentAmount } = rejection ?? row;
   return {
     id: row.id,
     kind: row.kind,
@@ -32,11 +51,12 @@ function toEvent(row: Prisma.TreasuryEventGetPayload<{ include: typeof activity 
     note: row.note,
     resultNio: row.resultNio?.toFixed(2) ?? null,
     exchangeDifferenceNio: row.exchangeDifferenceNio?.toFixed(2) ?? null,
-    adjustment: row.adjustmentPocket && row.adjustmentAmount ? {
-      accountName: row.adjustmentPocket.account.name,
-      currency: row.adjustmentPocket.currency,
-      amount: row.adjustmentAmount.toFixed(2),
+    adjustment: adjustmentPocket && adjustmentAmount ? {
+      accountName: adjustmentPocket.account.name,
+      currency: adjustmentPocket.currency,
+      amount: adjustmentAmount.toFixed(2),
     } : null,
+    withdrawn: rejection && rejection.actorUserId === row.actorUserId,
     postings: row.postings.map(({ pocket, amount }) => ({
       accountName: pocket.account.name,
       currency: pocket.currency,
@@ -136,19 +156,11 @@ export class TreasuryService {
 
   approve(actor: string, key: string | undefined, id: string) {
     return this.ledger.write(actor, key, 'treasury.adjustments.approve', 'approval', { id }, async (transaction) => {
-      const request = await transaction.treasuryEvent.findUnique({
-        where: { id },
-        include: { derivedEvents: { where: { kind: 'ADJUSTMENT' }, select: { id: true } } },
-      });
-      if (request?.kind !== 'ADJUSTMENT_REQUEST' || request.adjustmentAmount === null || !request.adjustmentPocketId) {
-        return invalid('Seleccioná un ajuste que requiere aprobación.');
-      }
-      const pocket = await getPocket(transaction, request.adjustmentPocketId);
+      const { request, pocket, amount } = await this.adjustmentRequest(transaction, id);
       if (request.actorUserId === actor || pocket.account.holderUserId === actor) {
         throw new ForbiddenException('La aprobación corresponde a otro socio con permiso.');
       }
-      if (request.derivedEvents.length) throw new ConflictException('El ajuste ya fue aprobado.');
-      const amount = parseAmount(request.adjustmentAmount.toFixed(2), true);
+      this.requirePending(request);
       return {
         kind: 'ADJUSTMENT',
         occurredAt: request.occurredAt,
@@ -159,10 +171,67 @@ export class TreasuryService {
     });
   }
 
-  overview(): Promise<TreasuryOverview> {
+  /** Another partner turns the request down. The holder could hide a shortage this way. */
+  reject(actor: string, key: string | undefined, id: string, reason: string) {
+    return this.close(actor, key, 'treasury.adjustments.approve', 'rejection', id, reason, (request, holder) => {
+      if (request === actor) throw new ForbiddenException('Vos pediste este ajuste: retiralo en lugar de rechazarlo.');
+      if (holder === actor) throw new ForbiddenException('El rechazo corresponde a otro socio: sos titular de la cuenta.');
+    });
+  }
+
+  /** Whoever asked for the adjustment takes it back. */
+  withdraw(actor: string, key: string | undefined, id: string, reason: string) {
+    return this.close(actor, key, 'treasury.manage', 'withdrawal', id, reason, (request) => {
+      if (request !== actor) throw new ForbiddenException('Solo quien pidió el ajuste puede retirarlo.');
+    });
+  }
+
+  private close(
+    actor: string,
+    key: string | undefined,
+    permission: string,
+    action: string,
+    id: string,
+    reason: string,
+    authorize: (requestedBy: string, holder: string | null) => void,
+  ) {
+    const note = reason.trim();
+    return this.ledger.write(actor, key, permission, action, { id, reason: note }, async (transaction, now) => {
+      if (!note) return invalid('Indicá el motivo.');
+      const { request, pocket } = await this.adjustmentRequest(transaction, id);
+      authorize(request.actorUserId, pocket.account.holderUserId);
+      this.requirePending(request);
+      return { kind: 'ADJUSTMENT_REJECTION', occurredAt: now, note, sourceEventId: id };
+    });
+  }
+
+  private async adjustmentRequest(transaction: TreasuryTx, id: string) {
+    const request = await transaction.treasuryEvent.findUnique({
+      where: { id },
+      include: { derivedEvents: { where: { kind: { in: adjustmentResolutions } }, select: { kind: true } } },
+    });
+    if (request?.kind !== 'ADJUSTMENT_REQUEST' || request.adjustmentAmount === null || !request.adjustmentPocketId) {
+      return invalid('Seleccioná una solicitud de ajuste.');
+    }
+    return {
+      request,
+      pocket: await getPocket(transaction, request.adjustmentPocketId),
+      amount: parseAmount(request.adjustmentAmount.toFixed(2), true),
+    };
+  }
+
+  private requirePending({ derivedEvents: [resolution] }: { derivedEvents: { kind: TreasuryEventKind }[] }) {
+    if (resolution) {
+      throw new ConflictException(resolution.kind === 'ADJUSTMENT'
+        ? 'El ajuste ya fue aprobado.' : 'La solicitud ya fue rechazada o retirada.');
+    }
+  }
+
+  /** `viewer` only marks which pending requests are theirs. */
+  overview(viewer?: string): Promise<TreasuryOverview> {
     return this.client.$transaction(async (transaction) => {
       const start = await opening(transaction);
-      const [reference, accounts, totals, recent, pending, unlinkedFinance, unlinkedSales] = await Promise.all([
+      const [reference, accounts, totals, recent, pending, approved, unlinkedFinance, unlinkedSales] = await Promise.all([
         activeRate(transaction),
         transaction.treasuryAccount.findMany({
           orderBy: [{ kind: 'asc' }, { name: 'asc' }],
@@ -175,10 +244,17 @@ export class TreasuryService {
           take: 30,
         }),
         transaction.treasuryEvent.findMany({
-          where: { kind: 'ADJUSTMENT_REQUEST', derivedEvents: { none: { kind: 'ADJUSTMENT' } } },
+          where: unresolved,
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           include: activity,
           take: 30,
+        }),
+        transaction.treasuryEvent.findMany({
+          where: {
+            kind: 'ADJUSTMENT', sourceEventId: { not: null },
+            createdAt: { gte: new Date(Date.now() - repeatedApprovalDays * 86_400_000) },
+          },
+          select: { sourceEvent: { select: { adjustmentPocketId: true, adjustmentAmount: true } } },
         }),
         start ? transaction.financialEntry.count({
           where: { origin: 'OPERATIONAL', currencyCode: { in: [...treasuryCurrencies] },
@@ -227,7 +303,14 @@ export class TreasuryService {
           source: reference.kind === 'REFERENCE_RATE' ? 'MANUAL' : 'PAYMENT',
         } : null,
         recent: recent.map(toEvent),
-        pendingAdjustments: pending.map(toEvent),
+        pendingAdjustments: pending.map((row) => ({
+          ...toEvent(row),
+          requestedByViewer: row.actorUserId === viewer,
+          heldByViewer: viewer !== undefined && row.adjustmentPocket?.account.holderUserId === viewer,
+          repeated: approved.some(({ sourceEvent }) => sourceEvent && sameAdjustment(sourceEvent, row))
+            ? 'APPROVED' as const
+            : pending.some((other) => other.id !== row.id && sameAdjustment(other, row)) ? 'PENDING' as const : null,
+        })),
       };
     }, { isolationLevel: 'RepeatableRead' });
   }
