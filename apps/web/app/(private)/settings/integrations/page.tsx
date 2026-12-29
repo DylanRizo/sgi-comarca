@@ -1,9 +1,10 @@
 'use client';
 
-import type {
-  IntegrationKeyScope,
-  IntegrationKeyStatus,
-  IntegrationKeySummary,
+import {
+  financeWriteKeyMaxDays,
+  type IntegrationKeyScope,
+  type IntegrationKeyStatus,
+  type IntegrationKeySummary,
 } from '@sgi/contracts';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -23,17 +24,29 @@ const purposeLabels: Record<IntegrationKeyScope, string> = {
   'marketplace-bot.sync': 'Bot',
   'mcp.catalog.read': 'Asistente de IA',
   'mcp.finance.read': 'Asistente con finanzas',
+  'mcp.finance.write': 'Asistente que registra finanzas',
 };
 
-const purposes = ['catalog', 'assistant', 'finance', 'bot'] as const;
+const purposes = [
+  'catalog',
+  'assistant',
+  'finance',
+  'finance-write',
+  'bot',
+] as const;
 
 const purposeHints: Partial<Record<(typeof purposes)[number], string>> = {
   assistant:
     'Para Claude, Codex o Gemini CLI. Solo consulta existencias, precios de venta y unidades vendidas; no modifica nada. Crea una llave por asistente.',
   finance:
     'Además del catálogo, consulta ventas, gastos, ganancias, dinero disponible, cierres, existencias por bodega y lo que vendió y movió cada persona; no modifica nada. Son datos privados: quien tenga la llave podrá verlos.',
+  'finance-write':
+    'Hace todo lo anterior y además registra gastos, cuentas y movimientos de Tesorería con tu usuario. Lo registrado no se puede borrar. Úsala solo en un asistente que te pida aprobar cada registro.',
 };
 type Purpose = (typeof purposes)[number];
+
+const maxDays = (purpose: Purpose) =>
+  purpose === 'finance-write' ? financeWriteKeyMaxDays : 90;
 
 const defaultName = 'Bot de Marketplace';
 
@@ -111,6 +124,9 @@ export default function IntegrationsPage() {
             : {}),
           ...(purpose === 'finance'
             ? { scope: 'mcp.finance.read' as const }
+            : {}),
+          ...(purpose === 'finance-write'
+            ? { scope: 'mcp.finance.write' as const }
             : {}),
         },
         await getCsrfToken(),
@@ -244,9 +260,11 @@ export default function IntegrationsPage() {
                       purposes.find((item) => item === event.target.value) ??
                       'catalog';
                     setPurpose(next);
+                    setExpiresInDays((days) => Math.min(days, maxDays(next)));
                     // The suggested name would mislabel an assistant key.
                     if (
-                      (next === 'assistant' || next === 'finance') &&
+                      next !== 'catalog' &&
+                      next !== 'bot' &&
                       name === defaultName
                     )
                       setName('');
@@ -255,6 +273,9 @@ export default function IntegrationsPage() {
                   <option value="catalog">Lectura de catálogo</option>
                   <option value="assistant">Asistente de IA</option>
                   <option value="finance">Asistente con finanzas</option>
+                  <option value="finance-write">
+                    Asistente que registra finanzas
+                  </option>
                   <option value="bot">Sincronización del bot</option>
                 </select>
               </FormField>
@@ -286,10 +307,10 @@ export default function IntegrationsPage() {
               </FormField>
               <FormField
                 label="Caduca en (días)"
-                hint="Entre 1 y 90. Al caducar hay que crear otra."
+                hint={`Entre 1 y ${String(maxDays(purpose))}. Al caducar hay que crear otra.`}
               >
                 <input
-                  max={90}
+                  max={maxDays(purpose)}
                   min={1}
                   onChange={(event) =>
                     setExpiresInDays(Number(event.target.value))

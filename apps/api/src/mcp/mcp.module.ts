@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { appConfig } from '../config/app.config.js';
 import { DatabaseService } from '../database/database.service.js';
+import { CreateFinancialEntryService } from '../finances/create-financial-entry.service.js';
 import { FinanceReadService } from '../finances/finance-read.service.js';
 import { FinancesModule } from '../finances/finances.module.js';
 import { IntegrationsModule } from '../integrations/integrations.module.js';
@@ -16,6 +17,7 @@ import {
   ChatGptController,
   ChatGptDiscoveryController,
 } from './chatgpt/chatgpt.controller.js';
+import { McpFinanceLedger } from './finance-ledger.js';
 import { McpFinanceReader } from './finance-reader.js';
 import { McpController } from './mcp.controller.js';
 import { McpOperationsReadService } from './operations-read.service.js';
@@ -54,6 +56,24 @@ import { McpKeyAccessGuard } from './mcp-key-access.guard.js';
         treasury: TreasuryService,
         operations: McpOperationsReadService,
       ) => new McpFinanceReader(finances, analytics, treasury, operations),
+    },
+    {
+      provide: McpFinanceLedger,
+      inject: [
+        DatabaseService,
+        TreasuryService,
+        CreateFinancialEntryService,
+        FinanceReadService,
+      ],
+      useFactory: (
+        database: DatabaseService,
+        treasury: TreasuryService,
+        entries: CreateFinancialEntryService,
+        finances: FinanceReadService,
+      ) =>
+        database.instantiateProvider(
+          (client) => new McpFinanceLedger(client, treasury, entries, finances),
+        ),
     },
     {
       provide: ChatGptAccessService,

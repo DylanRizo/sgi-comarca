@@ -1,5 +1,8 @@
 import type { ConfigType } from '@nestjs/config';
-import { marketplaceBotInstanceKeyPattern } from '@sgi/contracts';
+import {
+  financeWriteKeyMaxDays,
+  marketplaceBotInstanceKeyPattern,
+} from '@sgi/contracts';
 import type {
   CreateIntegrationKeyRequest,
   CreatedIntegrationKeyData,
@@ -27,14 +30,37 @@ const mcpFinanceTools = [
   'get_warehouse_stock',
   'get_seller_sales',
   'get_inventory_movements',
+  'list_treasury_accounts',
+  'list_finance_categories',
+  'list_treasury_activity',
 ] as const;
 export type McpFinanceTool = (typeof mcpFinanceTools)[number];
+const mcpFinanceWriteTools = [
+  'create_treasury_account',
+  'record_card_movement',
+  'record_expense',
+  'assign_expense_account',
+  'assign_sale_receipt',
+  'request_adjustment',
+] as const;
+export type McpFinanceWriteTool = (typeof mcpFinanceWriteTools)[number];
 export type McpTool =
   | 'search_products'
   | 'get_stock'
   | 'get_available_products'
   | 'get_restock_candidates'
-  | McpFinanceTool;
+  | McpFinanceTool
+  | McpFinanceWriteTool;
+
+function mcpAuditAction(tool: McpTool, preview: boolean) {
+  if (mcpFinanceWriteTools.some((name) => name === tool))
+    return preview
+      ? 'INTEGRATION_MCP_FINANCE_PREVIEW'
+      : 'INTEGRATION_MCP_FINANCE_WRITE';
+  return mcpFinanceTools.some((name) => name === tool)
+    ? 'INTEGRATION_MCP_FINANCE_READ'
+    : 'INTEGRATION_MCP_CATALOG_READ';
+}
 
 export type ValidIntegrationKey = {
   keyId: string;
@@ -110,6 +136,8 @@ export class IntegrationKeyService {
       !Number.isInteger(input.expiresInDays) ||
       input.expiresInDays < 1 ||
       input.expiresInDays > settings.maxLifetimeDays ||
+      (input.scope === 'mcp.finance.write' &&
+        input.expiresInDays > financeWriteKeyMaxDays) ||
       (instanceKey !== undefined &&
         (input.scope !== undefined ||
           !marketplaceBotInstanceKeyPattern.test(instanceKey)))
@@ -282,6 +310,7 @@ export class IntegrationKeyService {
     page: number,
     itemCount: number,
     mcpTool?: McpTool,
+    preview = false,
   ): Promise<void> {
     const now = this.clock.now();
     await this.client.$transaction(async (transaction) => {
@@ -291,11 +320,9 @@ export class IntegrationKeyService {
       });
       if (mcpTool || page === 1) {
         await this.audit.record(transaction, {
-          action: !mcpTool
-            ? 'INTEGRATION_CATALOG_READ'
-            : mcpFinanceTools.some((tool) => tool === mcpTool)
-              ? 'INTEGRATION_MCP_FINANCE_READ'
-              : 'INTEGRATION_MCP_CATALOG_READ',
+          action: mcpTool
+            ? mcpAuditAction(mcpTool, preview)
+            : 'INTEGRATION_CATALOG_READ',
           actorUserId: key.ownerUserId,
           entityId: key.keyId,
           metadata: mcpTool
@@ -319,6 +346,14 @@ export function ownerPermissionsForScope(
   scope: IntegrationKeyScope,
 ): readonly string[] {
   if (scope === 'marketplace-bot.sync') return ['integrations.manage'];
+  if (scope === 'mcp.finance.write')
+    return [
+      'inventory.read',
+      'finances.read',
+      'treasury.read',
+      'treasury.manage',
+      'finances.manual.create',
+    ];
   return scope === 'mcp.finance.read'
     ? ['inventory.read', 'finances.read']
     : ['inventory.read'];
