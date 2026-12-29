@@ -11,6 +11,7 @@ import type {
 } from '@sgi/contracts';
 
 import { centsToMoney } from '../common/money.js';
+import type { WriteContext } from '../common/write-context.js';
 import { EffectivePermissionsService } from '../auth/application/effective-permissions.service.js';
 import { activeRate, getPocket, opening, TreasuryLedger } from './treasury-ledger.js';
 import { adjustmentPosting, prepareMovement } from './treasury-movements.js';
@@ -59,7 +60,7 @@ export class TreasuryService {
     this.ledger = new TreasuryLedger(client);
   }
 
-  createAccount(actor: string, key: string | undefined, input: TreasuryAccountInput) {
+  createAccount(actor: string, key: string | undefined, input: TreasuryAccountInput, context?: WriteContext) {
     return this.ledger.write(actor, key, 'treasury.manage', 'account', input, async (transaction, now) => {
       const name = input.name.trim();
       if (!name || (['CASH', 'PARTNER_RECEIVABLE'].includes(input.kind) && !input.holderUserId)) {
@@ -77,7 +78,7 @@ export class TreasuryService {
         },
       });
       return { kind: 'ACCOUNT_CREATED', occurredAt: now, note: name };
-    });
+    }, context);
   }
 
   open(actor: string, key: string | undefined, input: TreasuryOpeningInput) {
@@ -122,9 +123,15 @@ export class TreasuryService {
     });
   }
 
-  record(actor: string, key: string | undefined, input: TreasuryMovementInput) {
+  /** `requireApproval` keeps an adjustment as a request whatever its amount (ADR-032). */
+  record(
+    actor: string,
+    key: string | undefined,
+    input: TreasuryMovementInput,
+    { requireApproval, ...context }: WriteContext & { requireApproval?: boolean } = {},
+  ) {
     return this.ledger.write(actor, key, 'treasury.manage', 'movement', input,
-      (transaction, now) => prepareMovement(transaction, input, now));
+      (transaction, now) => prepareMovement(transaction, input, now, requireApproval), context);
   }
 
   approve(actor: string, key: string | undefined, id: string) {

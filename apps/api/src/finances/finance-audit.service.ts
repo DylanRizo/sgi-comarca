@@ -1,5 +1,7 @@
 import type { DatabaseClient } from '@sgi/database';
 
+import type { WriteOrigin } from '../common/write-context.js';
+
 type TransactionClient = Omit<
   DatabaseClient,
   '$connect' | '$disconnect' | '$extends' | '$on' | '$transaction'
@@ -13,6 +15,7 @@ export type FinancialEntryAuditInput = {
   entryId: string;
   entryType: string;
   occurredAt: Date;
+  origin?: WriteOrigin;
   responsibleUserId: string;
 };
 
@@ -57,6 +60,7 @@ export class FinanceAuditService {
           categoryId: input.categoryId,
           entryType: input.entryType,
           responsibleUserId: input.responsibleUserId,
+          ...input.origin,
         },
         occurredAt: input.occurredAt,
       },
