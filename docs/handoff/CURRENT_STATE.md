@@ -55,10 +55,21 @@ las herramientas nuevas. Falta cotejar sus respuestas con el SGI.
 
 El 2026-12-28 el propietario aprobó [ADR-032](../decisions/ADR-032-mcp-finance-write.md):
 una llave aparte para registrar en Finanzas y Tesorería con vista previa, referencia única y
-origen en la auditoría. Está implementado en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar
-ni desplegar. Incluye tres categorías nuevas, el aviso de gastos anteriores a la apertura y
-la migración `20261229120000_mcp_finance_write_keys`, que conservó llaves previas de los
-cuatro usos. Pasaron tipos, lint, compilación, 539 pruebas unitarias, 504 de integración con PostgreSQL 18.4 y las 17 de Playwright de Finanzas e Integraciones, todo con datos ficticios. La apertura real de Tesorería ya está registrada en staging.
+origen en la auditoría. Está en staging desde el 2026-12-29 UTC (#68 y #69), API y web en
+`870ffc9`, con la escritura **apagada**: `MCP_FINANCE_WRITE_ENABLED` no está definida. La
+copia `checkpoint-pre-mcp-finance-write-2026-12-29` y la migración
+`20261229120000_mcp_finance_write_keys` se aplicaron sin cambiar datos (24 migraciones). Las
+llaves previas no ven las herramientas nuevas. Pasaron 539 pruebas unitarias, 504 de
+integración y las 17 de Playwright de Finanzas e Integraciones, con datos ficticios. Las tres categorías nuevas se crearon en staging ese día, en una transacción SQL con las comprobaciones, el candado y la auditoría del comando: el catálogo tiene 15. La apertura real de Tesorería ya está
+registrada.
+
+El 2026-12-29 el propietario aprobó
+[ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md): una solicitud de ajuste
+puede rechazarla otro socio o retirarla quien la pidió, en la web y con motivo. Está
+implementado en `claude/peaceful-dijkstra-rn4bp2`, sin fusionar ni desplegar, con dos
+migraciones (`20261229180000` y `20261229180100`) que conservaron los datos previos de una
+base de prueba. Pasaron tipos, lint, compilación, 539 pruebas unitarias, 505 de integración
+con PostgreSQL 18.4 y las 13 de Playwright de Finanzas, con datos ficticios.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los

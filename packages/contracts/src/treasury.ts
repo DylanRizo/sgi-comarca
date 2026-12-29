@@ -19,7 +19,7 @@ export const treasuryMovementKinds = [
   'REFERENCE_RATE',
 ] as const;
 export type TreasuryMovementKind = (typeof treasuryMovementKinds)[number];
-export type TreasuryEventKind = TreasuryMovementKind | 'OPENING' | 'ACCOUNT_CREATED' | 'ADJUSTMENT_REQUEST';
+export type TreasuryEventKind = TreasuryMovementKind | 'OPENING' | 'ACCOUNT_CREATED' | 'ADJUSTMENT_REQUEST' | 'ADJUSTMENT_REJECTION';
 
 export interface TreasuryAccountInput {
   name: string;
@@ -65,7 +65,17 @@ export interface TreasuryEventView {
   resultNio: string | null;
   exchangeDifferenceNio: string | null;
   adjustment: { accountName: string; currency: TreasuryCurrency; amount: string } | null;
+  /** For a rejection: true when whoever asked for the adjustment took it back. */
+  withdrawn: boolean | null;
   postings: { accountName: string; currency: TreasuryCurrency; amount: string }[];
+}
+
+/** ADR-033. What the web needs to offer only the actions this person has. */
+export interface TreasuryPendingAdjustmentView extends TreasuryEventView {
+  requestedByViewer: boolean;
+  heldByViewer: boolean;
+  /** Another request for the same account and amount is pending, or was approved lately. */
+  repeated: 'APPROVED' | 'PENDING' | null;
 }
 
 export interface TreasuryOverview {
@@ -77,7 +87,7 @@ export interface TreasuryOverview {
   freeNio: string | null;
   rate: { value: string; occurredAt: string; source: 'MANUAL' | 'PAYMENT' } | null;
   recent: TreasuryEventView[];
-  pendingAdjustments: TreasuryEventView[];
+  pendingAdjustments: TreasuryPendingAdjustmentView[];
 }
 
 export interface TreasurySourceChoice {

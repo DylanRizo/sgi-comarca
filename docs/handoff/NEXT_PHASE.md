@@ -23,11 +23,8 @@ Lectura financiera, bodegas y equipo
 propietario coteje bodegas, ventas por vendedor y movimientos con las pantallas del SGI.
 
 Registro en Finanzas y Tesorería
-([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) implementado en local.
-REQUIRES_HUMAN_APPROVAL por separado para fusionar, migrar con respaldo, desplegar API y
-web, preparar las tres categorías, encender `MCP_FINANCE_WRITE_ENABLED` y emitir la llave.
-Antes de solicitar ajustes desde el asistente, decidir en otro ADR cómo rechazar una
-solicitud: hoy una equivocada queda pendiente para siempre.
+([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) desplegado en staging y apagado.
+REQUIRES_HUMAN_APPROVAL por separado para encender `MCP_FINANCE_WRITE_ENABLED` y emitir la llave. Antes, liberar el rechazo de ajustes ([ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md)), implementado en local. REQUIRES_HUMAN_APPROVAL para fusionarlo, migrar con respaldo y desplegar API y web. Después del primer rechazo no se puede volver a una versión anterior de la API.
 
 `get_restock_candidates` está en staging. Los clientes conectados antes pueden conservar
 la lista anterior de herramientas hasta abrir otro chat o reconectar.
