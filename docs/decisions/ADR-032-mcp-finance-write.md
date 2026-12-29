@@ -2,9 +2,9 @@
 
 ## Estado
 
-`PROPOSED`. Borrador del 2026-12-28 para revisión del propietario. No autoriza código.
+`ACCEPTED_FOR_IMPLEMENTATION`. El propietario lo aprobó el 2026-12-28 y autorizó código,
+migración reproducible y pruebas locales.
 
-Tras su visto bueno autorizaría código, migración reproducible y pruebas locales.
 `REQUIRES_HUMAN_APPROVAL` por separado para fusionar, migrar, desplegar en staging,
 preparar categorías, encender la escritura y emitir la llave. Producción sigue bloqueada.
 
