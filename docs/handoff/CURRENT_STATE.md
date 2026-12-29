@@ -70,7 +70,9 @@ staging desde ese día (#70 y #71), API y web en `b5e586d`. La copia
 `checkpoint-pre-treasury-rejection-2026-12-29` y las migraciones `20261229180000` y
 `20261229180100` se aplicaron sin cambiar datos (26 migraciones). Pasaron 539 pruebas
 unitarias, 505 de integración y las 13 de Playwright de Finanzas, con datos ficticios. Tras
-el primer rechazo o retiro no se puede volver a una versión anterior de la API.
+el primer rechazo o retiro no se puede volver a una versión anterior de la API. Ese día el
+propietario autorizó una única excepción: retirar por SQL una solicitud repetida suya, con
+las mismas comprobaciones y marcada en la auditoría. Por eso ya no se puede volver atrás.
 
 Para las llaves, con PostgreSQL 18.4 desechable y datos ficticios pasaron tipos, lint (una
 advertencia previa), compilación, 499 pruebas unitarias, 485 de integración y los
