@@ -23,8 +23,10 @@ Lectura financiera, bodegas y equipo
 propietario coteje bodegas, ventas por vendedor y movimientos con las pantallas del SGI.
 
 Registro en Finanzas y Tesorería
-([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) desplegado en staging y apagado.
-REQUIRES_HUMAN_APPROVAL por separado para encender `MCP_FINANCE_WRITE_ENABLED` y emitir la llave. El rechazo de ajustes ([ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md)) ya está en staging.
+([ADR-032](../decisions/ADR-032-mcp-finance-write.md)) encendido en staging. Falta que el
+propietario emita la llave, deje las seis funciones de registro en «preguntar siempre» y
+haga la primera prueba solo con vista previa. El rechazo de ajustes
+([ADR-033](../decisions/ADR-033-treasury-adjustment-rejection.md)) ya está en staging.
 
 `get_restock_candidates` está en staging. Los clientes conectados antes pueden conservar
 la lista anterior de herramientas hasta abrir otro chat o reconectar.

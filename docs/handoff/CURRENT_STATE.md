@@ -56,7 +56,7 @@ las herramientas nuevas. Falta cotejar sus respuestas con el SGI.
 El 2026-12-28 el propietario aprobó [ADR-032](../decisions/ADR-032-mcp-finance-write.md):
 una llave aparte para registrar en Finanzas y Tesorería con vista previa, referencia única y
 origen en la auditoría. Está en staging desde el 2026-12-29 UTC (#68 y #69), API y web en
-`870ffc9`, con la escritura **apagada**: `MCP_FINANCE_WRITE_ENABLED` no está definida. La
+`870ffc9`, con la escritura encendida (`MCP_FINANCE_WRITE_ENABLED`) desde el 2026-12-30 UTC y aún sin ninguna llave de registro. La
 copia `checkpoint-pre-mcp-finance-write-2026-12-29` y la migración
 `20261229120000_mcp_finance_write_keys` se aplicaron sin cambiar datos (24 migraciones). Las
 llaves previas no ven las herramientas nuevas. Pasaron 539 pruebas unitarias, 504 de

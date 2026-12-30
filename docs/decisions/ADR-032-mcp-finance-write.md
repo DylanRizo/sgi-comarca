@@ -6,7 +6,7 @@
 migración reproducible y pruebas locales.
 
 El 2026-12-29 autorizó fusionar, respaldar, migrar y desplegar en staging con la escritura
-apagada, y crear las tres categorías. `REQUIRES_HUMAN_APPROVAL` por separado para encender la escritura y emitir la llave. Producción sigue bloqueada.
+apagada, y crear las tres categorías. Después autorizó encender la escritura. El propietario emite la llave. Producción sigue bloqueada.
 
 ## Contexto
 
